@@ -16,6 +16,7 @@
 // points now (a clip's own look, a gesture) and the listener's head, about the world up axis (chest 35 % ≤ 26°, head the
 // rest ≤ 49°, pitch ≤ 17°, faded in 0.3 s / out 0.35 s); an explicit `lookAt` of the scene or a motion-track `look` window
 // wins over it.
+import { sampleViseme } from "./visemes.js";
 import * as THREE from "../vendor/three.module.js";
 
 export const SPEECH_FPS = 30;
@@ -89,10 +90,12 @@ export function compileSpeech(sceneSpec, actorIds = null) {
   return { mouths, turns, any: mouths.size > 0 || turns.size > 0 };
 }
 
-/** Weight 0–1 of a turn window at t (faded in / out). */
-function turnWeight(w, t) {
-  if (t < w.t0 - FADE_IN || t >= w.t1 + FADE_OUT) return 0;
-  return w.weight * (t < w.t0 ? smooth(w.t0 - FADE_IN, w.t0, t) : t > w.t1 ? 1 - smooth(w.t1, w.t1 + FADE_OUT, t) : 1);
+/** Staggered turn weights (head leads attention ~0.1s ahead of chest, chest relaxes slightly before head). */
+function turnWeights(w, t) {
+  if (t < w.t0 - FADE_IN || t >= w.t1 + FADE_OUT + 0.06) return { head: 0, chest: 0 };
+  const h = w.weight * (t < w.t0 - 0.08 ? smooth(w.t0 - FADE_IN, w.t0 - 0.08, t) : t > w.t1 + 0.08 ? 1 - smooth(w.t1 + 0.08, w.t1 + FADE_OUT + 0.06, t) : 1);
+  const c = w.weight * (t < w.t0 + 0.04 ? smooth(w.t0 - FADE_IN + 0.1, w.t0 + 0.04, t) : t > w.t1 ? 1 - smooth(w.t1, w.t1 + FADE_OUT - 0.04, t) : 1);
+  return { head: h, chest: c };
 }
 
 const _v = new THREE.Vector3(), _h = new THREE.Vector3(), _f = new THREE.Vector3();
@@ -126,9 +129,9 @@ export function applySpeech(compiled, figures, t, busy = () => false) {
   for (const [id, ws] of compiled.mouths) {
     const fig = figures.get(id);
     if (!fig?.setTalk) continue;
-    let lv = 0;
-    for (const w of ws) { if (t < w.t0) break; if (t < w.t1) { lv = mouthLevel(w, t); break; } }
-    fig.setTalk(fig.root.visible ? lv : 0);
+    let lv = 0, active;
+    for (const w of ws) { if (t < w.t0) break; if (t < w.t1) { lv = mouthLevel(w, t); active = w; break; } }
+    fig.setTalk(fig.root.visible ? lv : 0, fig.root.visible ? sampleViseme(active,t) : null);
   }
   for (const [id, ws] of compiled.turns) {
     const fig = figures.get(id);
@@ -136,9 +139,9 @@ export function applySpeech(compiled, figures, t, busy = () => false) {
     restore(fig.upperChest, "chest", fig);
     restore(fig.head, "head", fig);
     if (!fig.root.visible || busy(id, t)) continue;
-    let w = null, wt = 0;
-    for (const x of ws) { const k = turnWeight(x, t); if (k > wt) { wt = k; w = x; } }
-    if (!w || wt < 0.01) continue;
+    let w = null, wt = { head: 0, chest: 0 };
+    for (const x of ws) { const k = turnWeights(x, t); if (k.head > wt.head) { wt = k; w = x; } }
+    if (!w || wt.head < 0.01) continue;
     const tf = figures.get(w.target);
     if (!tf?.head || !tf.root.visible) continue;
     // only what is still missing: where the face points NOW (a clip's look, a gesture) → where the listener's head is
@@ -159,10 +162,10 @@ export function applySpeech(compiled, figures, t, busy = () => false) {
     const elev = Math.atan2(dy, Math.max(0.3, Math.hypot(dx, dz))) - Math.asin(THREE.MathUtils.clamp(_f.y, -1, 1));
     const pitch = THREE.MathUtils.clamp(-elev, -PITCH_MAX, PITCH_MAX);
     const baseC = fig.upperChest.quaternion.clone(), baseH = fig.head.quaternion.clone();
-    turnWorldY(fig.upperChest, chest * wt);
+    turnWorldY(fig.upperChest, chest * wt.chest);
     fig.upperChest.updateMatrixWorld(true);
-    turnWorldY(fig.head, head * wt);
-    fig.head.quaternion.multiply(_qx.setFromAxisAngle(_X, pitch * wt));
+    turnWorldY(fig.head, head * wt.head);
+    fig.head.quaternion.multiply(_qx.setFromAxisAngle(_X, pitch * wt.head));
     remember(fig.upperChest, "chest", fig, baseC);
     remember(fig.head, "head", fig, baseH);
   }

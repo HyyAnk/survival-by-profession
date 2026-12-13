@@ -82,8 +82,15 @@ export function updateShowOverlays(canvas, shows, t) {
     if (t >= t0 && t <= t1) active.push({ sp, t0, t1 });
   }
 
+  if (!active.length) {
+    if (canvas._h3ShowDirty) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas._h3ShowDirty = false;
+    }
+    return;
+  }
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (!active.length) return;
+  canvas._h3ShowDirty = true;
 
   for (const { sp, t0, t1 } of active) {
     const fi = smooth((t - t0) / 0.35);

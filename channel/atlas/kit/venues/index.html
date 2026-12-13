@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phim trường 3D · Kho 3D</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="../gallery.html" aria-label="Về Kho 3D"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2 26 8.5 14 15 2 8.5Zm12 6.5v12L14 27 2 20.5v-12M14 15v12m-6-15L20 5"/></svg>Kho 3D</a>
+  <h1>Phim trường</h1><span id="sync" role="status">Đang kết nối…</span>
+  <button id="openList" aria-expanded="false" aria-controls="directory">Danh sách</button>
+</header>
+<div id="notice" role="alert" hidden><span></span><button id="retry">Thử lại</button></div>
+<main>
+  <aside id="directory">
+    <div class="asideHead"><h2>Danh mục <span id="count"></span></h2><button id="closeList">Đóng</button></div>
+    <div class="progress"><span id="summary"></span><progress id="progress" value="0" max="224"></progress></div>
+    <input type="search" id="query" placeholder="Tìm tên hoặc mã" aria-label="Tìm tên hoặc mã phim trường">
+    <div class="filters"><select id="filter" aria-label="Tình trạng"><option value="">Mọi trạng thái</option></select>
+    <select id="wave" aria-label="Đợt triển khai"><option value="">Mọi đợt</option></select></div>
+    <nav id="list" aria-label="Danh sách phim trường"></nav>
+  </aside>
+  <article>
+    <div class="title"><div><h2 id="name">Đang tải…</h2><div id="meta"></div></div><span id="badge" class="badge"></span></div>
+    <section id="viewer" hidden>
+      <div class="toolbar">
+        <select id="floor" aria-label="Tầng"></select><select id="room" aria-label="Phòng"></select>
+        <button id="reset" aria-label="Đặt lại góc nhìn">Đặt lại</button>
+      </div>
+      <div id="stage">
+        <canvas tabindex="0" aria-label="Cảnh 3D tương tác" aria-describedby="instructions"></canvas>
+        <div id="loading" role="status">Đang dựng cảnh…</div>
+        <div id="area"></div>
+        <div id="pad" hidden><button data-key="ArrowUp" aria-label="Tiến">↑</button><button data-key="ArrowLeft" aria-label="Sang trái">←</button><button data-key="ArrowDown" aria-label="Lùi">↓</button><button data-key="ArrowRight" aria-label="Sang phải">→</button></div>
+      </div>
+      <div class="toolbar viewbar">
+        <div class="modes"><button id="orbit" aria-pressed="true">Xoay</button><button id="walk" aria-pressed="false">Đi bộ</button></div>
+        <label><input type="checkbox" id="walls" checked>Tường</label>
+        <label><input type="checkbox" id="roof" checked>Mái</label>
+        <label><input type="checkbox" id="figure" checked>Người 1,83 m</label>
+      </div>
+      <div id="instructions"></div>
+      <div class="lighting">
+        <label>Hiện trạng<select id="state"></select></label>
+        <label>Thời điểm<select id="hour"><option value="12">Ban ngày</option><option value="6.5">Bình minh</option><option value="17.5">Hoàng hôn</option><option value="22">Ban đêm</option></select></label>
+        <label>Nguồn điện<select id="power"><option value="normal">Có điện</option><option value="blackout">Mất điện</option><option value="emergency">Khẩn cấp</option></select></label>
+        <label>Thời tiết<select id="weather"><option value="clear">Trời quang</option><option value="rain">Mưa</option></select></label>
+      </div>
+    </section>
+    <section id="empty" hidden><h3>Chưa có mô hình</h3><p></p><h3>Khu vực cần dựng</h3><ul></ul></section>
+  </article>
+  <aside id="review" hidden>
+    <h2>Kiểm tra <span id="issuesCount"></span></h2>
+    <div id="checks"></div>
+    <div id="media"></div>
+    <section id="decision">
+      <h2>Duyệt phim trường</h2>
+      <form id="form">
+        <textarea id="note" maxlength="4000" rows="4" aria-label="Ghi chú duyệt" placeholder="Ghi chú cho người dựng"></textarea>
+        <p id="reason"></p>
+        <div class="actions"><button value="changes">Trả về sửa</button><button class="primary" value="approved">Duyệt</button></div>
+      </form>
+      <div id="feedback" role="status"></div><div id="history"></div>
+    </section>
+  </aside>
+</main>
+<footer><span>Develop - Design - Deliver by HyyAnk | Dư Ngọc Minh Hoàng</span><span>HyyAnk | Dư Ngọc Minh Hoàng</span></footer>
+<dialog id="confirm"><h2 id="confirmTitle"></h2><p id="confirmText"></p><form method="dialog" class="actions"><button value="cancel" autofocus>Hủy</button><button class="primary" value="save">Xác nhận</button></form></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

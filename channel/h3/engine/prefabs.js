@@ -1,3 +1,5 @@
+import { fraction, initialDoor } from "./venue-route.js";
+import { fitVenueItem, venueItemKit } from "./venue-item-fit.js";
 import * as THREE from "../vendor/three.module.js";
 import {
   cloneTex,
@@ -12,6 +14,7 @@ import { ACTING_PREFABS } from "./props-acting.js";
 import { DRESSING_PREFABS } from "./prefabs-dressing.js";
 import { CABIN_PREFABS } from "./cabin-interior.js";
 import { createScreenSurface } from "./screens3d.js";
+import { filmSurface, alarmLens } from "./film-surfaces.js";
 import { waterMaterial, waterAttrs, setWaterTime, SEA_STATES } from "./water.js";
 
 function hexOrNum(c, fallback) {
@@ -28,11 +31,11 @@ function addBox(parent, w, h, d, mat, x, y, z, { cast = true, receive = true } =
   return m;
 }
 
-export function createPrefabContext(scene, textures, toonGrad, colliders, excludeFromOutline) {
+export function createPrefabContext(scene, textures, toonGrad, colliders, excludeFromOutline, film = null) {
   const inkMat = new THREE.MeshBasicMaterial({ color: 0x0e1013 });
-  const darkMetalMat = new THREE.MeshToonMaterial({ color: 0x3b484c, gradientMap: toonGrad });
+  const darkMetalMat = film ? filmSurface("steel", { color: 0x475861 }) : new THREE.MeshToonMaterial({ color: 0x3b484c, gradientMap: toonGrad });
   const darkInteriorMat = new THREE.MeshBasicMaterial({ color: 0x0e1518 });
-  const glassMat = new THREE.MeshBasicMaterial({
+  const glassMat = film ? filmSurface("glass", { map: makeWiredGlassTexture(), opacity: 0.64 }) : new THREE.MeshBasicMaterial({
     map: makeWiredGlassTexture(),
     transparent: true,
     opacity: 0.56,
@@ -40,7 +43,7 @@ export function createPrefabContext(scene, textures, toonGrad, colliders, exclud
     side: THREE.DoubleSide,
   });
 
-  const clearGlassMat = new THREE.MeshBasicMaterial({
+  const clearGlassMat = film ? filmSurface("glass", { color: 0xd4eaf2, opacity: 0.19 }) : new THREE.MeshBasicMaterial({
     color: 0xd4eaf2,
     transparent: true,
     opacity: 0.24,
@@ -58,6 +61,7 @@ export function createPrefabContext(scene, textures, toonGrad, colliders, exclud
   };
 
   return {
+    film,
     scene,
     textures,
     toonGrad,
@@ -69,6 +73,7 @@ export function createPrefabContext(scene, textures, toonGrad, colliders, exclud
     glassMat,
     clearGlassMat,
     toonMat,
+    surface: (kind, opts) => film ? filmSurface(kind, opts) : toonMat(opts),
     getTex,
   };
 }
@@ -76,11 +81,12 @@ export function createPrefabContext(scene, textures, toonGrad, colliders, exclud
 const PREFAB_BUILDERS = {
   floor_plane(ctx, sp) {
     const map = sp.tex ? ctx.getTex(sp.tex, sp.repeat?.[0] ?? 1, sp.repeat?.[1] ?? 1) : null;
-    const mat = ctx.toonMat({ map, color: hexOrNum(sp.color, 0xffffff) });
+    const mat = ctx.surface(sp.tex === "woodFloor" ? "wood" : "floor", { map, color: hexOrNum(sp.color, 0xffffff) });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sp.size[0], sp.size[1]), mat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(...sp.pos);
     mesh.receiveShadow = true;
+    mesh.userData.sbpFloor = true;
     ctx.scene.add(mesh);
     return { mesh };
   },
@@ -110,7 +116,10 @@ const PREFAB_BUILDERS = {
     }
     const mat = sp.unlit
       ? new THREE.MeshBasicMaterial({ color: hexOrNum(sp.color, 0x0e1518) })
-      : ctx.toonMat({ map, color: hexOrNum(sp.color, 0xffffff) });
+      : ctx.film && !ctx.film.outdoor && sp.tex
+        ? new THREE.MeshLambertMaterial({ map, color: hexOrNum(sp.color, 0xffffff) })
+        : ctx.toonMat({ map, color: hexOrNum(sp.color, 0xffffff) });
+    if (ctx.film?.hasAlarm && !sp.unlit && sp.tex) mat.color.multiply(new THREE.Color(0x95b1c5));
     // opt-in cap (`cap` on the prefab, or world.wallCap for full-height walls): the TOP face in flat ink, so a wall seen
     // from above (cutaway crane shots) reads as a cut wall instead of a stretched wall texture
     const capCol = sp.cap ?? (sp.size[1] >= 2 ? ctx.wallCap : null);
@@ -178,6 +187,17 @@ const PREFAB_BUILDERS = {
     const [sx, sy, sz] = sp.size;
     const alongX = sx >= sz;
     const openFrac = THREE.MathUtils.clamp(sp.open ?? 0, 0, 0.92);
+    if (sp.venueDoors) {
+      const leaf = addBox(g,sx,sy,sz,mat,...sp.pos);
+      for(const sign of [-1,1]) addBox(g,alongX?.1:sx,sy+.1,alongX?sz:.1,ctx.darkMetalMat,
+        sp.pos[0]+(alongX?sign*(sx+.1)/2:0),sp.pos[1],sp.pos[2]+(alongX?0:sign*(sz+.1)/2));
+      ctx.scene.add(g);
+      return {group:g,update(t){
+        leaf.scale.y=1-.94*fraction(sp.venueDoors,t,openFrac);
+        leaf.position.y=sp.pos[1]+sy*(1-leaf.scale.y)/2;
+        ctx.colliders.setBox(sp.id,leaf.position.toArray(),[sx,sy*leaf.scale.y,sz]);
+      }};
+    }
     const curtainH = Math.max(0.18, sy * (1 - openFrac));
     const curtainCy = sp.pos[1] + (sy - curtainH) * 0.5;
     addBox(g, sx, curtainH, sz, mat, sp.pos[0], curtainCy, sp.pos[2]);
@@ -203,7 +223,7 @@ const PREFAB_BUILDERS = {
     const oriented = Boolean(sp.pos || sp.rotY != null || sp.wall);
     const alignX = sp.alignX ?? (sp.hinge === "right" ? -1 : 1);
     const rotY = oriented ? (sp.rotY ?? WALL_ROTY[sp.wall] ?? 0) : 0;
-    const mat = ctx.toonMat({
+    const mat = ctx.surface("steel", {
       map: ctx.getTex(sp.tex || "steelDoor"),
       ...(sp.color != null ? { color: hexOrNum(sp.color, 0xffffff) } : {}),
     });
@@ -310,7 +330,7 @@ const PREFAB_BUILDERS = {
       : [gx, gy, gz];
 
     const update = (t, crowd = null) => {
-      let ang = stateAngle(sp.state);
+      let ang = sp.venueDoors ? swingSign * 1.52 * fraction(sp.venueDoors,t,initialDoor(sp)) : stateAngle(sp.state);
       if (sp.openAnim) {
         const a = sp.openAnim;
         const ok = easeInOut((t - a.openStart) / Math.max(0.01, a.openDur ?? 0.8));
@@ -374,7 +394,7 @@ const PREFAB_BUILDERS = {
     g.position.set(dx, dy, dz);
     ctx.scene.add(g);
 
-    const woodMat = ctx.toonMat({ map: ctx.getTex(sp.tex || "woodPanel", 2, 1) });
+    const woodMat = ctx.surface("wood", { map: ctx.getTex(sp.tex || "woodPanel", 2, 1) });
     const topMat = ctx.toonMat({ color: hexOrNum(sp.topColor, 0xe3dccb) });
 
     addBox(g, w - 0.1, 0.12, d - 0.18, ctx.darkMetalMat, 0, 0.06, 0);
@@ -514,7 +534,8 @@ const PREFAB_BUILDERS = {
       addBox(g, 0.2, 3.2, 1.3, ctx.darkInteriorMat, 1.5, 1.6, -0.65, { cast: false, receive: false });
     }
 
-    const glow = new THREE.PointLight(0x88b4b8, 2.2, 4.5);
+    const glow = new THREE.PointLight(ctx.film ? 0x61c2d6 : 0x88b4b8, ctx.film ? 2.8 : 2.2, 4.5);
+    if (ctx.film?.unpowered) glow.intensity = 0;
     glow.position.set(0, 1.75, -0.65);
     g.add(glow);
 
@@ -534,7 +555,7 @@ const PREFAB_BUILDERS = {
       g.add(silGroup);
     }
 
-    const leafMat = ctx.toonMat({ color: 0x62787c });
+    const leafMat = ctx.surface("steel", { color: 0x62787c });
     const makeLeaf = (hingeX, dir) => {
       const piv = new THREE.Group();
       piv.position.set(hingeX, 0, 0.02);
@@ -558,11 +579,13 @@ const PREFAB_BUILDERS = {
 
     const bolt = addBox(g, 0.48, 0.08, 0.06, ctx.toonMat({ color: 0x242c30 }), 0, 1.18, 0.09);
     const lampMat = new THREE.MeshBasicMaterial({ color: 0xd93a2b });
+    if (ctx.film) lampMat.map = (ctx.alarmLens ??= alarmLens(ctx.film));
     const alarmLamp = addBox(g, 0.36, 0.18, 0.14, lampMat, 0, 2.74, 0.15, { cast: false });
     const alarmLight = new THREE.PointLight(0xff3824, 1.2, 5.5);
     alarmLight.position.set(0, 2.65, 0.5);
     g.add(alarmLight);
-    if (sp.alarm === false) {
+    const alarmOff = sp.alarm === false || ctx.film?.unpowered;
+    if (alarmOff) {
       alarmLamp.visible = false;
       alarmLight.intensity = 0;
     }
@@ -596,7 +619,7 @@ const PREFAB_BUILDERS = {
           boomK = Math.max(boomK, Math.exp(-age * 6.5) * Math.abs(Math.cos(age * 24)));
         }
       }
-      let baseA = stateAngle();
+      let baseA = sp.venueDoors ? 1.52 * fraction(sp.venueDoors,t,initialDoor(sp)) : stateAngle();
       if (sp.openAnim) {
         const a = sp.openAnim;
         const ok = easeInOut((t - a.openStart) / Math.max(0.01, a.openDur ?? 0.8));
@@ -634,8 +657,10 @@ const PREFAB_BUILDERS = {
       }
 
       const pressPulse = crowd?.pressure > 0 && !crowd?.broken ? Math.min(1, crowd.pressure / 5) : 0;
-      alarmLight.intensity = 0.8 + (Math.sin(t * 9.0) * 0.5 + 0.5) * (boomK > 0.05 || pressPulse > 0.3 ? 4.2 : 1.5);
+      const pulse = (Math.sin(t * 9.0) * 0.5 + 0.5) * (boomK > 0.05 || pressPulse > 0.3 ? 4.2 : 1.5);
+      alarmLight.intensity = alarmOff ? 0 : ctx.film ? 2.9 + pulse * 1.15 : 0.8 + pulse;
       lampMat.color.setHex(boomK > 0.1 || pressPulse > 0.4 ? 0xff5a42 : 0xc63224);
+      if (ctx.film) lampMat.color.multiplyScalar(2.2 + pulse * 0.45);
 
       silGroup.children.forEach((sg, idx) => {
         sg.position.z = -0.35 - (idx % 2) * 0.18 + Math.sin(t * 4.5 + idx * 1.4) * 0.09 + boomK * 0.12;
@@ -1109,7 +1134,7 @@ const PREFAB_BUILDERS = {
       }
     }
 
-    if (sp.glow !== false) {
+    if (sp.glow !== false && !ctx.film?.unpowered) {
       const pl = new THREE.PointLight(hexOrNum(sp.glowColor, 0x6ec6e8), sp.glowIntensity ?? 0.9, sp.glowDist ?? 5.5, 1.5);
       pl.position.set(0, 0, 0.55);
       g.add(pl);
@@ -1678,7 +1703,8 @@ const PREFAB_BUILDERS = {
     if (!ctx.itemsApi || !ctx.itemKit) {
       throw new Error(`kit_item "${sp.id || sp.item}" requires itemKit in prefabCtx`);
     }
-    const item = ctx.itemsApi.makeItem(ctx.itemKit, sp.item, {
+    const kit = sp.venueFit ? venueItemKit(ctx.itemKit,sp.venueFit.color) : ctx.itemKit;
+    const item = ctx.itemsApi.makeItem(kit, sp.item, {
       params: sp.params || {},
       pose: sp.pose || {},
       lod: sp.lod ?? 0,
@@ -1687,10 +1713,12 @@ const PREFAB_BUILDERS = {
     const pos = sp.pos || [0, 0, 0];
     const rotY = sp.rotY ?? (sp.yaw != null ? (sp.deg ? (sp.yaw * Math.PI) / 180 : sp.yaw) : 0);
     const scale = sp.scale ?? 1;
-    item.group.position.set(pos[0], pos[1], pos[2]);
-    if (rotY) item.group.rotation.y = rotY;
-    if (scale !== 1) item.group.scale.setScalar(scale);
-    ctx.scene.add(item.group);
+    const fitted = sp.venueFit ? fitVenueItem(item,sp) : null;
+    const group = fitted?.group ?? item.group;
+    group.position.set(...pos);
+    if (rotY) group.rotation.y = rotY;
+    if (scale !== 1) group.scale.setScalar(scale);
+    ctx.scene.add(group);
 
     let scr = null;
     const scrSpec = sp.screen || sp.show || null;
@@ -1701,7 +1729,7 @@ const PREFAB_BUILDERS = {
       ctx.itemsApi.itemLight(item, { noInk: ctx.excludeFromOutline, ...(typeof sp.light === "object" ? sp.light : {}) });
     }
 
-    const b = item.result?.r?.bbox;
+    const b = fitted?.bbox ?? item.result?.r?.bbox;
     const topY = b ? b.max[1] * scale : (sp.size?.[1] ?? 0.75);
     if (sp.collider !== false && b) {
       const sx = (b.max[0] - b.min[0]) * scale;
@@ -1742,7 +1770,7 @@ const PREFAB_BUILDERS = {
         }
       : undefined;
 
-    return { group: item.group, item, topY, update };
+    return { group, item, topY, update };
   },
 
   /** Instanced grass tufts / field for stages without world.city — sways in wind & helicopter downwash (`setDownwash(list)`). */

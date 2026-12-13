@@ -8,7 +8,8 @@
 //              Every candidate has a tier: "base" (always drawn) or "near" (drawn when a camera of the scene sees it
 //              close). A later compile of the same place reads the saved pool, so the same paper lies on the same desk
 //              in every scene and every episode. A changed layout (rooms) makes a new pool (the old one is kept as .vN).
-//   2. STATE = the episode's changes to the place (<ep>/h3/sets/<key>.state.json: { remove: [ids], add: [prefabs] }) —
+//   2. STATE = the episode's changes to the place (<ep>/h3/sets/<key>.state.json: { remove: [ids], add: [prefabs],
+//              timeline?: [{day, remove?, add?}], aging?: false, interiorDetail?: false }). Wear is applied to the stage's copies only —
 //              the story's mess never writes into the canon pool.
 //   3. CAMERA = which "near" candidates this scene draws: those inside a shot's frame within NEAR_M of its camera.
 //              Only a FILTER on the canon pool — a thing two scenes both see is the same thing.
@@ -19,8 +20,12 @@
 // Owner rules kept: no coplanar faces (decals ≥ 10 mm off, boxes sunk 4 mm into their wall), no text (papers carry
 // grey bars), nothing in a doorway swing or on a mark where people stand.
 import fs from "node:fs";
+import { addComponent, installComponent } from "../venue/components.mjs";
+import { venues, venueSignature } from "../venue/registry.mjs";
 import path from "node:path";
 import { hash32 } from "../../../channel/atlas/kit/kit.mjs";
+import { ageDressing, dressingStateAt } from "./dressing-age.mjs";
+import { addInteriorDetail } from "./interior-detail.mjs";
 
 export const DRESSING_VERSION = 7;
 const NEAR_M = 9; // a near candidate is drawn when a camera sees it within this
@@ -272,167 +277,19 @@ function roleOfRoom(room) {
   return "lobby";
 }
 
-const BOARD_FRAME = 0.03; // a framed board stands this far off the wall (sunk 4 mm)
-const SHEET = BOARD_FRAME - 0.004 + LIFT; // a sheet on a board
-
-const POLICE = {
-  noticeBoard(F, u, y, R, w = 1.2, h = 0.85) {
-    const parts = [faceBox(F, u, y, BOARD_FRAME / 2 - 0.004, w + 0.06, h + 0.06, BOARD_FRAME, "#5a4630"), faceDecal(F, u, y, SHEET, w, h, "cork", Math.floor(R() * 4))];
-    const n = Math.round((w * h) / 0.13);
-    for (let i = 0; i < n; i++) {
-      const t = ["notice", "paper", "wanted", "notice", "paper"][Math.floor(R() * 5)];
-      const sw = t === "wanted" ? 0.22 : 0.2, sh = t === "wanted" ? 0.31 : 0.28;
-      const su = u + (R() - 0.5) * (w - sw - 0.06), sy = y + (R() - 0.5) * (h - sh - 0.06);
-      parts.push(faceDecal(F, su, sy, SHEET + 0.004 + i * 0.0015, sw, sh, t, Math.floor(R() * 4), { r: r3((R() - 0.5) * 0.12) }));
-    }
-    return parts;
-  },
-  wantedRow(F, u, y, R, n = 3) {
-    const parts = [];
-    for (let i = 0; i < n; i++) parts.push(faceDecal(F, u + (i - (n - 1) / 2) * 0.33, y + (R() - 0.5) * 0.03, LIFT, 0.26, 0.37, "wanted", Math.floor(R() * 4), { r: r3((R() - 0.5) * 0.04) }));
-    return parts;
-  },
-  map(F, u, y, R, w = 1.5, h = 1.0) {
-    return [faceBox(F, u, y, BOARD_FRAME / 2 - 0.004, w + 0.06, h + 0.06, BOARD_FRAME, "#2b2f33"), faceDecal(F, u, y, SHEET, w, h, "map", Math.floor(R() * 4))];
-  },
-  roster(F, u, y, R, w = 1.6, h = 0.9) {
-    return [
-      faceBox(F, u, y, BOARD_FRAME / 2 - 0.004, w + 0.05, h + 0.05, BOARD_FRAME, "#c3c9cd"),
-      faceDecal(F, u, y, SHEET, w, h, "roster", Math.floor(R() * 4)),
-      faceBox(F, u, y - h / 2 - 0.04, 0.05, w * 0.5, 0.025, 0.07, "#a9b0b4"), // marker tray
-      faceBox(F, u - w * 0.1, y - h / 2 - 0.015, 0.05, 0.12, 0.018, 0.018, "#1f4fa0", { r: 0.2 }),
-      faceBox(F, u + w * 0.06, y - h / 2 - 0.015, 0.05, 0.12, 0.018, 0.018, "#b0302a", { r: -0.15 }),
-    ];
-  },
-  radioRack(F, u, y, R, n = 5) {
-    const w = 0.18 * n + 0.1;
-    const parts = [faceBox(F, u, y, 0.1 - 0.004, w, 0.04, 0.2, "#5d666b"), faceBox(F, u, y - 0.08, 0.02, 0.05, 0.12, 0.04, "#5d666b")];
-    for (let i = 0; i < n; i++) {
-      const cu = u + (i - (n - 1) / 2) * 0.18;
-      parts.push(faceBox(F, cu, y + 0.04, 0.1, 0.09, 0.04, 0.09, "#2b2e31"));
-      if (R() < 0.8) parts.push(faceBox(F, cu, y + 0.06 + 0.11, 0.1, 0.06, 0.22, 0.045, "#1b1d20"));
-      parts.push(faceBox(F, cu + 0.03, y + 0.04, 0.1 + 0.046, 0.014, 0.014, 0.006, R() < 0.7 ? "#38d46a" : "#e0a81c", { ink: false }));
-    }
-    return parts;
-  },
-  hooks(F, u, y, R, n = 5) {
-    const parts = [faceBox(F, u, y, 0.015 - 0.004, 0.22 * n, 0.08, 0.03, "#6e5a42")];
-    for (let i = 0; i < n; i++) parts.push(faceBox(F, u + (i - (n - 1) / 2) * 0.22, y, 0.06, 0.025, 0.025, 0.08, "#9aa3a5"));
-    return parts;
-  },
-  // a row of tall steel lockers (doors, vents, handles, a few name cards), a floor piece with a collider
-  lockerRow(F, u, R, n = 6, h = 1.85, d = 0.48) {
-    const lw = 0.46, w = n * lw, off = d / 2 + 0.02, parts = [];
-    const body = ["#6f7b80", "#76838a", "#687377"][Math.floor(R() * 3)];
-    parts.push(faceBox(F, u, h / 2, off, w, h, d, body));
-    parts.push(faceBox(F, u, h + 0.015, off, w + 0.02, 0.03, d + 0.02, "#5b6569"));
-    for (let i = 0; i < n; i++) {
-      const cu = u - w / 2 + lw * (i + 0.5);
-      const ajar = R() < 0.12;
-      // door panel 12 mm proud of the body, its seams, vents, handle
-      parts.push(faceBox(F, cu, h / 2 + 0.02, d + 0.034, lw - 0.03, h - 0.1, 0.012, ajar ? "#5f6a6e" : body));
-      for (let v = 0; v < 3; v++) parts.push(faceBox(F, cu, h - 0.22 - v * 0.05, d + 0.044, lw * 0.5, 0.012, 0.012, "#41494c"));
-      parts.push(faceBox(F, cu + lw * 0.32, h * 0.52, d + 0.055, 0.025, 0.12, 0.025, "#2e3436"));
-      if (R() < 0.5) parts.push(faceBox(F, cu, h - 0.42, d + 0.042, 0.12, 0.06, 0.006, "#e8e2d2"));
-    }
-    const c = onFace(F, u, h / 2, off);
-    return { parts, colliders: [{ p: c, s: F.along === "x" ? [w, h, d] : [d, h, w] }] };
-  },
-  // a steel shelf unit of archive boxes, standing against the wall (a floor piece with a collider)
-  shelf(F, u, R, w = 1.0, h = 1.9, d = 0.4) {
-    const off = d / 2 + 0.02, metal = "#7c858a", parts = [];
-    for (const du of [-w / 2 + 0.02, w / 2 - 0.02]) for (const dd of [-d / 2 + 0.02, d / 2 - 0.02]) parts.push(faceBox(F, u + du, h / 2, off + dd, 0.03, h, 0.03, metal));
-    const levels = [0.06, 0.5, 0.94, 1.38, 1.82];
-    for (const ly of levels) parts.push(faceBox(F, u, ly, off, w, 0.025, d, metal));
-    for (const ly of levels.slice(0, -1)) {
-      let x = -w / 2 + 0.05;
-      while (x < w / 2 - 0.3) {
-        if (R() < 0.2) { x += 0.18; continue; }
-        const bw = Math.min(0.26 + R() * 0.08, w / 2 - 0.045 - x), bh = 0.24 + R() * 0.1, bd = 0.3 + R() * 0.05;
-        if (bw < 0.18) break;
-        const col = ["#b8925e", "#a8834f", "#3b5f8a", "#c9b48a"][Math.floor(R() * 4)];
-        parts.push(faceBox(F, u + x + bw / 2, ly + 0.0125 + bh / 2, off, bw, bh, bd, col));
-        x += bw + 0.02;
-      }
-    }
-    const c = onFace(F, u, h / 2, off);
-    return { parts, colliders: [{ p: c, s: F.along === "x" ? [w, h, d] : [d, h, w] }] };
-  },
-};
-
-function policeKit(world, faces, feet, doorFeet, used, seed, add, avoid) {
-  const doors = doorFeet.map((d) => ({ x: d.x, z: d.z }));
-  for (const room of Object.keys(world.rooms || {})) {
-    const role = roleOfRoom(room);
-    const fs_ = faces.filter((F) => F.room === room);
-    if (!fs_.length) continue;
-    const R = rng(hash32(`${seed}:${room}:police`));
-    const sides = { show: world.rooms[room].show || "back", corr: world.rooms[room].corr || null };
-    const wall = (id, tier, w, y0, y1, make, extra = {}) => {
-      const at = findSpot(fs_, w, y0, y1, feet, used, R, { ...sides, ...extra });
-      if (!at) return false;
-      const out = make(at.F, at.u, at.dy);
-      const parts = Array.isArray(out) ? out : out.parts;
-      add({ id: `pk_${room}_${id}`, tier, room, wall: extra.floorDepth ? null : at.F.wall, group: extra.floorDepth ? "floor" : "wall",
-        at: onFace(at.F, at.u, (y0 + y1) / 2 + at.dy, 0), parts, colliders: out.colliders,
-        need: extra.floorDepth ? null : [w / 2, y0 + at.dy, y1 + at.dy], kitWall: at.F.wall });
-      return true;
-    };
-    const chairs = (id, n = 3) => {
-      const w = n * 0.52;
-      const at = findSpot(fs_, w, 0, 1.0, feet, used, R, { ...sides, floorDepth: 0.55, avoid, doors });
-      if (!at) return;
-      const nv = NRM[at.F.n], rot = r3(Math.atan2(nv[0], nv[1]));
-      const kits = [];
-      for (let i = 0; i < n; i++) {
-        const c = onFace(at.F, at.u + (i - (n - 1) / 2) * 0.52, 0, 0.3);
-        // one seed for the row: waiting chairs match
-        kits.push({ type: "kit_item", item: "furniture", params: { variant: "chair", seed: hash32(`${seed}:${room}:chairs`) & 0xffff }, pos: [c[0], 0, c[2]], rotY: rot, size: [0.45, 0.9, 0.5] });
-      }
-      add({ id: `pk_${room}_${id}`, tier: "base", room, at: onFace(at.F, at.u, 0, 0.3), kits });
-    };
-    if (role === "lobby") {
-      wall("board", "base", 1.26, 1.08, 2.02, (F, u, dy) => POLICE.noticeBoard(F, u, 1.55 + dy, R), { lift: true });
-      wall("wanted", "base", 1.0, 1.28, 1.72, (F, u, dy) => POLICE.wantedRow(F, u, 1.5 + dy, R), { lift: true });
-      if ((world.rooms[room].box[1][0] - world.rooms[room].box[0][0]) * (world.rooms[room].box[1][2] - world.rooms[room].box[0][2]) > 40) {
-        wall("map", "base", 1.56, 1.05, 2.15, (F, u, dy) => POLICE.map(F, u, 1.6 + dy, R), { lift: true });
-      }
-      chairs("chairs", 3);
-      wall("shelf", "base", 1.0, 0, 1.95, (F, u) => POLICE.shelf(F, u, R), { floorDepth: 0.42, avoid, doors });
-    } else if (role === "control") {
-      wall("roster", "base", 1.66, 1.0, 2.05, (F, u, dy) => POLICE.roster(F, u, 1.55 + dy, R), { lift: true });
-      wall("map", "base", 1.56, 1.05, 2.15, (F, u, dy) => POLICE.map(F, u, 1.6 + dy, R), { lift: true });
-      wall("radios", "base", 1.0, 0.9, 1.35, (F, u) => POLICE.radioRack(F, u, 1.05, R));
-      wall("shelf", "base", 1.0, 0, 1.95, (F, u) => POLICE.shelf(F, u, R), { floorDepth: 0.42, avoid, doors });
-    } else if (role === "corridor") {
-      wall("board", "base", 0.96, 1.2, 1.9, (F, u, dy) => POLICE.noticeBoard(F, u, 1.55 + dy, R, 0.9, 0.6), { lift: true });
-      wall("wanted", "base", 0.7, 1.28, 1.72, (F, u, dy) => POLICE.wantedRow(F, u, 1.5 + dy, R, 2), { lift: true });
-    } else if (role === "lockers") {
-      wall("lockers", "base", 2.8, 0, 1.95, (F, u) => POLICE.lockerRow(F, u, R, 6), { floorDepth: 0.5, avoid, doors });
-      wall("hooks", "base", 1.15, 1.6, 1.9, (F, u) => POLICE.hooks(F, u, 1.75, R));
-      wall("board", "base", 0.96, 1.2, 1.9, (F, u) => POLICE.noticeBoard(F, u, 1.55, R, 0.9, 0.6));
-    } else if (role === "cells") {
-      for (let i = 0; i < 2; i++) wall(`tally${i}`, "near", 0.5, 0.6, 1.3, (F, u) => [faceDecal(F, u, 0.6 + R() * 0.6, LIFT, 0.5, 0.25, "tally", Math.floor(R() * 4))]);
-      wall("rules", "base", 0.3, 1.3, 1.75, (F, u) => [faceDecal(F, u, 1.52, LIFT, 0.24, 0.34, "notice", Math.floor(R() * 4))]);
-    } else if (role === "storage") {
-      for (let i = 0; i < 3; i++) wall(`shelf${i}`, "base", 1.0, 0, 1.95, (F, u) => POLICE.shelf(F, u, R), { floorDepth: 0.42, avoid, doors });
-    }
-  }
-  // exit pictograms over the doors (one per door, on the first face that holds it)
-  const done = new Set();
-  for (const d of doorFeet) {
-    for (const F of faces) {
-      if (done.has(d.id)) break;
-      const onLine = F.along === "x" ? Math.abs(d.z - F.line) < 0.45 : Math.abs(d.x - F.line) < 0.45;
-      const c = F.along === "x" ? d.x : d.z;
-      if (!onLine || c < F.corners[0] || c > F.corners[1] || F.top < 2.75) continue;
-      if (!["corridor", "lobby"].includes(roleOfRoom(F.room))) continue;
-      done.add(d.id);
-      add({ id: `pk_exit_${d.id}`, tier: "base", room: F.room, wall: F.wall, at: onFace(F, c, 2.5, 0),
-        parts: [faceBox(F, c, 2.5, 0.025 - 0.004, 0.38, 0.17, 0.05, "#e9ecea"), faceDecal(F, c, 2.5, 0.05 - 0.004 + LIFT, 0.34, 0.14, "exit", 0, { ink: false })] });
-    }
-  }
+const palette = Object.freeze({ skirt: "#33383a", plate: "#dedbd2", vent: "#9aa3a5", conduit: "#7d8689" });
+function kitItem(item, pos, size, params = {}, rotY = 0) {
+  return { type: "kit_item", item, params, pos, rotY, size };
 }
+function ceilingSpot(room, u = 0.5, v = 0.5, drop = 0.02) {
+  const [[x, , z], [x1, h, z1]] = room.box;
+  return [r3(x + u * (x1 - x)), r3(h - drop), r3(z + v * (z1 - z))];
+}
+export const dressingApi = Object.freeze({
+  component:addComponent,
+  faceBox, faceDecal, wallBox, onFace, roleOfRoom, rng, hash32, palette, kitItem, floorFree, ceilingSpot,
+  roomFaces, wallFree, topUnder, findSpot, markUsed, usedClash, footprints, r3, LIFT, NRM,
+});
 
 // ---------- 1. the pool: every candidate of the place, from its seed alone ----------
 export function makePool(world, { seed = 1, avoid = [] } = {}) {
@@ -442,10 +299,12 @@ export function makePool(world, { seed = 1, avoid = [] } = {}) {
   const faces = roomFaces(world);
   const pool = [];
   const add = (c) => pool.push(c);
-  const pal = { skirt: "#33383a", plate: "#dedbd2", vent: "#9aa3a5", conduit: "#7d8689" };
+  const pal = palette;
   for (const F of faces) F.spans = spansOf(F, doorFeet);
   const used = new Map(); // wall id → [u0, u1, y0, y1] taken by a kit piece
-  if (world.category === "police_station") policeKit(world, faces, feet, doorFeet, used, seed, add, avoid);
+  venues.resolve(world)?.dress(dressingApi, { world, faces, feet, doorFeet, used, seed, add, avoid });
+  const componentRooms = new Set([...(world.components || []).map(c=>c.room), ...pool.filter(c=>c.component).map(c=>c.room)]);
+  for (const c of pool) if (c.component) feet.push(...footprints(c.component.prefabs));
 
   for (const F of faces) {
     const R = rng(hash32(`${seed}:${F.key}`));
@@ -453,7 +312,17 @@ export function makePool(world, { seed = 1, avoid = [] } = {}) {
     spans.forEach((S, si) => {
       const len = S.x1 - S.x0, mid = (S.x0 + S.x1) / 2, tag = `${F.key}_${si}`;
       // skirting — every wall, base tier
-      add({ id: `sk_${tag}`, tier: "base", room: F.room, wall: F.wall, at: onFace(F, mid, 0.05, 0), part: wallBox(F, mid, 0.05, len, 0.1, 0.022, pal.skirt) });
+      // The two skirting runs meet at a corner. Keep the original pilot pool byte-stable.
+      let x0 = S.x0, x1 = S.x1;
+      if (componentRooms.has(F.room) && F.along === "x") {
+        for (const side of faces) {
+          if (side.room !== F.room || side.along !== "z") continue;
+          if (side.side === "left") x0 = Math.max(x0, side.line + 0.018);
+          if (side.side === "right") x1 = Math.min(x1, side.line - 0.018);
+        }
+      }
+      const centre = (x0+x1)/2;
+      if (x1 > x0) add({ id: `sk_${tag}`, tier: "base", room: F.room, wall: F.wall, at: onFace(F, centre, 0.05, 0), part: wallBox(F, centre, 0.05, x1-x0, 0.1, 0.022, pal.skirt) });
       // grime at the wall foot: 1–2 strips
       for (let g = 0; g < (len > 4 ? 2 : 1); g++) {
         const gl = Math.min(len - 0.2, 1.4 + R() * 2.2), gu = S.x0 + 0.1 + gl / 2 + R() * Math.max(0, len - 0.2 - gl);
@@ -629,9 +498,11 @@ function roomSig(world) {
   return `${signature(world)}#${f.join("|")}`;
 }
 
-export function loadOrMakePool(world, { file, seed, avoid, sig: sig0 = null }) {
-  const sig = sig0 || signature(world);
-  const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+export function loadOrMakePool(world, { file, seed, avoid, sig: sig0 = null, fresh = false }) {
+  const components = world.components?.filter(c => !world.onlyRoom || c.room === world.onlyRoom);
+  const sig = (sig0 || signature(world)) + venueSignature(venues.resolve(world)) +
+    (components?.length ? "|components-1:" + JSON.stringify([seed,components]) : "");
+  const old = !fresh && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
   if (old && old.signature === sig && old.version === DRESSING_VERSION) return { pool: old.pool, reused: true, file };
   const pool = makePool(world, { seed, avoid });
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -644,33 +515,61 @@ export function loadOrMakePool(world, { file, seed, avoid, sig: sig0 = null }) {
   return { pool, reused: false, file, replaced: !!old };
 }
 
+// Reject cached and newly sampled detail equally, including kit props and large floor decals.
+function overOpening(candidate, openings) {
+  const crosses = (pos, size, pad = 0) => {
+    if (!pos || pos[1] > 0.5) return false;
+    const dx = (size?.[0] ?? 0) / 2 + pad, dz = (size?.[2] ?? size?.[1] ?? 0) / 2 + pad;
+    return openings.some(({ rect:[a,b,c,d] }) => pos[0]+dx > a && pos[0]-dx < c && pos[2]+dz > b && pos[2]-dz < d);
+  };
+  return crosses(candidate.at, null, candidate.floor ?? 0) ||
+    [candidate.part, ...(candidate.parts || []), ...(candidate.colliders || [])].some(p => p && crosses(p.p, p.s)) ||
+    [candidate.kit, ...(candidate.kits || [])].some(k => k && crosses(k.pos, k.size, 0.15));
+}
+
 /** Dress one compiled stage: adds `dressing` / `kit_item` prefabs to world.prefabs. Returns a short report. */
 //   roomFile(room) → path: a building-plan stage keeps one canon pool PER ROOM (the corridor is dressed the same in
 //   every scene that shows it); without it, one pool per place (`file`).
-export function dressStage({ world, views = [], avoid = [], file, stateFile = null, seed = 1, roomFile = null }) {
+export function dressStage({ world, views = [], avoid = [], file, stateFile = null, seed = 1, roomFile = null,
+  disaster = null, zones = null, aging = true, fresh = false, venuePatch = null }) {
   if (!world?.rooms || world.outdoor) return { skipped: "outdoor or no rooms" };
+  const raw = stateFile && fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : {};
+  const episodeState = dressingStateAt(raw, disaster?.day ?? 0);
+  const patch = venuePatch && dressingStateAt(venuePatch, disaster?.day ?? 0);
+  const state = patch ? { ...patch, ...episodeState,
+    remove:[...(patch.remove || []), ...(episodeState.remove || [])],
+    add:[...(patch.add || []).filter(p => !episodeState.remove?.includes(p.id) && !episodeState.add?.some(q=>q.id===p.id)), ...(episodeState.add || [])],
+  } : episodeState;
+  if (state.interiorDetail !== undefined && typeof state.interiorDetail !== "boolean") {
+    throw new Error("dressing state.interiorDetail must be boolean");
+  }
   let pool = [], reused = true, replaced = false;
   if (roomFile) {
     for (const [room, Rm] of Object.entries(world.rooms)) {
       const view = { ...world, rooms: { [room]: Rm }, onlyRoom: room };
-      const got = loadOrMakePool(view, { file: roomFile(room), seed, avoid, sig: roomSig(view) });
+      const got = loadOrMakePool(view, { file: roomFile(room), seed, avoid, sig: roomSig(view), fresh });
       pool.push(...got.pool);
       reused &&= got.reused;
       replaced ||= !!got.replaced;
     }
-  } else ({ pool, reused, replaced } = loadOrMakePool(world, { file, seed, avoid }));
+  } else ({ pool, reused, replaced } = loadOrMakePool(world, { file, seed, avoid, fresh }));
   const walls = (world.prefabs || []).filter((p) => p.type === "wall_box" && Array.isArray(p.size) && p.pos && p.pos[1] - p.size[1] / 2 <= 0.2 && p.size[1] >= 1.2);
   const wallById = new Map(walls.map((w) => [w.id, w]));
   const holds = (w, p) => w && wallAt([w], p) === w;
-  const state = stateFile && fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : {};
+  const wear = aging && state.aging !== false && disaster?.day > 0 && disaster.decay > 0
+    ? ageDressing(world.prefabs, { disaster, zones, seed }) : null;
   const removed = new Set(state.remove || []);
   const feet = footprints(world.prefabs || []);
   const doors = feet.filter((f) => f.door).map((d) => ({ x: d.x, z: d.z }));
   const ids = new Set((world.prefabs || []).map((p) => p.id));
   const byWall = new Map(), byRoom = new Map(), kits = [];
+  const reservedTops = [];
   let base = 0, near = 0, skipped = 0;
+  const openings = world.storey?.voids.filter(v => v.floor) || [];
   for (let c of pool) {
     if (removed.has(c.id)) continue;
+    if (c.component) { installComponent(world,c.component); base++; continue; }
+    if (openings.length && overOpening(c, openings)) { skipped++; continue; }
     // the wall piece this candidate is on NOW (pool ids come from the scene that made the pool)
     if (c.wall || c.kitWall) {
       const id0 = c.wall || c.kitWall;
@@ -678,6 +577,9 @@ export function dressStage({ world, views = [], avoid = [], file, stateFile = nu
       if (!w) { skipped++; continue; }
       if (w.id !== id0) c = { ...c, ...(c.wall ? { wall: w.id } : {}), ...(c.kitWall ? { kitWall: w.id } : {}) };
     }
+    // Reserve even off-camera v7 clutter. Changing lenses must never move an adjacent cluster.
+    const blockedTop = c.top != null && feet.some(f => f.y > 0.3 && Math.abs(c.at[0] - f.x) < f.hw + c.top && Math.abs(c.at[2] - f.z) < f.hd + c.top);
+    if (c.top != null && !blockedTop) reservedTops.push(c);
     if (c.tier === "near") {
       const dz = seenNear(c.at, views);
       if (!(dz <= NEAR_M)) continue;
@@ -702,7 +604,7 @@ export function dressStage({ world, views = [], avoid = [], file, stateFile = nu
     }
     if (c.floor != null && !floorFree(c.at[0], c.at[2], c.floor, feet, avoid, doors)) { skipped++; continue; }
     // a desk-top thing clear of what already stands on the desk (a PC, a monitor)
-    if (c.top != null && feet.some((f) => f.y > 0.3 && Math.abs(c.at[0] - f.x) < f.hw + c.top && Math.abs(c.at[2] - f.z) < f.hd + c.top)) { skipped++; continue; }
+    if (blockedTop) { skipped++; continue; }
     if (c.wall && !ids.has(c.wall)) { skipped++; continue; }
     if (c.kitWall && !ids.has(c.kitWall)) { skipped++; continue; }
     // a floor kit piece (a shelf unit): its footprint clear of this scene's furniture, marks, walk paths, doors
@@ -719,6 +621,7 @@ export function dressStage({ world, views = [], avoid = [], file, stateFile = nu
     if (c.kit) kits.push({ id: `dress_${c.id}`, ...c.kit, cut: "keep" });
     for (const [i, k] of (c.kits || []).entries()) kits.push({ id: `dress_${c.id}_${i}`, ...k, cut: "keep" });
     if (!parts.length) continue;
+    wear?.apply(parts, c.room);
     const key = c.wall && c.group !== "floor" ? c.wall : null;
     const bucket = key ? byWall : byRoom, k = key || c.room || "tops";
     const g = bucket.get(k) || bucket.set(k, { parts: [], colliders: [] }).get(k);
@@ -735,6 +638,13 @@ export function dressStage({ world, views = [], avoid = [], file, stateFile = nu
     world.prefabs.push({ id: `dress_floor_${room}`, type: "dressing", cut: "keep", pos, size: [0.05, 0.05, 0.05], parts: g.parts, ...(g.colliders.length ? { colliders: g.colliders } : {}) });
   }
   for (const k of kits) world.prefabs.push(k);
+  const detailRoles = venues.resolve(world)?.detailRoles;
+  if (state.interiorDetail !== false && detailRoles?.length) {
+    const rooms = Object.keys(world.rooms).filter(room => detailRoles.includes(roleOfRoom(room)));
+    if (rooms.length) addInteriorDetail({ world, rooms, seed, reservedTops, removed, additions: state.add || [],
+      near: p => seenNear(p, views) <= NEAR_M });
+  }
   for (const a of state.add || []) world.prefabs.push(a);
-  return { pool: pool.length, base, near, skipped, kits: kits.length, reused, replaced: !!replaced, ...(roomFile ? { rooms: Object.keys(world.rooms).length } : {}), state: (state.remove?.length || 0) + (state.add?.length || 0) };
+  return { pool: pool.length, base, near, skipped, kits: kits.length, reused, replaced: !!replaced, ...(roomFile ? { rooms: Object.keys(world.rooms).length } : {}),
+    ...(wear ? { aging: wear.report } : {}), state: (state.remove?.length || 0) + (state.add?.length || 0) };
 }

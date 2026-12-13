@@ -3,17 +3,18 @@
 // with live 3-D thumbnails, an orbit viewer with variants / states / joints / LOD / anchors, the catalog facts, and the
 // owner's review buttons. Updates by itself while agents build (polls the models folder).
 //   node pipeline/atlas/item-gallery.mjs [--port 4321] [--open]        (or "Mo Kho 3D.bat")
-// Writes ONLY: a model's meta.status (approved / changes) and channel/atlas/kit/review_notes.json (the notes agents read).
+// Model review writes: a model's meta.status (approved / changes) and channel/atlas/kit/review_notes.json (the notes agents read).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFile } from 'node:child_process';
 import { ROOT } from './lib.mjs';
+import { venueRoutes } from './venue-gallery/routes.mjs';
 
 const args = process.argv.slice(2), PORT = Number(args[args.indexOf('--port') + 1]) || 4321;
 const KIT = path.join(ROOT, 'channel', 'atlas', 'kit'), MODELS = path.join(KIT, 'models'), NOTES = path.join(KIT, 'review_notes.json');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.css': 'text/css' };
-const SERVE = [KIT, path.join(ROOT, 'channel', 'h3', 'vendor'), path.join(ROOT, 'channel', 'h3', 'engine')];
+const SERVE = [KIT, path.join(ROOT, 'channel/atlas/ground'), path.join(ROOT, 'channel/atlas/vendor'), path.join(ROOT, 'channel/h3/textures'), path.join(ROOT, 'channel/h3/models'), path.join(ROOT, 'channel', 'h3', 'vendor'), path.join(ROOT, 'channel', 'h3', 'engine')];
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const ID = /^[a-z0-9_]+$/;
 
@@ -40,9 +41,17 @@ const body = (req) => new Promise((ok) => { let s = ''; req.on('data', (c) => { 
 const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
 const run = (script, id, timeout) => new Promise((ok) => execFile(process.execPath, [path.join(ROOT, 'pipeline', 'atlas', script), id], { cwd: ROOT, timeout, maxBuffer: 4e6 }, (e, out, err) => ok(((out || '') + (err || '')).trim() || (e ? e.message : ''))));
 
+const serveVenues = venueRoutes(ROOT, {body,json});
 const server = http.createServer(async (req, res) => {
-  const url = decodeURIComponent((req.url || '/').split('?')[0]);
   try {
+    const url = decodeURIComponent((req.url || '/').split('?')[0]);
+    if (url === '/venues' || url === '/venues/') {
+      res.writeHead(302, { Location:'/channel/atlas/kit/venues/index.html' });
+      return res.end();
+    }
+    if (url === '/api/venues' || url.startsWith('/api/venues/')) return await serveVenues(req,res,url);
+    if (url === '/channel/atlas/kit/models/index.json')
+      return json(res,200,fs.readdirSync(MODELS).filter(f=>f.endsWith('.mjs')).map(f=>f.slice(0,-4)));
     if (url === '/') { res.writeHead(302, { Location: '/channel/atlas/kit/gallery.html' }); return res.end(); }
     if (url === '/api/state') return json(res, 200, state());
     if (req.method === 'POST' && url.startsWith('/api/')) {

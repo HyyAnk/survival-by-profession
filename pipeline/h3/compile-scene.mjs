@@ -1,8 +1,11 @@
+import { checkPortals } from "../../channel/h3/engine/venue-portals.js";
+import { venueVisit, roomPatch } from "./venue/continuity.mjs";
+import { prepareVenue } from "../../channel/h3/engine/venue-actions.js";
 // S3 scene compiler (docs/script-h3-bridge.md §3 S3, docs/h3-architecture.md "Scene compiler"): a locked, voiced H3 script →
 // one H3 stage per Situation Bar (one place = one continuous take) + h3_episode.json files joining them, so agents only
 // hand-build what the compiler marks `todo` (fights, mass kills, % SHOW pictures) and fill the gaps it lists.
 //
-//   node pipeline/h3/compile-scene.mjs <ep> [--parts 1,2] [--scenes 1-4] [--out <dir>] [--estimated-ok] [--no-draft]
+//   node pipeline/h3/compile-scene.mjs <ep> [--parts 1,2] [--scenes 1-4] [--out <dir>] [--estimated-ok] [--no-draft] [--no-film] [--no-aging]
 //
 // Reads  <ep>/episode.json (ingest), <ep>/timeline.json + voice/voice.json + voice/narration.wav (voice FIRST — an estimated
 //        timeline STOPs unless --estimated-ok), episode.json → h3 (Đ3 / Đ4 layout, % STAGE clauses, loadout, props, fortify — read by pipeline/h3/compile/layout.mjs).
@@ -17,6 +20,8 @@
 // Never touches a stage folder that has `"hand": true` or a todo with `done_by` in its scene.json (hand work): it is kept and
 // still listed in its part's episode file; so is every stage of the part left out of --scenes. Delete a folder to recompile it.
 import { generateFight } from "./compile/fight.mjs";
+import { timeDialogue } from "./speech.mjs";
+import { readWav as readDialogueWav } from "../lib/pauses.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -27,7 +32,8 @@ import { placeOfBar, barPlace } from "../lib/atlas-sites.mjs";
 import { bindEpisode, readLayouts, layoutFor, stageFor, propItems, handsFor, fortifyFor, zoneStateOn, words, placeKey, ALIGN } from "./compile/layout.mjs";
 import { buildSet } from "./compile/set.mjs";
 import { dressStage } from "./compile/dressing.mjs";
-import { loadOrMakePlan, planLayout, shellFrom, PLAN_CATEGORIES } from "./compile/building-plan.mjs";
+import { loadOrMakePlan, planLayout, shellFrom } from "./compile/building-plan.mjs";
+import { venues } from "./venue/registry.mjs";
 import { resolveCityAnchor } from "./compile/city-anchor.mjs";
 import { resolveAtlasSite, classifyPlace } from "./compile/templates.mjs";
 import { compileShowForScene } from "./compile/show.mjs";
@@ -330,12 +336,15 @@ async function compileStage(scene, idx, keepOnly = false) {
   });
   // building plan (compile/building-plan.mjs, docs/h3-hero-sets.md "Building plans"): a site with no script layout
   // whose type has a room program becomes ONE saved building — this scene shows its room + the door neighbours
-  if (!layout?.zones?.length && entry?.site && cityAnchor && !cityAnchor.outdoor && PLAN_CATEGORIES.includes(clsPre.category) && !args["no-plan"]) {
-    const cityJson = readJson(path.join(ROOT_DIR, "channel", "atlas", "build", "layout", `${cityAnchor.layout}.json`), null);
-    const shell = shellFrom(cityAnchor, cityJson);
+  const venue = !layout?.zones?.length && entry?.site && !args["no-plan"] &&
+    venues.resolve({ category: clsPre.category, site: entry.site, venueId: entry.venueId });
+  if (venue && ((cityAnchor && !cityAnchor.outdoor) || (venue.program.vessel && !venue.program.site))) {
+    const cityJson = cityAnchor && readJson(path.join(ROOT_DIR, "channel", "atlas", "build", "layout", `${cityAnchor.layout}.json`), null);
+    const shell = shellFrom(cityAnchor, cityJson, venue.program);
+    if (venue.program.site && !shell) throw new Error("Missing matched atlas lot for " + entry.site);
     const canonPlan = /^H3-E0\d\d$/.test(String(ep.episode_id)) && !args["sets-local"];
     const planFile = canonPlan ? path.join(ROOT_DIR, "channel", "atlas", "sets", entry.site, "_plan.json") : path.join(OUT, "sets", `${entry.site}__plan.json`);
-    const got = loadOrMakePlan({ file: planFile, category: clsPre.category, shell, seed: hash32(`${entry.site}:plan`), site: entry.site });
+    const got = loadOrMakePlan({ file: planFile, category: clsPre.category, shell, seed: hash32(`${entry.site}:plan`), site: entry.site, venueId: entry.venueId });
     const pl = got && planLayout(got.plan, { place: placeName, bar: scene.bar.text, look: entry.look || "" });
     if (pl) {
       layout = pl;
@@ -363,6 +372,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     roadSpan: vehDet.roadSpan,
   });
   for (const g of set.gaps) gap(stage, g);
+  if (args["no-film"]) set.world.look = { ...set.world.look, mode: "ink" };
   if (set.world?.city && vehDet.vehicles.length && vehDet.estDist > 45) {
     set.world.city.stage = {
       ...(set.world.city.stage || {}),
@@ -919,7 +929,7 @@ async function compileStage(scene, idx, keepOnly = false) {
         tr.get(sp.id).upper.push({ t0: r3(Math.max(0, l.a - 0.05)), clip: "talk", fade: 0.25 }, { t0: r3(l.b + 0.1), clip: null, fade: 0.45 });
       }
       if (/shout|yell|scream|bark/i.test(l.manner || "")) tr.get(sp.id).expr.push({ t0: r3(l.a - 0.05), t1: r3(l.b + 0.2), expr: "shout" });
-      speech.push({ actor: sp.id, t0: r2(l.a), t1: r2(l.b), ...(to ? { to: to.id } : {}), auto: true, line: l.id });
+      speech.push({ actor: sp.id, text: l.text, manner: l.manner, t0: r2(l.a), t1: r2(l.b), ...(to ? { to: to.id } : {}), auto: true, line: l.id });
     }
   }
 
@@ -1204,7 +1214,7 @@ async function compileStage(scene, idx, keepOnly = false) {
         if (!hp) continue;
         pz.pos = [r3(hp.x), r3(hp.z)];
         pz.yaw = r3(hp.yaw);
-        pz.handoffPalette = { shirt: hp.shirt, trousers: hp.trousers, skin: hp.skin, height: hp.height };
+        pz.handoffPalette = { look: hp.look, shirt: hp.shirt, trousers: hp.trousers, skin: hp.skin, height: hp.height };
       }
     } catch (err) {
       gap(stage, { kind: "other", what: `crowd handoff pre-pass: ${err.message}`, at: stage.id });
@@ -1615,10 +1625,11 @@ async function compileStage(scene, idx, keepOnly = false) {
   for (const p of people) {
     const lk = castFromLook(p.id, p.look, { female: p.female, protagonist: p.protagonist, zombie: p.zombie });
     if (lk.missed.length) missedLook.push(`${p.id}: ${lk.missed.join(", ")}`);
-    const c = { ...lk.keys, ...(p.zombie ? { zombie: true, expr: "dead_snarl" } : { expr: p.id === "you" ? "focused" : "grim" }) };
+    const inherited = !p.look && p.handoffPalette?.look;
+    const c = { ...(inherited || lk.keys), ...(p.zombie ? { zombie: true, expr: "dead_snarl" } : { expr: p.id === "you" ? "focused" : "grim" }) };
     if (p.zombie) delete c.helmet;
     if (p.handoffPalette) {
-      if (p.handoffPalette.shirt) c.shirt = p.handoffPalette.shirt;
+      if (!inherited && p.handoffPalette.shirt && c.shirt) c.shirt = p.handoffPalette.shirt;
       if (p.handoffPalette.trousers) c.trousers = p.handoffPalette.trousers;
       if (p.handoffPalette.skin) c.skin = p.handoffPalette.skin;
       if (p.handoffPalette.height) c.height = p.handoffPalette.height;
@@ -1731,6 +1742,15 @@ async function compileStage(scene, idx, keepOnly = false) {
     todo: stage.todo,
   };
 
+  const visit = venueVisit(entry?.venueEnvironment, { episode:ep.episode_id, stage:id, site:entry?.site, world:worldId,
+    venue, day, hour, out:OUT, episodeDir });
+  const cleanWorld = set.world;
+  if (visit) set.world = visit.sample(cleanWorld);
+  if (entry?.venueActions) {
+    if (layout?.plan) checkPortals(set.world, layout, cityAnchor);
+    scenePlay.venueActions = entry.venueActions;
+    Object.assign(scenePlay, prepareVenue(set.world, scenePlay));
+  }
   // the camera gate on the compiled cameras: a wall it names (camera inside it / a subject behind it) is taken out of that
   // shot (cut.hide — the invisible cutaway); up to 3 rounds, what is left is reported
   const castFile = { rig: "d", actors: actorsCast };
@@ -1820,7 +1840,12 @@ async function compileStage(scene, idx, keepOnly = false) {
       const roomFile = stage.plan && siteId
         ? (room) => (canon ? path.join(ROOT_DIR, "channel", "atlas", "sets", siteId, "rooms", `${room}.json`) : path.join(OUT, "sets", `${siteId}__room__${room}.json`))
         : null;
-      const dr = dressStage({ world: set.world, views, avoid, file, stateFile, roomFile, seed: roomFile ? hash32(`${siteId}:rooms`) : hash32(`${siteId || ep.episode_id}:${pk}`) });
+      const focusRoom = layout?.storey?.rooms.find(r=>r.id===layout.focus) || layout?.zones?.find(z=>z.id===layout.focus) || {id:placeName};
+      const venuePatch = visit && roomPatch(venue,focusRoom,cleanWorld,visit.options.state);
+      const dr = dressStage({ world: cleanWorld, views, avoid, file, stateFile, roomFile, venuePatch,
+        disaster: set.disaster, zones: set.zones, aging: !args["no-aging"],
+        seed: roomFile ? hash32(`${siteId}:rooms`) : hash32(`${siteId || ep.episode_id}:${pk}`) });
+      if (visit) set.world = visit.sample(cleanWorld);
       stage.dressing = { ...dr, file: path.relative(ROOT_DIR, file).replace(/\\/g, "/") };
     }
   }
@@ -1831,10 +1856,13 @@ async function compileStage(scene, idx, keepOnly = false) {
     for (const g of vc.gaps) gap(stage, g);
   }
   ensureDir(path.join(dir, "audio"));
+  visit?.finish(scenePlay);
   writeJson(path.join(dir, "world.json"), set.world);
   writeJson(path.join(dir, "cast.json"), { rig: "d", actors: actorsCast });
+  const narrationPath = path.join(dir, "audio", "narration.wav");
+  const cut = cutAudio(NARR, scene.start, D, narrationPath);
+  if (cut && scenePlay.speech?.length) timeDialogue(scenePlay.speech, readDialogueWav(narrationPath));
   writeJson(path.join(dir, "scene.json"), scenePlay);
-  cutAudio(NARR, scene.start, D, path.join(dir, "audio", "narration.wav"));
 
   const stubS = stage.todo.filter((t) => t.kind === "fight").reduce((s, t) => s + (t.t1 - t.t0), 0);
   const showS = compiledShows.reduce((s, x) => s + (x.t1 - x.t0), 0);

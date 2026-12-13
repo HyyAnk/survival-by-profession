@@ -1,4 +1,5 @@
 import * as THREE from "../vendor/three.module.js";
+import { createWaterReflect } from "./water-reflect.js";
 
 /**
  * Sky & weather (opt-in, world.json → "sky"; docs/h3-architecture.md "Sky & weather"). Absent = nothing here runs.
@@ -470,6 +471,44 @@ const GROUND_FRAG = /* glsl */ `
           diffuseColor.rgb = mix(diffuseColor.rgb, uSbpSnowCol, clamp(s, 0.0, 1.0));
         }`;
 
+// opt-in puddle reflection (spec.puddleReflect): mirrored lamps/windows smeared vertically by surface roughness + seekable rain ripples
+const PUDDLE_REFL_FRAG = /* glsl */ `
+        if (uSbpPReflOn > 0.5) {
+          float up = clamp(vSbpWN.y, 0.0, 1.0);
+          float wet = uSbpWet * (1.0 - uSbpSnow);
+          float n = sbpNoise(vSbpWPos.xz * 0.33) * 0.62 + sbpNoise(vSbpWPos.xz * 1.9 + 7.0) * 0.38;
+          float puddle = wet * smoothstep(0.93, 0.99, up) * smoothstep(0.56, 0.72, n);
+          if (puddle > 0.01) {
+            vec4 rc = uSbpPReflMat * vec4(vSbpWPos - vec3(0.0, 2.0 * (vSbpWPos.y - uSbpPReflY), 0.0), 1.0);
+            vec2 ruv = rc.xy / max(0.0001, rc.w);
+            vec3 toCam = cameraPosition - vSbpWPos;
+            float rD = length(toCam);
+            float rNear = 1.0 - smoothstep(40.0, 260.0, rD);
+            float agg = sbpNoise(vSbpWPos.xz * 14.0) - 0.5;
+            vec2 rip = vec2(0.0);
+            if (uSbpRain > 0.01) {
+              vec2 cell = floor(vSbpWPos.xz * 1.6);
+              vec2 lc = fract(vSbpWPos.xz * 1.6) - 0.5;
+              float ph = fract(uSbpTime * 1.35 + sbpHash(cell) * 7.13);
+              float d = length(lc);
+              float ring = sin((d - ph * 0.45) * 42.0) * exp(-abs(d - ph * 0.45) * 18.0) * (1.0 - ph);
+              rip = (lc / max(0.001, d)) * ring * 0.0045 * clamp(uSbpRain, 0.0, 1.5);
+            }
+            ruv += (vec2(agg * 0.0025, agg * 0.004) + rip) * rNear;
+            float rough = mix(2.8, 0.9, puddle) * uSbpStreak;
+            vec3 rs = vec3(0.0); float rw = 0.0;
+            for (int k = -3; k <= 3; k++) {
+              float w = 1.0 - abs(float(k)) / 4.0;
+              rs += texture2D(uSbpPRefl, clamp(ruv + vec2(0.0, float(k) * uSbpPReflPx.y * rough * 2.0), uSbpPReflPx, 1.0 - uSbpPReflPx)).rgb * w;
+              rw += w;
+            }
+            rs /= rw;
+            float fres = pow(1.0 - clamp(abs(dot(normalize(vSbpWN), toCam / max(0.001, rD))), 0.0, 1.0), 2.5);
+            float rk = puddle * (0.28 + 0.52 * fres) * uSbpPReflAmt;
+            outgoingLight = mix(outgoingLight, rs, clamp(rk, 0.0, 0.85));
+          }
+        }`;
+
 function glowGlsl(glow) {
   if (glow === "lamp_glow") return "float lit = 1.0;";
   if (glow === "far") return "float lit = farLit;";   // the far city (city-far.js): its facade shader picks the lit windows
@@ -488,6 +527,7 @@ function glowGlsl(glow) {
 function patchMaterial(mat, U, glow, figure = false) {
   if (!mat || mat.userData.sbpSky || !GROUND_PATCHABLE.has(mat.type)) return;
   mat.userData.sbpSky = true;
+  const usePuddleRefl = !figure && !!U.uSbpPRefl;
   const glowU = glow ? { uSbpGlow: { value: 0 }, uSbpGlowCol: { value: new THREE.Color(GLOW_COL[glow] || "#ffcf8a") } } : null;
   if (glowU) mat.userData.sbpGlow = { kind: glow, u: glowU };
   const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey?.bind(mat);
@@ -508,17 +548,22 @@ function patchMaterial(mat, U, glow, figure = false) {
       .replace("#include <common>", `#include <common>
         varying vec3 vSbpWPos; varying vec3 vSbpWN;
         uniform float uSbpWet, uSbpSnow, uSbpFigWet, uSbpFigSnow; uniform vec3 uSbpSnowCol, uSbpSky;
+        ${usePuddleRefl ? "uniform sampler2D uSbpPRefl; uniform mat4 uSbpPReflMat; uniform float uSbpPReflOn, uSbpPReflY, uSbpPReflAmt, uSbpTime, uSbpRain, uSbpStreak; uniform vec2 uSbpPReflPx;" : ""}
         ${glowU ? "uniform float uSbpGlow; uniform vec3 uSbpGlowCol;" : ""}
         ${NOISE_GLSL}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
 ${figure ? FIGURE_FRAG : GROUND_FRAG}`);
+    if (usePuddleRefl) {
+      sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", `${PUDDLE_REFL_FRAG}
+        #include <opaque_fragment>`);
+    }
     if (glowU) sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         {
           ${glowGlsl(glow)}
           totalEmissiveRadiance += uSbpGlowCol * uSbpGlow * lit;
         }`);
   };
-  mat.customProgramCacheKey = () => `sbpSky:${figure ? "fig" : ""}:${glow || ""}:${prevKey ? prevKey() : ""}`;
+  mat.customProgramCacheKey = () => `sbpSky:${figure ? "fig" : ""}:${usePuddleRefl ? "pr" : ""}:${glow || ""}:${prevKey ? prevKey() : ""}`;
   mat.needsUpdate = true;
 }
 
@@ -576,8 +621,24 @@ export function createSky({ scene, camera, renderer, spec, excludeFromOutline, c
   if (splash) splash.material.uniforms.uFloor.value = pre.floor ?? 0;
 
   // the ground: every lit material of the set (figures keep theirs), the city's materials as tiles appear
-  const G = { uSbpWet: { value: 0 }, uSbpSnow: { value: 0 }, uSbpFigWet: { value: 0 }, uSbpFigSnow: { value: 0 }, uSbpSnowCol: { value: new THREE.Color("#eef3f8") }, uSbpSky: { value: new THREE.Color() } };
   const useGround = !indoor && spec.ground !== false;
+  const prCfg = useGround && spec.puddleReflect ? (typeof spec.puddleReflect === "object" ? spec.puddleReflect : {}) : null;
+  const puddleRefl = prCfg ? createWaterReflect({
+    levelAt: () => prCfg.level ?? 0,
+    scale: prCfg.scale ?? 1 / 3,
+    amount: prCfg.amount ?? 0.85,
+    skip: (o) => !!(o.userData?.sbpFloor || (o.name && /^(ground:(streets|kerb|marks|landTrees|landRocks)|street:furniture|water:|sky:(rain|snow|splash))/.test(o.name))),
+  }) : null;
+  const G = {
+    uSbpWet: { value: 0 }, uSbpSnow: { value: 0 }, uSbpFigWet: { value: 0 }, uSbpFigSnow: { value: 0 },
+    uSbpSnowCol: { value: new THREE.Color("#eef3f8") }, uSbpSky: { value: new THREE.Color() },
+    ...(puddleRefl ? {
+      uSbpPRefl: puddleRefl.uniforms.uRefl, uSbpPReflMat: puddleRefl.uniforms.uReflMat,
+      uSbpPReflOn: puddleRefl.uniforms.uReflOn, uSbpPReflPx: puddleRefl.uniforms.uReflPx,
+      uSbpPReflY: puddleRefl.uniforms.uReflY, uSbpPReflAmt: puddleRefl.uniforms.uReflAmt,
+      uSbpTime: { value: 0 }, uSbpRain: { value: 0 }, uSbpStreak: { value: prCfg.streak ?? 1.0 },
+    } : {}),
+  };
   const glowMats = [];
   const patchCity = () => {
     if (!city) return;
@@ -740,6 +801,13 @@ export function createSky({ scene, camera, renderer, spec, excludeFromOutline, c
       g.u.uSbpGlow.value = (g.kind === "lamp_glow" ? 1.6 : g.kind === "glass_shop" ? 0.85 : g.kind === "facade" ? 0.75 : g.kind === "far" ? 0.7 : 0.6) * sstep(0.25, 0.85, glowK);
     }
     city?.far?.setNight?.(sstep(0.25, 0.85, glowK));   // the far city's street lamps + car lights (city-far-lights.js)
+    if (puddleRefl) {
+      G.uSbpTime.value = t;
+      G.uSbpRain.value = s.rain;
+      const wantRefl = s.wet > 0.02 && s.cover < 0.8 && (!prCfg.nightOnly || night > 0.15);
+      puddleRefl.enabled = wantRefl;
+      if (wantRefl && renderer && cam) puddleRefl.update(renderer, scene, cam);
+    }
   }
 
   return { update, stateAt: at, flashes };

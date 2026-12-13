@@ -1,7 +1,13 @@
 import * as THREE from "../vendor/three.module.js";
 import { applyPoseState } from "./rig.js";
-import { createFigure3 } from "./rig3.js";
-import { createInstancedCrowd } from "./crowd-instanced.js";
+import { plantZombieFeet } from "./zombie-footing.js";
+import { actZombie } from "./zombie-acting.js";
+import { makeZombieCrowdFaceTexture, patchHeadAtlas } from "./crowd-face-atlas.js";
+import { ZOMBIE_SKINS } from "./zombie-looks.js";
+import { makeNearFigure } from "./crowd-near.js";
+import { createLookPool, crowdIdentity } from "./crowd-identity.js";
+import { cinematicMaterial } from "./character-material.js";
+import { createInstancedCrowd, CROWD_VARIANTS, FILM_VARIANTS } from "./crowd-instanced.js";
 import {
   CS_IDLE,
   CS_SHAMBLE,
@@ -21,11 +27,12 @@ import {
 } from "./crowd-sim.js";
 
 /**
- * Two-Tier LOD + GPU InstancedMesh Crowd Renderer (gap #13).
+ * Three distance tiers, all sampled from the same crowd track.
  *
  * - LOD0 (near camera, <= lodDist[0], capped at `maxNear` pooled figures): full `rig3` / `rig` figures
  *   sharing one small pre-built pool (avoids building 30–100 separate SDF rigs & motion tracks).
- * - LOD1 (mid / far): 11 shared `InstancedMesh` parts (head + zombie face, torso, pelvis, 4 arm parts, 4 leg parts)
+ * - Mid: instanced rig D with a bone texture per populated cut.
+ * - Far: 11 shared `InstancedMesh` parts (head + zombie face, torso, pelvis, 4 arm parts, 4 leg parts)
  *   with `instanceColor` per member and a custom `aChar` attribute shader for mass-burn charring & ember rims.
  * - Driven purely from `crowdSim.evalMember(i, t)` and `camPos` at frame `t` (100% seek-safe).
  */
@@ -49,138 +56,7 @@ const L2_ARM = 0.26;
 const L1_LEG = 0.44;
 const L2_LEG = 0.44;
 
-// LOD1 dead head, the same face as rig3 D's dead (owner 2026-12-11: "zombie … không có mắt sáng như zombie bình
-// thường"): grey-green skin (instanceColor over a white base), stains, messy dark hair painted over the crown and the
-// back, sunken sockets, heavy-lidded eyes that GLOW (a second, emissive map), brow ridge, toothed snarl
-// → { map, glow }
-function makeZombieCrowdFaceTexture() {
-  const mk = (fill) => {
-    const c = document.createElement("canvas");
-    c.width = 256;
-    c.height = 256;
-    const x = c.getContext("2d");
-    x.fillStyle = fill;
-    x.fillRect(0, 0, 256, 256);
-    return [c, x];
-  };
-  const [c, ctx] = mk("#ffffff");
-  const [g, gtx] = mk("#000000");
-  // a seeded jitter, so the texture is the same every run
-  let sd = 7;
-  const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
-
-  // stains + a crack (dark blotches the skin tint darkens further)
-  for (let k = 0; k < 9; k++) {
-    const sx = 40 + rnd() * 176, sy = 70 + rnd() * 150, sr = 8 + rnd() * 16;
-    if (Math.abs(sx - 128) < 40 && sy > 100 && sy < 170) continue; // keep the eyes and mouth clean
-    const st = ctx.createRadialGradient(sx, sy, 1, sx, sy, sr);
-    st.addColorStop(0, "rgba(60, 52, 40, 0.38)");
-    st.addColorStop(1, "rgba(60, 52, 40, 0)");
-    ctx.fillStyle = st;
-    ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
-  }
-  ctx.strokeStyle = "rgba(40, 34, 28, 0.7)";
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(168, 74); ctx.lineTo(174, 88); ctx.lineTo(169, 97); ctx.lineTo(176, 108);
-  ctx.stroke();
-
-  // messy hair: the crown (top of the canvas) and the back of the head (both side edges), a ragged fringe
-  ctx.fillStyle = "#3a3029";
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(256, 0);
-  ctx.lineTo(256, 112);
-  for (let xx = 256; xx >= 0; xx -= 8) {
-    const fromC = Math.abs(xx - 128);
-    // the hairline: high over the face, low round the back (u = 0 / 1 is the back of the head)
-    const base = fromC < 60 ? 84 : fromC < 90 ? 84 + (fromC - 60) * 0.5 : 99 + (fromC - 90) * 0.15;
-    ctx.lineTo(xx, base + (rnd() - 0.3) * 14);
-  }
-  ctx.lineTo(0, 112);
-  ctx.closePath();
-  ctx.fill();
-  // a few strands across the forehead
-  ctx.strokeStyle = "#3a3029";
-  ctx.lineCap = "round";
-  for (const [x0, len, ang] of [[100, 18, 0.5], [124, 22, -0.2], [150, 16, -0.6], [138, 14, 0.3]]) {
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(x0, 82);
-    ctx.lineTo(x0 + Math.sin(ang) * len, 82 + Math.cos(ang) * len);
-    ctx.stroke();
-  }
-
-  // sunken sockets, heavy-lidded glowing eyes (rig3 D: cream eye, a dark lid over the top third; glow #fff1b4 + halo)
-  for (const [cx, cy, rx, ry] of [[107, 118, 9, 7.5], [149, 121, 7.8, 6.5]]) {
-    const sock = ctx.createRadialGradient(cx, cy, 2, cx, cy, 18);
-    sock.addColorStop(0, "rgba(22, 19, 17, 0.62)");
-    sock.addColorStop(1, "rgba(22, 19, 17, 0)");
-    ctx.fillStyle = sock;
-    ctx.fillRect(cx - 18, cy - 18, 36, 36);
-
-    ctx.fillStyle = "#f6efc6";
-    ctx.strokeStyle = "#1b1816";
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    const halo = gtx.createRadialGradient(cx, cy, 1, cx, cy, 16);
-    halo.addColorStop(0, "#8a7634");
-    halo.addColorStop(1, "#000000");
-    gtx.fillStyle = halo;
-    gtx.fillRect(cx - 16, cy - 16, 32, 32);
-    gtx.fillStyle = "#fff1b4";
-    gtx.beginPath();
-    gtx.ellipse(cx, cy, rx - 1, ry - 1, 0, 0, Math.PI * 2);
-    gtx.fill();
-
-    // the lid: the top third of the eye shut, on both maps
-    for (const [x, col] of [[ctx, "#1b1816"], [gtx, "#000000"]]) {
-      x.fillStyle = col;
-      x.fillRect(cx - rx - 2, cy - ry - 3, rx * 2 + 4, ry * 0.75 + 3);
-    }
-  }
-
-  // heavy brow ridges
-  ctx.strokeStyle = "#2a2623";
-  ctx.lineWidth = 5;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(96, 106);
-  ctx.lineTo(117, 111);
-  ctx.moveTo(160, 108);
-  ctx.lineTo(139, 113);
-  ctx.stroke();
-
-  // snarl mouth + jagged teeth
-  ctx.fillStyle = "#1e0f0e";
-  ctx.beginPath();
-  ctx.ellipse(128, 154, 21, 12, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#e9e3cf";
-  for (let i = 0; i < 6; i++) {
-    const tx = 113 + i * 6;
-    ctx.beginPath();
-    ctx.moveTo(tx - 2.8, 143);
-    ctx.lineTo(tx + 2.8, 143);
-    ctx.lineTo(tx, 151);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  const tex = (cv) => {
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.needsUpdate = true;
-    return t;
-  };
-  return { map: tex(c), glow: tex(g) };
-}
-
-function makeLivingCrowdFaceTexture() {
+function makeLivingCrowdFaceTexture(cinematic) {
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 256;
@@ -188,6 +64,20 @@ function makeLivingCrowdFaceTexture() {
   // White base so `instanceColor` tints living skin cleanly
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, 256, 256);
+
+  // The far tier has no hair mesh. Keep a dark crown on the same atlas as the face.
+  if (cinematic) {
+    ctx.fillStyle = "#342b27";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(256, 0);
+    ctx.lineTo(256, 143);
+    ctx.quadraticCurveTo(205, 142, 173, 99);
+    ctx.quadraticCurveTo(131, 48, 87, 94);
+    ctx.quadraticCurveTo(52, 142, 0, 143);
+    ctx.closePath();
+    ctx.fill();
+  }
 
   const INK = "#101114";
   ctx.lineCap = "round";
@@ -258,16 +148,32 @@ function makePivotCapsule(rTop, rBot, len, segs = 8) {
     const a = (i / capSteps) * (Math.PI * 0.5);
     pts.push(new THREE.Vector2(Math.cos(a) * rBot, -len - Math.sin(a) * rBot));
   }
-  return new THREE.LatheGeometry(pts, segs);
+  // LatheGeometry winds from bottom to top. Reversed caps expose the inside of joints.
+  return new THREE.LatheGeometry(pts.reverse(), segs);
 }
 
-/** Toon material patched with per-instance `aChar` (charAmt, emberAmt) matching fx-scene.js. */
-function makeInstancedCharMat({ toonGrad, map = null, glow = null }) {
-  // the same surface as rig3 D's figures (softMat: standard, roughness 0.85), so a LOD1 member takes the set's light
-  // like the full figures beside it (a toon surface turned the grey-green dead tan and grey hoodies pink, 2026-12-11)
-  void toonGrad;
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0, map, ...(glow ? { emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: 2.4 } : {}) });
+function farShin() {
+  const geo = makePivotCapsule(0.046, 0.04, L2_LEG, 8);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const heel = smooth((-p.getY(i) - L2_LEG + 0.068) / 0.068);
+    const toe = Math.max(0, p.getZ(i) / 0.04);
+    p.setZ(i, p.getZ(i) + heel * (0.032 + toe * 0.062));
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Far capsules retain the full rig's light response and aChar (charAmt, emberAmt) from fx-scene.js. */
+function makeInstancedCharMat({ cinematic, map = null, glow = null, columns = 0 }) {
+  const options = { map, ...(glow ? { emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: 2.4 } : {}) };
+  const mat = cinematic
+    ? cinematicMaterial(0xffffff, options, map ? (glow ? "undead" : "skin") : "cloth")
+    : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0, ...options });
+  const surface = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh) => {
+    surface.call(mat, sh);
+    if (columns) patchHeadAtlas(sh, columns);
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec2 aChar;\nvarying vec2 vChar;\nvarying vec3 vCharP;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n\tvChar = aChar;\n\tvCharP = position + vec3(float(gl_InstanceID) * 0.37);");
@@ -297,12 +203,12 @@ function makeInstancedCharMat({ toonGrad, map = null, glow = null }) {
       sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n" + CHAR_FRAG);
     }
   };
-  mat.customProgramCacheKey = () => (map ? (glow ? "crowd_std_map_glow" : "crowd_std_map") : "crowd_std_flat");
+  mat.customProgramCacheKey = () => (cinematic ? "film_" : "") + (map ? (glow ? "crowd_std_map_glow_" + columns : "crowd_std_map") : "crowd_std_flat");
   return mat;
 }
 
 /** Shared procedural pose evaluator used identically by both LOD0 rigs and LOD1 instanced crowd members. */
-export function evalCrowdPose(ev, m, t) {
+export function evalCrowdPose(ev, m, t, cinematic = false) {
   const ph = ev.phase * Math.PI * 2;
   const s = m.seed;
   const side = s > 0.5 ? 1 : -1;
@@ -529,10 +435,12 @@ export function evalCrowdPose(ev, m, t) {
     lowSpineRot = [0.28, shiv, 0];
     upChestRot = [0.22, -shiv, 0];
     headRot = [0.16, Math.sin(t * 3.1 + s * 11) * 0.28, 0];
-    hipL = [-0.58, 0, 0.11];
-    kneeL = 0.92;
-    hipR = [-0.52, 0, -0.11];
-    kneeR = 0.86;
+    // At a 0.67 m pelvis the standing leg angles bury both shoes. Tuck the thighs
+    // under the lowered chest, keeping the same head, hand and root trajectories.
+    hipL = [cinematic ? -1.37 : -0.58, 0, 0.11];
+    kneeL = cinematic ? 1.75 : 0.92;
+    hipR = [cinematic ? -1.34 : -0.52, 0, -0.11];
+    kneeR = cinematic ? 1.79 : 0.86;
     shL = [-1.45, 0.35, 0.22];
     elL = -1.68;
     shR = [-1.48, -0.35, -0.22];
@@ -583,21 +491,47 @@ export function evalCrowdPose(ev, m, t) {
     }
   }
 
-  return { pelvisY, pelvisRot, spineRot: lowSpineRot, upChestRot, headRot, hipL, kneeL, hipR, kneeR, shL, elL, shR, elR };
+  const pose = { pelvisY, pelvisRot, spineRot: lowSpineRot, upChestRot, headRot, hipL, kneeL, hipR, kneeR, shL, elL, shR, elR };
+  if (cinematic && !isLiving && (ev.state === CS_IDLE || ev.state === CS_SHAMBLE || ev.state === CS_CHASE)) {
+    return actZombie(pose, ev, m, t, ev.state === CS_CHASE);
+  }
+  return pose;
 }
 
-// a member that changes gait (walk → run, shamble → chase, stops, starts banging a door) blends from the pose of the
-// state before over POSE_BLEND s instead of snapping in one frame (crowd-sim bakes prevState + stateAge; seek-safe).
-// Falls and deaths keep their own transition from the upright pose.
+function crowdExpression(ev, member, cinematic) {
+  if (!ev.alive) return "dead_closed";
+  const state = ev.state;
+  if (!member.living) {
+    if (cinematic) {
+      if (state === CS_IDLE || state === CS_SHAMBLE) {
+        if (ev.attention?.weight > 0.1 || member.manner === 3) return "dead_alert";
+        return member.manner === 4 ? "dead_snarl" : "dead_idle";
+      }
+      if (state === CS_CHASE) {
+        if (ev.stateAge < 0.32) return "dead_alert";
+        if (member.manner === 1) return "bite_open";
+        if (member.manner === 4) return "dead_snarl";
+        return "dead_chase";
+      }
+    }
+    return state === CS_CHASE || state === CS_BANG || state === CS_CLAMBER || state === CS_TOP_REACH ? "bite_open" : "dead_snarl";
+  }
+  if (state === CS_PANIC_RUN || state === CS_FLEE || state === CS_COWER || state === CS_BANG) {
+    return member.seed > 0.72 ? "shout" : "panic";
+  }
+  return state === CS_SQUEEZE ? "grim" : "focused";
+}
+
+// Blend from the preceding state. Falls and deaths already have their own transition.
 const POSE_BLEND = 0.3;
 const lerpArr = (a, b, w) => (Array.isArray(a) ? a.map((v, k) => v + (b[k] - v) * w) : a + (b - a) * w);
-export function crowdPose(ev, m, t) {
-  const pose = evalCrowdPose(ev, m, t);
+export function crowdPose(ev, m, t, cinematic = false) {
+  const pose = evalCrowdPose(ev, m, t, cinematic);
   const age = ev.stateAge;
   if (age == null || age >= POSE_BLEND || ev.prevState == null || ev.prevState === ev.state) return pose;
   const noBlend = (s) => s === CS_DEAD || s === CS_FALL || s === CS_BURN;
   if (noBlend(ev.state) || noBlend(ev.prevState)) return pose;
-  const from = evalCrowdPose({ ...ev, state: ev.prevState }, m, t);
+  const from = evalCrowdPose({ ...ev, state: ev.prevState }, m, t, cinematic);
   const w = smooth(age / POSE_BLEND);
   for (const k of Object.keys(pose)) pose[k] = lerpArr(from[k], pose[k], w);
   return pose;
@@ -607,13 +541,12 @@ export function crowdPose(ev, m, t) {
  * Create the Crowd Renderer bound to `crowdSim`.
  * Opt-in: only called when `scene.crowds` has >= 1 entry.
  */
-export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad, inkMat, scorchShieldTex }) {
+export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad, inkMat, scorchShieldTex, cinematic = false }) {
   if (!crowdSim || !crowdSim.count) return null;
 
   const N = crowdSim.count;
   const hasZombie = crowdSim.members.some((m) => !m.living);
   const hasLiving = crowdSim.members.some((m) => m.living);
-  const maxNear = Math.max(0, Math.min(16, crowdSim.specs.reduce((m, c) => Math.max(m, c.maxNear ?? 6), 0)));
   const maxNearZ = hasZombie ? Math.max(0, Math.min(16, crowdSim.specs.filter((c) => c.kind !== "living" && !c.living && c.zombie !== false).reduce((m, c) => Math.max(m, c.maxNear ?? 6), 0))) : 0;
   const maxNearL = hasLiving ? Math.max(0, Math.min(16, crowdSim.specs.filter((c) => c.kind === "living" || c.living || c.zombie === false).reduce((m, c) => Math.max(m, c.maxNear ?? 6), 0))) : 0;
   const nearDist = crowdSim.specs[0]?.lodDist?.[0] ?? 8.0;
@@ -622,101 +555,32 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
   // 2026-12-11) up to `midDist` (spec `midDist`, default 40 m); only members past it are the LOD1 capsules
   const midDist = crowdSim.specs.reduce((d, c) => Math.max(d, c.midDist ?? 40), 0);
   const nZ = crowdSim.members.filter((m) => !m.living).length, nL = N - nZ;
-  const instShared = { toonGrad, inkMat, scorchShieldTex };
-  const instZ = hasZombie && midDist > 0 ? createInstancedCrowd({ scene, kind: "dead", max: nZ, shared: instShared }) : null;
-  const instL = hasLiving && midDist > 0 ? createInstancedCrowd({ scene, kind: "living", max: nL, shared: instShared }) : null;
+  const variants = cinematic ? FILM_VARIANTS : CROWD_VARIANTS;
+  const identities = crowdSim.members.map(m => crowdIdentity(m, variants));
+  const capacities = { dead: variants.dead.map(() => 0), living: variants.living.map(() => 0) };
+  crowdSim.members.forEach((m, i) => {
+    if (!m.actorLook) capacities[m.living ? "living" : "dead"][identities[i].vi]++;
+  });
+  const instShared = { toonGrad, inkMat, scorchShieldTex, cinematic };
+  const instZ = hasZombie && midDist > 0 ? createInstancedCrowd({ scene, kind: "dead", max: nZ, shared: instShared, variantsByKind: variants, capacities: capacities.dead }) : null;
+  const instL = hasLiving && midDist > 0 ? createInstancedCrowd({ scene, kind: "living", max: nL, shared: instShared, variantsByKind: variants, capacities: capacities.living }) : null;
   const M_inst = new THREE.Matrix4(), S_inst = new THREE.Vector3(), Y_AXIS = new THREE.Vector3(0, 1, 0);
 
   // 1) Near LOD0 Pools (full rig3 D figures for closest zombies and/or living crowd members)
-  const rigVariant = "d";   // the only figure (rig v2 + A / B / C removed 2026-12-10)
-  const buildNearPool = (count, isZombie) => {
-    const pool = [];
-    const shirtHex = new THREE.Color("#5e676d").getHex();
-    const trouserHex = new THREE.Color("#2d3548").getHex();
-    const hairCols = ["#231e1b", "#3a2a20", "#4a3426", "#1c1c1e"];
-    for (let k = 0; k < count; k++) {
-      const cfg = {
-        zombie: isZombie,
-        height: 1.0,
-        shirt: "#5e676d",
-        trousers: "#2d3548",
-        shoes: "#3d3129",
-        ...(isZombie ? { expr: "dead_snarl" } : { expr: "panic", hair: k % 3 === 1 ? "bob" : "crop", hairColor: hairCols[k % hairCols.length] }),
-        rig: rigVariant,
-      };
-      const fig = createFigure3(cfg, { toonGrad, inkMat, scorchShieldTex });
-      const baseScale = fig.root.scale.x || 1;
-      fig.root.visible = false;
-      scene.add(fig.root);
-
-      const charMats = [];
-      const cloneMap = new Map();
-      fig.root.traverse((m) => {
-        if (!m.isMesh || !m.material) return;
-        const list = Array.isArray(m.material) ? m.material : [m.material];
-        const out = list.map((mat) => {
-          let c = cloneMap.get(mat);
-          if (!c) {
-            c = mat.clone();
-            const orig = mat.onBeforeCompile, key = mat.customProgramCacheKey?.bind(mat);
-            c.userData.uChar = { value: 0 };
-            c.userData.uEmb = { value: 0 };
-            const hex = c.color ? c.color.getHex() : -1;
-            c.userData.role = hex === shirtHex ? "shirt" : hex === trouserHex ? "trousers" : null;
-            const charU = c.userData.uChar, embU = c.userData.uEmb;
-            const lit = !!c.emissive;
-            c.onBeforeCompile = (sh, r) => {
-              orig?.call(mat, sh, r);
-              sh.uniforms.uChar = charU;
-              sh.uniforms.uEmb = embU;
-              sh.vertexShader = sh.vertexShader
-                .replace("#include <common>", "#include <common>\nvarying vec3 vCharP;")
-                .replace("#include <skinning_vertex>", "#include <skinning_vertex>\n\tvCharP = position;");
-              const CH = `
-                float cq = 0.55 * cvn(vCharP * 7.0) + 0.3 * cvn(vCharP * 15.0 + 3.1) + 0.15 * cvn(vCharP * 31.0 + 7.7);
-                float cm = smoothstep(0.5, 0.56, cq + uChar * 0.95 - 0.5);
-                float soot = uChar * 0.55;
-                diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.35, soot);
-                diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.036, 0.03), cm * 0.95);
-                float cedge = smoothstep(0.42, 0.5, cq + uChar * 0.95 - 0.5) * (1.0 - cm);
-              `;
-              const NOISE3 = `
-                varying vec3 vCharP; uniform float uChar; uniform float uEmb;
-                float ch31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-                float cvn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-                  return mix(mix(mix(ch31(i), ch31(i + vec3(1,0,0)), f.x), mix(ch31(i + vec3(0,1,0)), ch31(i + vec3(1,1,0)), f.x), f.y),
-                             mix(mix(ch31(i + vec3(0,0,1)), ch31(i + vec3(1,0,1)), f.x), mix(ch31(i + vec3(0,1,1)), ch31(i + vec3(1,1,1)), f.x), f.y), f.z); }
-              `;
-              sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + NOISE3);
-              if (lit && sh.fragmentShader.includes("#include <emissivemap_fragment>")) {
-                sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + CH + "\ttotalEmissiveRadiance += vec3(1.0, 0.32, 0.06) * uEmb * cedge * 1.4;");
-              } else if (sh.fragmentShader.includes("#include <color_fragment>")) {
-                sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n" + CH);
-              }
-            };
-            c.customProgramCacheKey = () => (key ? key() : "") + "|crowd_lod0";
-            c.needsUpdate = true;
-            cloneMap.set(mat, c);
-            charMats.push(c);
-          }
-          return c;
-        });
-        m.material = Array.isArray(m.material) ? out : out[0];
-      });
-      pool.push({ fig, charMats, baseScale });
-    }
-    return pool;
-  };
-  const nearZombiePool = buildNearPool(maxNearZ, true);
-  const nearLivingPool = buildNearPool(maxNearL, false);
-  const nearPool = [...nearZombiePool, ...nearLivingPool];
+  const pool = createLookPool((look, zombie, authored) => makeNearFigure(scene, instShared, look, zombie, authored));
+  // Warm likely first-frame slots before any render pass inspects the scene.
+  let warmZ = maxNearZ, warmL = maxNearL;
+  crowdSim.members.forEach((m, i) => {
+    if (m.actorLook || (m.living ? warmL-- > 0 : warmZ-- > 0)) pool.take(identities[i], !m.living);
+  });
+  const nearPool = pool.active;
 
   // 2) LOD1 InstancedMesh Parts (11 draw calls for single-kind crowds, 12 if both living & zombie crowds exist)
-  const faceTexZombie = hasZombie ? makeZombieCrowdFaceTexture() : null;
-  const faceTexLiving = hasLiving ? makeLivingCrowdFaceTexture() : null;
-  const faceMatZombie = faceTexZombie ? makeInstancedCharMat({ toonGrad, map: faceTexZombie.map, glow: faceTexZombie.glow }) : null;
-  const faceMatLiving = faceTexLiving ? makeInstancedCharMat({ toonGrad, map: faceTexLiving }) : null;
-  const bodyMat = makeInstancedCharMat({ toonGrad });
+  const faceTexZombie = hasZombie ? makeZombieCrowdFaceTexture(variants.dead) : null;
+  const faceTexLiving = hasLiving ? makeLivingCrowdFaceTexture(cinematic) : null;
+  const faceMatZombie = faceTexZombie ? makeInstancedCharMat({ cinematic, map: faceTexZombie.map, glow: faceTexZombie.glow, columns: variants.dead.length }) : null;
+  const faceMatLiving = faceTexLiving ? makeInstancedCharMat({ cinematic, map: faceTexLiving }) : null;
+  const bodyMat = makeInstancedCharMat({ cinematic });
 
   const bodyGeos = {
     torso: new THREE.CapsuleGeometry(0.138, 0.28, 5, 10).scale(1.06, 1, 0.86),
@@ -727,8 +591,8 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
     armRF: makePivotCapsule(0.038, 0.034, L2_ARM + 0.04, 8),
     legLU: makePivotCapsule(0.056, 0.046, L1_LEG, 8),
     legRU: makePivotCapsule(0.056, 0.046, L1_LEG, 8),
-    legLF: makePivotCapsule(0.046, 0.038, L2_LEG + 0.03, 8),
-    legRF: makePivotCapsule(0.046, 0.038, L2_LEG + 0.03, 8),
+    legLF: farShin(),
+    legRF: farShin(),
   };
 
   const partKeys = Object.keys(bodyGeos);
@@ -752,7 +616,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
   }
 
   const makeHeadInst = (mat) => {
-    const geo = makeCrowdHeadGeo(0.205);
+    const geo = makeCrowdHeadGeo(cinematic ? 0.222 : 0.205);
     const buf = new Float32Array(N * 2);
     const attr = new THREE.InstancedBufferAttribute(buf, 2);
     attr.setUsage(THREE.DynamicDrawUsage);
@@ -769,7 +633,11 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
   };
   const headZ = faceMatZombie ? makeHeadInst(faceMatZombie) : null;
   const headL = faceMatLiving ? makeHeadInst(faceMatLiving) : null;
-  if (headZ) instMeshes.headZombie = headZ.mesh;
+  const tiles = headZ && new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2);
+  if (headZ) {
+    instMeshes.headZombie = headZ.mesh;
+    headZ.mesh.geometry.setAttribute("aHeadTile", tiles.setUsage(THREE.DynamicDrawUsage));
+  }
   if (headL) instMeshes.headLiving = headL.mesh;
   instMeshes.head = headZ?.mesh || headL?.mesh;
   const hullMesh = new THREE.InstancedMesh(
@@ -777,6 +645,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
     new THREE.MeshBasicMaterial({ color: 0x0b0d10, side: THREE.BackSide }),
     N
   );
+  hullMesh.visible = !cinematic;
   hullMesh.frustumCulled = false;
   hullMesh.count = 0;
   scene.add(hullMesh);
@@ -800,6 +669,12 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
   const evals = new Array(N);
   const order = new Array(N);
 
+  function rigPose(ev, member, t) {
+    const pose = crowdPose(ev, member, t, cinematic);
+    if (cinematic && !member.living && [CS_IDLE, CS_SHAMBLE, CS_CHASE].includes(ev.state)) plantZombieFeet(pose);
+    return pose;
+  }
+
   function apply(t, camPos) {
     for (let i = 0; i < N; i++) {
       evals[i] = crowdSim.evalMember(i, t);
@@ -807,27 +682,31 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
     }
 
     // Pure distance-based LOD0 selection (stateless in t -> 100% seek-safe)
+    pool.reset();
     const nearSet = new Set();
     let slotZ = 0, slotL = 0;
-    if ((maxNearZ > 0 || maxNearL > 0) && camPos) {
+    if (camPos || crowdSim.members.some(m => m.actorLook)) {
       const dists = new Float32Array(N);
       for (let i = 0; i < N; i++) {
         const ev = evals[i];
-        dists[i] = ev.visible ? Math.hypot(ev.x - camPos.x, (ev.y || 0) - camPos.y, ev.z - camPos.z) : Infinity;
+        dists[i] = !ev.visible ? Infinity : camPos ? Math.hypot(ev.x - camPos.x, (ev.y || 0) - camPos.y, ev.z - camPos.z) : 0;
       }
       order.sort((a, b) => dists[a] - dists[b] || a - b);
-      for (let k = 0; k < N && (slotZ < maxNearZ || slotL < maxNearL); k++) {
+      for (let k = 0; k < N; k++) {
         const idx = order[k];
-        if (dists[idx] > nearDist) break;
+        if (dists[idx] > farDist) break;
         const ev = evals[idx];
         if (!ev.visible) continue;
         const m = crowdSim.members[idx];
-        let poolItem = null;
-        if (m.living && slotL < maxNearL) poolItem = nearLivingPool[slotL++];
-        else if (!m.living && slotZ < maxNearZ) poolItem = nearZombiePool[slotZ++];
-        if (!poolItem) continue;
+        if (!m.actorLook) {
+          if (!camPos || dists[idx] > nearDist) continue;
+          if (m.living ? slotL >= maxNearL : slotZ >= maxNearZ) continue;
+          if (m.living) slotL++;
+          else slotZ++;
+        }
+        const poolItem = pool.take(identities[idx], !m.living);
 
-        const pose = crowdPose(ev, m, t);
+        const pose = rigPose(ev, m, t);
         const { fig, charMats, baseScale } = poolItem;
         nearSet.add(idx);
 
@@ -845,21 +724,17 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
           headRot: pose.headRot,
           hipL: pose.hipL,
           kneeL: pose.kneeL,
+          ankleL: pose.ankleL ?? 0,
           hipR: pose.hipR,
           kneeR: pose.kneeR,
+          ankleR: pose.ankleR ?? 0,
           shL: pose.shL,
           elL: pose.elL,
           shR: pose.shR,
           elR: pose.elR,
         });
-        if (m.living) {
-          const lex = !ev.alive ? "dead_closed"
-            : (ev.state === CS_PANIC_RUN || ev.state === CS_FLEE || ev.state === CS_COWER || ev.state === CS_BANG) ? (m.seed > 0.72 ? "shout" : "panic")
-            : ev.state === CS_SQUEEZE ? "grim" : "focused";
-          fig.setExpr?.(lex);
-        } else {
-          fig.setExpr?.(ev.alive ? (ev.state === CS_CHASE || ev.state === CS_BANG || ev.state === CS_CLAMBER || ev.state === CS_TOP_REACH ? "bite_open" : "dead_snarl") : "dead_closed");
-        }
+        fig.setExpr(crowdExpression(ev, m, cinematic));
+
         for (const cm of charMats) {
           if (cm.userData.role === "shirt") cm.color.set(m.shirt);
           else if (cm.userData.role === "trousers") cm.color.set(m.trousers);
@@ -868,8 +743,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
         }
       }
     }
-    for (let s = slotZ; s < nearZombiePool.length; s++) nearZombiePool[s].fig.root.visible = false;
-    for (let s = slotL; s < nearLivingPool.length; s++) nearLivingPool[s].fig.root.visible = false;
+
 
     // Write remaining visible members into the shared InstancedMeshes
     let instIdx = 0, instIdxZ = 0, instIdxL = 0;
@@ -887,8 +761,8 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       // the real figure, instanced (every member within midDist; with no camera given, all of them)
       const inst = m.living ? instL : instZ;
       if (inst && dCam <= midDist) {
-        const vi = Math.floor(m.seed * 997) % inst.variantCount;
-        const pose = crowdPose(ev, m, t);
+        const vi = identities[i].vi;
+        const pose = rigPose(ev, m, t);
         const yaw = ev.state === CS_DEAD || ev.state === CS_FALL ? ev.fallYaw : ev.yaw;
         const crushY = ev.state === CS_DEAD && ev.fallKind === "crush" ? Math.max(0.16, 1 - 0.84 * Math.min(1, ev.killAge / 0.16)) : 1;
         const crushXZ = 1 + (1 - crushY) * 0.24;
@@ -897,21 +771,17 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
         P.set(ev.x, ev.y || 0, ev.z);
         S_inst.set(k * crushXZ, k * crushY, k * crushXZ);
         M_inst.compose(P, Q, S_inst);
-        const expr = m.living
-          ? (!ev.alive ? "dead_closed"
-            : (ev.state === CS_PANIC_RUN || ev.state === CS_FLEE || ev.state === CS_COWER || ev.state === CS_BANG) ? (m.seed > 0.72 ? "shout" : "panic")
-            : ev.state === CS_SQUEEZE ? "grim" : "focused")
-          : (ev.alive ? (ev.state === CS_CHASE || ev.state === CS_BANG || ev.state === CS_CLAMBER || ev.state === CS_TOP_REACH ? "bite_open" : "dead_snarl") : "dead_closed");
+        const expr = crowdExpression(ev, m, cinematic);
         if (inst.add(vi, M_inst, pose, expr, m.shirt, m.trousers, ev.charAmt || 0, ev.emberAmt || 0)) continue;
       }
 
-      const pose = crowdPose(ev, m, t);
+      const pose = rigPose(ev, m, t);
       const yaw = ev.state === CS_DEAD || ev.state === CS_FALL ? ev.fallYaw : ev.yaw;
       const sc = m.height;
       const crushY = ev.state === CS_DEAD && ev.fallKind === "crush" ? Math.max(0.16, 1 - 0.84 * Math.min(1, ev.killAge / 0.16)) : 1;
       const crushXZ = 1 + (1 - crushY) * 0.24;
 
-      Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+      Q.setFromAxisAngle(Y_AXIS, yaw);
       P.set(ev.x, ev.y || 0, ev.z);
       S.set(sc * crushXZ, sc * crushY, sc * crushXZ);
       M_root.compose(P, Q, S);
@@ -926,9 +796,11 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       setLocalM(M_tmp, 0, L1_SPINE, 0, pose.upChestRot[0], pose.upChestRot[1], pose.upChestRot[2]);
       M_chest.multiplyMatrices(M_spine, M_tmp);
 
-      setLocalM(M_tmp, 0, CHEST_H, 0, pose.headRot[0], pose.headRot[1], pose.headRot[2]);
+      // The neck leads and the skull rotates around its own centre, as on rig D.
+      const neck = cinematic && !m.living ? 0.38 : 0;
+      setLocalM(M_tmp, 0, CHEST_H, 0, neck, 0, 0);
       M_head.multiplyMatrices(M_chest, M_tmp);
-      setLocalM(M_tmp, 0, HEAD_UP, 0.04, 0, 0, 0);
+      setLocalM(M_tmp, 0, HEAD_UP, 0, ...pose.headRot);
       M_head.multiply(M_tmp);
 
       instMeshes.pelvis.setMatrixAt(instIdx, M_pelvis);
@@ -967,7 +839,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       C_shirt.set(m.shirt);
       C_trouser.set(m.trousers);
       C_skin.set(m.skin);
-      hullMesh.setMatrixAt(instIdxH++, M_head);
+      if (!cinematic) hullMesh.setMatrixAt(instIdxH++, M_head);
 
       if (m.living && headL) {
         headL.mesh.setMatrixAt(instIdxL, M_head);
@@ -977,7 +849,9 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
         instIdxL++;
       } else if (headZ) {
         headZ.mesh.setMatrixAt(instIdxZ, M_head);
-        headZ.mesh.setColorAt(instIdxZ, C_skin);
+        const { vi, look } = identities[i];
+        tiles.setXY(instIdxZ, vi, ev.alive ? 1 : 0);
+        headZ.mesh.setColorAt(instIdxZ, C_skin.set(ZOMBIE_SKINS[look.zTone] ?? m.skin));
         headZ.buf[instIdxZ * 2] = ev.charAmt;
         headZ.buf[instIdxZ * 2 + 1] = ev.emberAmt;
         instIdxZ++;
@@ -986,8 +860,11 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       instMeshes.torso.setColorAt(instIdx, C_shirt);
       instMeshes.armLU.setColorAt(instIdx, C_shirt);
       instMeshes.armRU.setColorAt(instIdx, C_shirt);
-      instMeshes.armLF.setColorAt(instIdx, m.living ? C_skin : C_zInk);
-      instMeshes.armRF.setColorAt(instIdx, m.living ? C_skin : C_zInk);
+      const look = identities[i].look;
+      const sleeve = look.hoodie || look.jacket || look.sleeves === "long";
+      const forearm = sleeve ? C_shirt : m.living ? C_skin : C_zInk;
+      instMeshes.armLF.setColorAt(instIdx, forearm);
+      instMeshes.armRF.setColorAt(instIdx, forearm);
       instMeshes.pelvis.setColorAt(instIdx, C_trouser);
       instMeshes.legLU.setColorAt(instIdx, C_trouser);
       instMeshes.legRU.setColorAt(instIdx, C_trouser);
@@ -1011,6 +888,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
     hullMesh.count = instIdxH;
     hullMesh.instanceMatrix.needsUpdate = true;
     if (headZ) {
+      tiles.needsUpdate = true;
       headZ.attr.needsUpdate = true;
       headZ.mesh.count = instIdxZ;
       headZ.mesh.instanceMatrix.needsUpdate = true;

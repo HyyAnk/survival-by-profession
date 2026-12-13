@@ -97,6 +97,10 @@ export function rigAssetsFor(castEntries, sceneSpec = null) {
   };
   for (const [, cfg] of castEntries) {
     want(cfg.hands);
+    if (!cfg.zombie && !cfg.hands) {
+      want("open");
+      want("cup");
+    }
     if (cfg.pistol) names.add(HAND_SHAPE_ASSETS.trigger);
     if (cfg.zombie) names.add(CLAW_SHAPE_ASSETS.limp);
     if (cfg.backpack && PACK_ASSETS[cfg.pack]) names.add(PACK_ASSETS[cfg.pack]);
