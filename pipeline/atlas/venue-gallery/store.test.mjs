@@ -128,3 +128,56 @@ test('media is limited to declared current artifacts from the selected state', a
   report('overrun',{sha256:'old'});
   assert.equal(await get('overrun~plan.png'),404);
 });
+
+test('a preview reads only the requested state and keeps bare clean room links working', async t=>{
+  const {root,report}=fixture(t);
+  for (const state of ['clean','looted']) {
+    const folder=path.join(report(state),'stages','hall');
+    fs.mkdirSync(folder,{recursive:true});
+    for (const key of ['world','cast','scene'])
+      fs.writeFileSync(path.join(folder,key+'.json'),JSON.stringify({source:state}));
+  }
+  const route=venueRoutes(root,{json:(_,status,value)=>({status,value})});
+  const get=key=>route({method:'GET'}, {}, '/api/venues/sample/room/'+key);
+  for (const [key,expected] of [['hall','clean'],['looted~hall','looted'],['clean~hall','clean']]) {
+    const {status,value}=await get(key);
+    assert.equal(status,200);
+    assert.equal(value.captured,true);
+    assert.ok(Object.values(value.stage).every(v=>v.source===expected));
+  }
+  assert.equal((await get('unknown~hall')).status,404);
+});
+
+test('a stale capture falls back to the current unit with its requested physical state', async t=>{
+  const {root,file,unit,list,report}=fixture(t);
+  unit.id='pharmacy';
+  list();
+  fs.renameSync(file,path.join(path.dirname(file),'pharmacy.mjs'));
+  const dir=path.join(report('barricaded',{sha256:'old'}),'stages','sales');
+  fs.mkdirSync(dir,{recursive:true});
+  for (const key of ['world','cast','scene']) fs.writeFileSync(path.join(dir,key+'.json'),'{}');
+  const route=venueRoutes(root,{json:(_,status,value)=>({status,value})});
+  const get=room=>route({method:'GET'}, {}, '/api/venues/pharmacy/room/barricaded~'+room);
+  const {status,value}=await get('sales');
+  assert.equal(status,200);
+  assert.equal(value.captured,false);
+  assert.equal(value.stage.world.venueEnvironment.state,'barricaded');
+  assert.ok(value.stage.world.prefabs.some(p=>p.id.endsWith('_boards')));
+  assert.equal((await get('missing')).status,404);
+});
+
+test('a missing state keeps the reviewed city instead of choosing the default site', async t=>{
+  if (!fs.existsSync(new URL('../../../channel/atlas/build/layout/BEL_police.json',import.meta.url)))
+    return t.skip('Requires built BEL city layout');
+  const {root,file,unit,list,report}=fixture(t);
+  unit.id='police_station';
+  list();
+  fs.renameSync(file,path.join(path.dirname(file),'police_station.mjs'));
+  report('clean',{site:'BEL-police',source:'atlas'});
+  const route=venueRoutes(root,{json:(_,status,value)=>({status,value})});
+  const {status,value}=await route({method:'GET'}, {}, '/api/venues/police_station/room/looted~lobby');
+  assert.equal(status,200);
+  assert.equal(value.captured,false);
+  assert.equal(value.site,'BEL-police');
+  assert.equal(value.stage.world.venueEnvironment.state,'looted');
+});

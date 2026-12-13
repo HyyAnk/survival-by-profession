@@ -1,5 +1,5 @@
 import { applyVenueLighting } from "./venue-lighting.js";
-import { isDoor } from "./venue-route.js";
+import { componentBounds, isDoor } from "./venue-route.js";
 
 export const VENUE_STATES = Object.freeze(["clean","abandoned","looted","barricaded","overrun"]);
 export function environmentOptions({ state="clean", hour=12, power="normal", weather="clear" } = {}) {
@@ -27,15 +27,45 @@ function scatter(world, state) {
   if (parts.length) world.prefabs.push({ id:"venue_floor_wear", type:"dressing", cut:"keep", parts });
 }
 
-function boardOpening(p) {
+// Fit on the reverse face if a perpendicular opening needs the space.
+function boardOffset(p, yaw, size, doors) {
+  const blocks = offset => doors.some(d => {
+    if (d === p) return false;
+    const dx = Math.abs(p.pos[0]+offset*Math.sin(yaw)-d.pos[0]);
+    const dz = Math.abs(p.pos[2]+offset*Math.cos(yaw)-d.pos[2]);
+    const side = Math.abs(Math.sin(d.rotY??0))>.5;
+    const half = (d.width??1.2)/2+.2;
+    return dx < size[0]/2 + (side ? .8 : half) && dz < size[2]/2 + (side ? half : .8);
+  });
+  return blocks(.19) && !blocks(-.19) ? -.19 : .19;
+}
+
+function boardOpening(p, doors) {
   const [x,y,z]=p.pos, door=isDoor(p);
-  const width=(p.width??1.2)+.34, height=p.height??2.2;
-  const yaw=p.rotY??0, side=Math.abs(Math.sin(yaw))>.5;
+  // Anchor to the frame with a 65 mm lap on each side, clear of adjacent openings.
+  const shutter=p.type==="roller_shutter" && p.size;
+  const width=(shutter ? Math.max(p.size[0],p.size[2]) : p.width??1.2)+.13;
+  const height=shutter ? p.size[1] : p.height??2.2;
+  const yaw=p.rotY??(shutter && p.size[2]>p.size[0] ? Math.PI/2 : 0), side=Math.abs(Math.sin(yaw))>.5;
   const size=side?[.047,.16,width]:[width,.16,.047];
+  const offset=boardOffset(p,yaw,size,doors);
   const parts = [.21,.49,.75].map((u,i)=>({
-    id:p.id+"_board_"+i, k:"box", p:[x+.19*Math.sin(yaw),y+height*(u-(door?0:.5)),z+.19*Math.cos(yaw)],
+    id:p.id+"_board_"+i, k:"box", p:[x+offset*Math.sin(yaw),y+height*(u-(door&&!shutter?0:.5)),z+offset*Math.cos(yaw)],
     s:size, c:["#956a44","#bb9566","#825739"][i] }));
-  return { id:p.id+"_boards",type:"dressing",parts,cut:"keep",colliders:parts.map(({p,s})=>({p,s})) };
+  return { id:p.id+"_boards",type:"dressing",parts,cut:"keep",
+    colliders:parts.map(({p:at,s})=>({p:at,s,...(door ? {barricadeFor:p.id} : {})})) };
+}
+
+// The automatic preset has no destination for contents. Keep a loaded support
+// upright unless the venue first removes or moves everything resting on it.
+function supportsDetail(world, component) {
+  const {at:[x,y,z],half:[dx,dy,dz]} = componentBounds(component);
+  const rests = ([u,v,w], bottom=v) => Math.abs(bottom-y-2*dy) <= .025 &&
+    Math.abs(u-x) <= dx && Math.abs(w-z) <= dz;
+  return world.prefabs.some(p => !component.prefabIds.includes(p.id) && (
+    (p.type==="kit_item" && p.pos && rests(p.pos)) ||
+    p.parts?.some(part => part.p && rests(part.p, part.p[1]-(part.k==="box" ? part.s[1]/2 : 0)))
+  ));
 }
 
 function distress(world, state) {
@@ -45,7 +75,7 @@ function distress(world, state) {
   if (state==="barricaded") {
     for (const p of [...windows,...doors]) {
       if (isDoor(p)) Object.assign(p,{state:"locked",open:0});
-      world.prefabs.push(boardOpening(p));
+      world.prefabs.push(boardOpening(p,doors));
     }
   }
   if (state==="overrun") {
@@ -69,6 +99,7 @@ function distress(world, state) {
       const [w,h,d] = c.size, [lo,hi]=world.rooms[c.room].box, [x,,z]=c.at;
       const [dx,dz]=Math.abs(Math.sin(c.rotY))>.5?[h,w]:[w,h];
       if (x-dx/2<lo[0] || x+dx/2>hi[0] || z-dz/2<lo[2] || z+dz/2>hi[2]) continue;
+      if (supportsDetail(world,c)) continue;
       p.venueFit.toppled=true;
       p.size=c.size=[w,d,h];
       c.condition="toppled";

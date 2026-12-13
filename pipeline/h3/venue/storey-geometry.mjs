@@ -54,6 +54,10 @@ export function fitStorey(layout, world, marks) {
       continue;
     }
     world.rooms[id].level = level;
+    // Yard paving and site ground panels are stage meshes, outside the city's
+    // own grass mask. Clear only their footprint, leaving landscaped props intact.
+    if (world.city && level === 0 && room.outdoor && (kind === "yard" || (kind === "grounds" && layout.campus)))
+      (world.city.paving ??= []).push([...rect]);
     if (!["atrium","gallery","stair_core","lift_core","mezzanine","yard"].includes(kind)) continue;
     const box = structure(prefabs,room);
     if (room.outdoor) yardGeometry({ room, box, prefabs });

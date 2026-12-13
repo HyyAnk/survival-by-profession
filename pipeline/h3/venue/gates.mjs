@@ -68,10 +68,13 @@ export function dressingIssues(world, room) {
       if (gap > 3) issues.push("VENUE_EMPTY_WALL " + room.id + " " + f.side + " " + gap.toFixed(2) + "m");
     }
   }
-  for (const g of groups) for (const {p,s} of g.colliders || []) if (local(p))
-    objects.push({ id: g.id, x:p[0], z:p[2], hw:s[0]/2, hd:s[2]/2, y:p[1]-s[1]/2, h:s[1] });
+  for (const g of groups) for (const {p,s,barricadeFor} of g.colliders || []) if (local(p))
+    objects.push({ id: g.id, barricadeFor, x:p[0], z:p[2], hw:s[0]/2, hd:s[2]/2, y:p[1]-s[1]/2, h:s[1] });
   for (const o of objects) {
     if (!o.sp?.on && o.y < 1.8) for (const door of feet.filter(f => f.door)) {
+      // Only the P0f boards on their own locked door are intentional. Test all other pairs.
+      if (world.venueEnvironment?.state === "barricaded" && door.sp.state === "locked" &&
+          o.barricadeFor === door.id && o.id === door.id + "_boards") continue;
       if (Math.abs(o.x-door.x) < o.hw + Math.max(0.45,door.hw) && Math.abs(o.z-door.z) < o.hd + Math.max(0.45,door.hd))
         issues.push("VENUE_BLOCKED_DOOR " + room.id + " " + door.id + " / " + o.id);
     }

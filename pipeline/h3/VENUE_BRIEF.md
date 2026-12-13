@@ -9,7 +9,7 @@ the next unit gets a new agent.
 1. `docs/h3-venue-sets.md`: the program, the film-set standard (§4), who edits what (§5).
 2. `docs/h3-hero-sets.md`, the sections "Building plans" and "Place-type kit: police station": how a plan, a room and
    its dressing work.
-3. `pipeline/h3/compile/venues/police_station.mjs`: the platform regression sample (pilot only until owner approval). Copy its structure.
+3. `pipeline/h3/compile/venues/police_station.mjs`: the v2 Pilot claim. Copy its module structure. The frozen v1 regression sample is `_police_station_v1.mjs`.
 4. `.agents/rules/claude_feedback_part*.md`: the owner's look rules (variety, no z-fighting, bodies never through walls,
    no logos…).
 5. Your unit: `node pipeline/h3/venue-board.mjs --unit <ID>`. This gives the sites, floors, the must-have rooms and the

@@ -314,15 +314,22 @@ export function makePool(world, { seed = 1, avoid = [] } = {}) {
       // skirting — every wall, base tier
       // The two skirting runs meet at a corner. Keep the original pilot pool byte-stable.
       let x0 = S.x0, x1 = S.x1;
-      if (componentRooms.has(F.room) && F.along === "x") {
+      const trim = (world.venueId || componentRooms.has(F.room)) && F.along === "x";
+      if (trim) {
         for (const side of faces) {
           if (side.room !== F.room || side.along !== "z") continue;
-          if (side.side === "left") x0 = Math.max(x0, side.line + 0.018);
-          if (side.side === "right") x1 = Math.min(x1, side.line - 0.018);
+          // Match the actual side strip after wallBox rounds its centre to millimetres.
+          if (side.side === "left") x0 = Math.max(x0, r3(side.line + 0.007) + 0.011);
+          if (side.side === "right") x1 = Math.min(x1, r3(side.line - 0.007) - 0.011);
         }
       }
       const centre = (x0+x1)/2;
-      if (x1 > x0) add({ id: `sk_${tag}`, tier: "base", room: F.room, wall: F.wall, at: onFace(F, centre, 0.05, 0), part: wallBox(F, centre, 0.05, x1-x0, 0.1, 0.022, pal.skirt) });
+      if (x1 > x0) {
+        const part = wallBox(F, centre, 0.05, x1-x0, 0.1, 0.022, pal.skirt);
+        // Preserve half-millimetre centres for odd widths so the butt joint stays flush.
+        if (trim) { part.p[0] = centre; part.s[0] = x1-x0; }
+        add({ id: `sk_${tag}`, tier: "base", room: F.room, wall: F.wall, at: onFace(F, centre, 0.05, 0), part });
+      }
       // grime at the wall foot: 1–2 strips
       for (let g = 0; g < (len > 4 ? 2 : 1); g++) {
         const gl = Math.min(len - 0.2, 1.4 + R() * 2.2), gu = S.x0 + 0.1 + gl / 2 + R() * Math.max(0, len - 0.2 - gl);
@@ -532,7 +539,7 @@ function overOpening(candidate, openings) {
 //   every scene that shows it); without it, one pool per place (`file`).
 export function dressStage({ world, views = [], avoid = [], file, stateFile = null, seed = 1, roomFile = null,
   disaster = null, zones = null, aging = true, fresh = false, venuePatch = null }) {
-  if (!world?.rooms || world.outdoor) return { skipped: "outdoor or no rooms" };
+  if (!world?.rooms || (world.outdoor && !world.venueId)) return { skipped: "outdoor or no rooms" };
   const raw = stateFile && fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : {};
   const episodeState = dressingStateAt(raw, disaster?.day ?? 0);
   const patch = venuePatch && dressingStateAt(venuePatch, disaster?.day ?? 0);

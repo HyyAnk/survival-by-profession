@@ -187,33 +187,23 @@ const PREFAB_BUILDERS = {
     const g = new THREE.Group();
     const [sx, sy, sz] = sp.size;
     const alongX = sx >= sz;
-    const openFrac = THREE.MathUtils.clamp(sp.open ?? 0, 0, 0.92);
-    if (sp.venueDoors) {
-      const leaf = addBox(g,sx,sy,sz,mat,...sp.pos);
-      for(const sign of [-1,1]) addBox(g,alongX?.1:sx,sy+.1,alongX?sz:.1,ctx.darkMetalMat,
-        sp.pos[0]+(alongX?sign*(sx+.1)/2:0),sp.pos[1],sp.pos[2]+(alongX?0:sign*(sz+.1)/2));
-      ctx.scene.add(g);
-      return {group:g,update(t){
-        leaf.scale.y=1-.94*fraction(sp.venueDoors,t,openFrac);
-        leaf.position.y=sp.pos[1]+sy*(1-leaf.scale.y)/2;
-        ctx.colliders.setBox(sp.id,leaf.position.toArray(),[sx,sy*leaf.scale.y,sz]);
-      }};
-    }
-    const curtainH = Math.max(0.18, sy * (1 - openFrac));
-    const curtainCy = sp.pos[1] + (sy - curtainH) * 0.5;
-    addBox(g, sx, curtainH, sz, mat, sp.pos[0], curtainCy, sp.pos[2]);
-    // Side guide rails
-    if (alongX) {
-      const dz = sz * 0.5 + 0.08;
-      addBox(g, sx + 0.08, sy + 0.1, 0.18, ctx.darkMetalMat, sp.pos[0], sp.pos[1], sp.pos[2] - dz);
-      addBox(g, sx + 0.08, sy + 0.1, 0.18, ctx.darkMetalMat, sp.pos[0], sp.pos[1], sp.pos[2] + dz);
-    } else {
-      const dx = sx * 0.5 + 0.08;
-      addBox(g, 0.18, sy + 0.1, sz + 0.08, ctx.darkMetalMat, sp.pos[0] - dx, sp.pos[1], sp.pos[2]);
-      addBox(g, 0.18, sy + 0.1, sz + 0.08, ctx.darkMetalMat, sp.pos[0] + dx, sp.pos[1], sp.pos[2]);
-    }
+    const openFrac = THREE.MathUtils.clamp(sp.open ?? 0, 0, 1);
+    const leaf = addBox(g,sx,sy,sz,mat,...sp.pos);
+    // Both static and animated shutters run in guides at the two jambs.
+    // Project the guides 20 mm beyond the wall face and sit them on the floor.
+    for (const sign of [-1,1]) addBox(g,alongX ? .1 : sx+.04,sy+.06,alongX ? sz+.04 : .1,ctx.darkMetalMat,
+      sp.pos[0]+(alongX ? sign*(sx+.1)/2 : 0),sp.pos[1]+.03,sp.pos[2]+(alongX ? 0 : sign*(sz+.1)/2));
     ctx.scene.add(g);
-    return { group: g };
+    const position = open => {
+      leaf.scale.y = Math.max(.18/sy, 1-.94*open);
+      leaf.position.y = sp.pos[1]+sy*(1-leaf.scale.y)/2;
+    };
+    position(openFrac);
+    if (!sp.venueDoors) return { group:g };
+    return {group:g,update(t){
+      position(fraction(sp.venueDoors,t,openFrac));
+      ctx.colliders.setBox(sp.id,leaf.position.toArray(),[sx,sy*leaf.scale.y,sz]);
+    }};
   },
 
   hinged_door(ctx, sp) {

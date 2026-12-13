@@ -18,8 +18,9 @@ function log(level, step, message) {
 
 function python(script, ...args) {
   const proc = spawnSync("python", [path.join(ROOT, "pipeline/h3", script), ...args],
-    { stdio: "inherit", timeout: 30 * 60 * 1000 });
+    { stdio: ["ignore", "pipe", "inherit"], encoding:"utf8", timeout: 30 * 60 * 1000 });
   if (proc.status !== 0) throw new Error(script + " failed: " + (proc.error?.message || proc.status));
+  return proc.stdout;
 }
 
 async function check() {
@@ -63,7 +64,8 @@ async function check() {
   }
   python("plan-sheet.py", path.join(dir, "plan.json"), path.join(dir, "plan.png"));
   report.plans = plan.floors.map((f,i) => ({ level:f.level, file:i ? "plan-level-" + f.level + ".png" : "plan.png" }));
-  python("venue/sheets.py", dir, JSON.stringify(report.rooms));
+  const {retries} = JSON.parse(python("venue/sheets.py", dir, JSON.stringify(report.rooms)));
+  report.retries = retries;
   report.sheets = Array.from({ length: Math.ceil(rooms.length/4) }, (_, i) => "sheet-" + String(i+1).padStart(2,"0") + ".jpg");
   report.complete = rooms.length === all.length;
   report.passed = !report.issues.length;
@@ -72,7 +74,7 @@ async function check() {
   writeJson(reportFile, report);
   for (const issue of report.issues) log("WARN", id, issue);
   log(report.passed ? "OK" : "WARN", "summary", "rooms=" + rooms.length + " built=" + rooms.length +
-    " skipped=" + (all.length-rooms.length) + " issues=" + report.issues.length + " retries=0 elapsed=" + report.elapsedSeconds + "s " + reportFile);
+    " skipped=" + (all.length-rooms.length) + " issues=" + report.issues.length + " retries=" + retries + " elapsed=" + report.elapsedSeconds + "s " + reportFile);
   if (!report.passed) process.exitCode = 1;
 }
 

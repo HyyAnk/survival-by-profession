@@ -1,0 +1,30 @@
+{
+  "method": "H3",
+  "episode_id": "H3-E992",
+  "front": {
+    "timeline": "pilot",
+    "building_map": [
+      {
+        "place": "Hospital",
+        "site": "ALD-hospital",
+        "venueId": "hospital",
+        "roomId": "lobby"
+      }
+    ]
+  },
+  "lines": [
+    {
+      "kind": "bar",
+      "scene": 11,
+      "id": "b11",
+      "day": 20,
+      "text": "DAY 20 · 19:00 · Hospital"
+    },
+    {
+      "kind": "narration",
+      "scene": 11,
+      "id": "n11",
+      "text": "Return to the lobby. Từ sảnh nhìn thấy người trên hành lang kính tầng ba."
+    }
+  ]
+}

@@ -1,11 +1,12 @@
 import { Worker } from 'node:worker_threads';
 import fs from 'node:fs';
 import path from 'node:path';
+import { VENUE_STATES } from '../../../channel/h3/engine/venue-environment.js';
 import { venueStore } from './store.mjs';
 
-function preview(id,room) {
+function preview(id,room,state,site) {
   return new Promise((resolve,reject)=>{
-    const worker = new Worker(new URL('./preview-worker.mjs',import.meta.url),{workerData:{id,room}});
+    const worker = new Worker(new URL('./preview-worker.mjs',import.meta.url),{workerData:{id,room,state,site}});
     const timer = setTimeout(()=>{
       worker.terminate();
       reject(new Error('Dựng cảnh quá thời gian.'));
@@ -21,20 +22,23 @@ function preview(id,room) {
 
 function previews(store) {
   const cache=new Map();
-  return async (data, room)=>{
+  return async (data, room, state)=>{
     const {id,hash,checks} = data;
-    const clean=checks.find(c=>c.state==='clean' && c.plan);
-    const key=[id,hash,room || ''].join(':');
-    if (clean && (!room || clean.rooms.includes(room))) {
-      const {plan,site,source}=clean;
-      const name=room || clean.rooms[0];
-      const folder=path.join(store.results(id,'clean'),'stages',name);
+    const check=checks.find(c=>c.state===state && c.plan);
+    // A missing state must not move a review to the first city of the same type.
+    const reference=check || checks.find(c=>c.current && c.source==='atlas');
+    const site=reference?.source==='atlas' ? reference.site : undefined;
+    const key=[id,hash,site || '',state,room || ''].join(':');
+    if (check && Array.isArray(check.rooms) && (!room || check.rooms.includes(room))) {
+      const {plan,site,source}=check;
+      const name=room || check.rooms[0];
+      const folder=path.join(store.results(id,state),'stages',name);
       const files=['world','cast','scene'].map(k=>[k,path.join(folder,k+'.json')]);
       if (/^[\w-]+$/.test(name) && files.every(([,f])=>fs.existsSync(f)))
-        return {plan,site,source,room:name,stage:Object.fromEntries(files.map(([k,f])=>[k,JSON.parse(fs.readFileSync(f,'utf8'))]))};
+        return {plan,site,source,room:name,captured:true,stage:Object.fromEntries(files.map(([k,f])=>[k,JSON.parse(fs.readFileSync(f,'utf8'))]))};
     }
     if (!cache.has(key)) {
-      const result=preview(id,room).catch(error=>{cache.delete(key);throw error;});
+      const result=preview(id,room,state,site).catch(error=>{cache.delete(key);throw error;});
       cache.set(key,result);
       if(cache.size>8) cache.delete(cache.keys().next().value);
     }
@@ -70,8 +74,9 @@ export function venueRoutes(root,{body,json}) {
       }
       const detail={unit,revision,status,notes,blocked,passed,checks:checks.map(({plan,...c})=>c)};
       if (!op) return json(res,200,detail);
-      if (!source || op!=='room' || (key && !/^[\w-]+$/.test(key))) return json(res,404,{error:'Chưa có cảnh 3D.'});
-      const result=await fetchPreview(data,key);
+      const [state,room]=key?.includes('~') ? key.split('~') : ['clean',key];
+      if (!source || op!=='room' || !VENUE_STATES.includes(state) || (room && !/^[\w-]+$/.test(room))) return json(res,404,{error:'Chưa có cảnh 3D.'});
+      const result=await fetchPreview(data,room,state);
       if (revision!==store.lookup(id).revision) return json(res,409,{error:'Cảnh vừa thay đổi. Vui lòng thử lại.'});
       const floors=result.plan.floors.map(f=>({level:f.level,rooms:f.rooms.map(({id,name,rect})=>({id,name,rect}))}));
       return json(res,200,{...result,plan:undefined,floors,revision});

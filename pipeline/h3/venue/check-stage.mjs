@@ -1,3 +1,4 @@
+import { clearReviewViews } from "./check-views.mjs";
 import { previewVenue, environmentOptions } from "../../../channel/h3/engine/venue-environment.js";
 import { roomPatch } from "./continuity.mjs";
 import fs from "node:fs";
@@ -110,6 +111,7 @@ export function compileCheckStage(target, plan, room, state, dir, options = {}) 
     views: shots.map(s => ({ pos: s.pos0, look: s.look0, fov: s.fov })), seed: hash32(site + ":rooms"), avoid: [[...pos, 0.5]],
   });
   const result = { world:previewVenue(world,env), cast, scene };
+  scene.camera.shots = clearReviewViews(shots, result.world, room, pos);
   for (const [key, data] of Object.entries(result)) writeJson(path.join(dir, key + ".json"), data);
   return result;
 }

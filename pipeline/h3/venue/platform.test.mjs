@@ -39,6 +39,27 @@ test("an unfinished wip file and shared helpers cannot break discovery", async (
   } finally { rmSync(dir, { force: true, recursive: true }); }
 });
 
+test("police episodes retain v1 until approval while explicit checks see the current claim", async t => {
+  const id = "police_station", legacy = new URL("../compile/venues/_police_station_v1.mjs",import.meta.url);
+  for (const status of [null,"wip","review","changes","approved"]) {
+    const dir = mkdtempSync(join(tmpdir(), "h3-pilot-"));
+    t.after(() => rmSync(dir, { force:true, recursive:true }));
+    const folder = pathToFileURL(dir + sep);
+    writeFileSync(join(dir,"_police_station_v1.mjs"),`export * from "${legacy.href}";`);
+    if (status) writeFileSync(join(dir,id + ".mjs"),`
+      export * from "${legacy.href}";
+      import { meta as v1 } from "${legacy.href}";
+      export const meta = { ...v1, status:"${status}", version:2 };
+    `);
+    const normal = await loadRegistry(folder,[{id}]);
+    const check = await loadRegistry(folder,[{id}],id);
+    const expected = status === "approved" ? 2 : 1;
+    assert.equal(normal.resolve({category:id}).meta.version,expected);
+    assert.equal(normal.resolve({venueId:id}).meta.version,expected);
+    assert.equal(check.resolve({venueId:id}).meta.version,status ? 2 : 1);
+  }
+});
+
 test("checker refuses impossible targets without falling through to an unrelated building", async () => {
   await assert.rejects(checkTarget("police_station", "unknown"), /incompatible/);
   await assert.rejects(checkTarget("police_station", "BEL-airport"), /incompatible/);

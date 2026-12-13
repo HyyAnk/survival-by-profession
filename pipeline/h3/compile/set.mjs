@@ -283,11 +283,12 @@ function makeDoorPrefab(id, d, zoneBox, wallSide, pos, openInterior = true) {
   }
   if (d.kind === "roller") {
     const alongZ = wallSide === "left" || wallSide === "right";
+    const height = d.height ?? 2.7;
     return {
       id,
       type: "roller_shutter",
-      pos: [r3(pos[0]), r3(pos[1] + 1.35), r3(pos[2])],
-      size: alongZ ? [0.22, 2.7, d.width ?? 2.4] : [d.width ?? 2.4, 2.7, 0.22],
+      pos: [r3(pos[0]), r3(pos[1] + height/2), r3(pos[2])],
+      size: alongZ ? [0.22, height, d.width ?? 2.4] : [d.width ?? 2.4, height, 0.22],
       open: state === "open" ? 1 : state === "ajar" ? 0.45 : 0,
     };
   }
@@ -1222,7 +1223,7 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
     if (!prefabs.some((p) => p.type === "fire_alarm") && backWall) {
       prefabs.push({ id: "set_alarm", type: "fire_alarm", pos: [r3(firstZ.x0 + 0.65), 1.5, r3(firstZ.z0 + 0.08)], on: backWall.id });
     }
-    if (!prefabs.some((p) => p.type === "trash_bin")) {
+    if (firstZ.furnish !== false && !prefabs.some((p) => p.type === "trash_bin")) {
       prefabs.push({ id: "set_bin", type: "trash_bin", pos: [r3(firstZ.x1 - 0.55), 0, r3(firstZ.z0 + 0.55)] });
     }
   }
