@@ -1,0 +1,84 @@
+// Apply the inlays to the existing pavement surface. No coplanar decals, new
+// draw calls or changes to the ramp mesh. Only sectioned walks opt in.
+import { widthAt, walkProfile } from './street-section.js';
+
+const num = (n) => n.toFixed(6);
+const vec = (v) => 'vec2(' + v.map(num).join(',') + ')';
+
+// A narrow, flush tree pit for strips that cannot fit the kit's 1.64 m rim.
+export function treeGrates(place, quad, frames, slots, height) {
+  for (const tree of place || []) {
+    if (!tree.treeGrate) continue;
+    const angle = (tree.rot * Math.PI) / 180;
+    const axis = [Math.cos(angle), -Math.sin(angle)];
+    quad(frames, tree.at, axis, 0.76, 0.56, (x, z) => height(x, z) + 0.014);
+    for (let j = -5; j <= 5; j++) {
+      const center = tree.at.map((x, i) => x + j * 0.128 * axis[i]);
+      quad(slots, center, axis, 0.038, 0.48, (x, z) => height(x, z) + 0.024);
+    }
+  }
+}
+
+function pavingSection(road, crossing) {
+  const q = road.section;
+  const profile = (side) => {
+    const { furniture, clear } = walkProfile(q.walk, side);
+    return vec([furniture, furniture + clear]);
+  };
+  const h = widthAt(road, 0).half;
+  return `{
+    vec2 delta = vStreetXZ - ${vec(q.origin)};
+    vec2 axis = ${vec(q.axis)};
+    float s = dot(delta,axis);
+    float u = dot(delta,vec2(-axis.y,axis.x));
+    float d = abs(u)-${num(h)};
+    float aa = max(0.001,fwidth(d));
+    float endAt = s < 0.0 ? ${num(q.plateau[0])} : ${num(q.plateau[1])};
+    if (abs(s) > ${num(crossing)} && abs(s) < endAt && d >= 0.0 && d < (u < 0.0 ? ${num(widthAt(road, 0, -1).walk)} : ${num(widthAt(road, 0, 1).walk)})) {
+      vec2 band = u < 0.0 ? ${profile(-1)} : ${profile(1)};
+      float border = min(abs(d-band.x),abs(d-band.y));
+      vec3 tone = d < band.x ? vec3(0.68,0.72,0.75) : (d > band.y ? vec3(1.02,0.88,0.75) : vec3(1.03));
+      tone *= mix(0.45,1.0,smoothstep(0.035-aa,0.05+aa,border));
+      float fade = smoothstep(0.0,2.0,abs(s)-${num(crossing)}) * smoothstep(0.0,6.0,endAt-abs(s));
+      diffuseColor.rgb *= mix(vec3(1.0),tone,fade);
+    }
+  }`;
+}
+
+export function decorateWalks(mat, roads, ramps) {
+  const sections = roads.filter((r) => r.section && walkProfile(r.section.walk, 1));
+  if (!sections.length) return;
+  const bands = [],
+    warnings = [];
+  for (const r of sections) {
+    const q = r.section;
+    const cross = sections.find((o) => o !== r && o.section.origin.every((x, i) => x === q.origin[i]));
+    if (!cross) continue;
+    bands.push(pavingSection(r, widthAt(cross, 0).maxEdge));
+  }
+  // Match the actual dropped kerbs, including the slight skew of the junction.
+  for (const ramp of ramps) {
+    warnings.push(`{
+        vec2 delta = vStreetXZ - ${vec(ramp.c)};
+        vec2 local = vec2(dot(delta,${vec(ramp.t)}),dot(delta,${vec(ramp.n)}));
+        if(abs(local.x)<${num(ramp.hw - 0.1)} && local.y>0.34 && local.y<0.94) {
+          float stud = 1.0-smoothstep(0.16,0.27,length(fract(local*10.0)-0.5));
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.84,0.48,0.095)*(0.86+0.22*stud),0.84);
+        }
+      }`);
+  }
+  if (!bands.length) return;
+  const code = [...bands, ...warnings].join('\n');
+  const previous = mat.onBeforeCompile,
+    key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = function (shader, renderer) {
+    previous.call(this, shader, renderer);
+    shader.vertexShader =
+      'varying vec2 vStreetXZ;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvStreetXZ = position.xz;');
+    shader.fragmentShader =
+      'varying vec2 vStreetXZ;\n' +
+      shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + code);
+  };
+  mat.customProgramCacheKey = () => key + code;
+}

@@ -17,6 +17,9 @@
  * Heights: road surface = land + 0, markings + LINE, pavement + KERB, kerb top + KERB + 0.03, skirts down to LOT.
  * Layers ≥ 30 mm apart except where a slope's triangulation can't differ (narrow strips sampled on the same line).
  */
+import { sectionCentre, sectionRibbon, sectionMarks, medianPolys, widthAt } from "./street-section.js";
+import { addGuidance, turnArrows } from "./street-guidance.js";
+import { decorateWalks, treeGrates } from "./street-paving.js";
 import * as THREE from "../vendor/three.module.js";
 import earcut, { refine } from "../../atlas/vendor/earcut.js";
 import pc from "../../atlas/vendor/polygon-clipping.js";
@@ -88,6 +91,7 @@ export function streetsKey(layout) {
   const eat = (str) => { for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } };
   eat(`v${STREETS_V}|${R_CORNER}|${DISC}|${TILE}|`);
   for (const r of roadsOf(layout)) eat(`${r.id}:${r.w}:${r.walk}:${r.line.map((p) => p.join(",")).join(";")}|`);
+  for (const r of roadsOf(layout)) if (r.section) eat("section-v1:" + JSON.stringify(r.section));
   return h.toString(16).padStart(8, "0");
 }
 /** Carriageway + pavement polygons, per 80 m tile: { C, P, polyBox } (polygon-clipping multipolygons, closed rings). */
@@ -107,7 +111,12 @@ export function streetPolys(layout) {
       const h = halfOf(r); if (h <= 0) continue;
       const L = useExt ? ext.get(r) : r.line, a = L[i], b = L[i + 1], n = perp(a, b);
       if (!n) continue;
-      polys.push([[[a[0] + n[0] * h, a[1] + n[1] * h], [b[0] + n[0] * h, b[1] + n[1] * h], [b[0] - n[0] * h, b[1] - n[1] * h], [a[0] - n[0] * h, a[1] - n[1] * h]]]);
+      const ribbon = r.section && sectionRibbon(r, a, b, h, useExt);
+      if (ribbon) {
+        polys.push([ribbon]);
+        if (!useExt) for (const court of r.section.forecourts || []) polys.push([court]);
+      }
+      else polys.push([[[a[0] + n[0] * h, a[1] + n[1] * h], [b[0] + n[0] * h, b[1] + n[1] * h], [b[0] - n[0] * h, b[1] - n[1] * h], [a[0] - n[0] * h, a[1] - n[1] * h]]]);
       if (i > 0) polys.push([disc(a, h, DISC)]);
       if (i + 1 < L.length - 1) polys.push([disc(b, h, DISC)]);
     }
@@ -119,10 +128,11 @@ export function streetPolys(layout) {
   const MARGIN = 2 * R_CORNER + 2;
   const allSegs = [];
   for (const r of roads) for (let i = 0; i < r.line.length - 1; i++) {
-    const a = ext.get(r)[i], b = ext.get(r)[i + 1], h = r.w / 2 + R_CORNER + 0.5;
+    const a = ext.get(r)[i], b = ext.get(r)[i + 1], h = (r.section ? widthAt(r,0).maxEdge : r.w / 2) + R_CORNER + 0.5;
     allSegs.push({ r, i, bb: [Math.min(a[0], b[0]) - h, Math.min(a[1], b[1]) - h, Math.max(a[0], b[0]) + h, Math.max(a[1], b[1]) + h] });
   }
   const BB = allSegs.reduce((o, s) => [Math.min(o[0], s.bb[0]), Math.min(o[1], s.bb[1]), Math.max(o[2], s.bb[2]), Math.max(o[3], s.bb[3])], [Infinity, Infinity, -Infinity, -Infinity]);
+  const islands = roads.flatMap(r => medianPolys(r.section));
   const C = [], P = [], polyBox = new Map();
   for (let tx = Math.floor(BB[0] / TILE); tx * TILE < BB[2]; tx++) for (let tz = Math.floor(BB[1] / TILE); tz * TILE < BB[3]; tz++) {
     const box = [tx * TILE, tz * TILE, (tx + 1) * TILE, (tz + 1) * TILE];
@@ -143,8 +153,9 @@ export function streetPolys(layout) {
         if (turn(ring[(i - 1 + n) % n], a, b) * left < 0) band.push([disc(a, R_CORNER, 36)]);   // reflex corners: a disc keeps the erosion exact
       }
     }
-    const Ct = clip("intersection", band.length ? clip("difference", D, union(band)) : D, boxPoly(box));
+    let Ct = clip("intersection", band.length ? clip("difference", D, union(band)) : D, boxPoly(box));
     const ROWt = clip("intersection", capsules(list, (r) => r.w / 2, false), boxPoly(box));
+    if (islands.length && list.some(s => s.r.section?.median)) Ct = clip("difference", Ct, islands);
     const Pt = clip("difference", ROWt, Ct);
     for (const p of Ct) { C.push(p); polyBox.set(p, box); }
     for (const p of Pt) { P.push(p); polyBox.set(p, box); }
@@ -289,6 +300,8 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
   // ---------- 5. junctions (on the centre lines) ----------
   const J = [];   // { p, roads: Map(road -> s) }
   const lengths = new Map(roads.map((r) => [r, cumLen(r.line)]));
+  const centres = new Map(roads.filter(r => r.section).map(r => [r, sectionCentre(r, lengths.get(r))]));
+  const halfAt = (r, s) => r.section ? widthAt(r, s - centres.get(r)).half : cw(r);
   const addJ = (p, r1, s1, r2, s2) => {
     let j = J.find((k) => Math.hypot(k.p[0] - p[0], k.p[1] - p[1]) < 14);
     if (!j) { j = { p, roads: new Map() }; J.push(j); }
@@ -313,7 +326,7 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
   const arms = [];
   for (const j of J) {
     for (const [r, s] of j.roads) {
-      let box = 0; for (const [o] of j.roads) if (o !== r) box = Math.max(box, cw(o));
+      let box = 0; for (const [o, os] of j.roads) if (o !== r) box = Math.max(box, halfAt(o, os));
       box += R_CORNER + 0.2;   // past the kerb radius: crossings start where the kerb runs straight again
       blocked.get(r).push([s - box - 5.2, s + box + 5.2]);
       const len = lengths.get(r).at(-1);
@@ -333,16 +346,18 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
     const r = A.r; if (r.cls === "lane" || r.cls === "freeway" || !r.walk) continue;
     const F = frame(r.line, lengths.get(r), A.s + A.dir * (A.box + 1.9)), t = [F.n[1], -F.n[0]];
     for (const sg of [-1, 1]) {
-      const n = [F.n[0] * sg, F.n[1] * sg], c = [F.p[0] + n[0] * cw(r), F.p[1] + n[1] * cw(r)];
+      const n = [F.n[0] * sg, F.n[1] * sg], h = halfAt(r, A.s), c = [F.p[0] + n[0] * h, F.p[1] + n[1] * h];
       if (!onWalk(c[0] + n[0] * 0.6, c[1] + n[1] * 0.6)) continue;
-      const R = { c, t, n, hw: 1.5 }; ramps.push(R);
+      const profiled = r.section && typeof r.section.walk === "object" && Math.abs(A.s - centres.get(r)) < 0.01;
+      const R = { c, t, n, hw: 1.5, profiled }; ramps.push(R);
       const k = `${Math.floor(c[0] / RG)},${Math.floor(c[1] / RG)}`; if (!rampGrid.has(k)) rampGrid.set(k, []); rampGrid.get(k).push(R);
     }
   }
   const rampsNear = (x, z) => { const o = []; const i = Math.floor(x / RG), j = Math.floor(z / RG); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) o.push(...(rampGrid.get(`${i + a},${j + b}`) || [])); return o; };
-  const rampF = (x, z) => {   // 0 (no ramp) … 1 (the low end at the kerb)
+  const rampF = (x, z, profiledOnly = false) => {   // 0 (no ramp) … 1 (the low end at the kerb)
     let f = 0;
     for (const R of rampsNear(x, z)) {
+      if (profiledOnly && !R.profiled) continue;
       const dx = x - R.c[0], dz = z - R.c[1], u = Math.abs(dx * R.t[0] + dz * R.t[1]), v = dx * R.n[0] + dz * R.n[1];
       if (v < -0.4 || v > RAMP_IN || u > R.hw + RAMP_FLANK) continue;
       f = Math.max(f, (u <= R.hw ? 1 : 1 - (u - R.hw) / RAMP_FLANK) * (1 - Math.max(0, v) / RAMP_IN));
@@ -388,6 +403,9 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
   };
   const PAVE = texMat(walkHex, drawPaving, PAVE_TILE);
   if (toon.paint && PAVE.mat.map) toon.paint.decoratePave(PAVE.mat, PAVE_TILE);   // look "painted" (city-paint.js): slab joints + grain along the street
+  const profiledRamps = ramps.filter(r => r.profiled);
+  const walkHeight = profiledRamps.length ? (x,z) => KERB - rampF(x,z,true) * (KERB - RAMP_LOW) : () => KERB;
+  if (PAVE.mat.map) decorateWalks(PAVE.mat, roads, profiledRamps);
   const ASPH = texMat(roadHex, drawAsphalt, ROAD_TILE);
 
   // ---------- 3. draped surfaces ----------
@@ -510,15 +528,15 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
   stats.msJunc = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0);
   // ---------- 6. markings ----------
   const marks = [];
-  const strip = (r, s0, s1, o0, o1) => {   // a quad on road r between lengths s0..s1 and lateral offsets o0..o1, draped
+  const strip = (r, s0, s1, o0, o1, end0 = o0, end1 = o1) => {   // a quad on road r between lengths s0..s1 and lateral offsets o0..o1, draped
     const yAt = r.yAt || roadY(r), L = lengths.get(r);
     const step = Math.max(0.5, Math.min(4, s1 - s0));
     for (let s = s0; s < s1 - 1e-6; s += step) {
       const e = Math.min(s1, s + step);
       const A = frame(r.line, L, s), B = frame(r.line, L, e);
       const p = (F, o) => [F.p[0] + F.n[0] * o, F.p[1] + F.n[1] * o];
-      drape(p(A, o0), p(B, o0), p(B, o1), (x, z) => yAt(x, z) + LINE, marks, null, true);
-      drape(p(A, o0), p(B, o1), p(A, o1), (x, z) => yAt(x, z) + LINE, marks, null, true);
+      drape(p(A, o0), p(B, end0), p(B, end1), (x, z) => yAt(x, z) + LINE, marks, null, true);
+      drape(p(A, o0), p(B, end1), p(A, o1), (x, z) => yAt(x, z) + LINE, marks, null, true);
     }
   };
   const free = (r) => {   // the stretches of r outside every junction
@@ -536,6 +554,12 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
   };
   for (const r of roads) {
     const M = MARK[r.cls] || MARK.local, h = cw(r), iv = free(r);
+    if (r.section) {
+      sectionMarks(r, centres.get(r), iv, strip);
+      const surface = roadY(r);
+      turnArrows(r, (a, b, c) => drape(a, b, c, (x, z) => surface(x, z) + LINE, marks, null, true));
+      continue;
+    }
     if (M.centre === "double") { line(r, iv, -0.13, 0.11, null); line(r, iv, 0.13, 0.11, null); }
     else if (M.centre === "dash") line(r, iv, 0, 0.12, M.dash);
     for (const o of M.lanes) if (o < h - 1.5) { line(r, iv, o, 0.12, M.dash); line(r, iv, -o, 0.12, M.dash); }
@@ -553,7 +577,7 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
   // crossings (zebra) + stop lines on every junction arm (right-hand traffic: the stop line spans the inbound half)
   for (const { r, s, dir, box } of arms) {
     if (r.cls === "lane" || r.cls === "freeway") continue;
-    const h = cw(r) - 0.35, z0 = s + dir * (box + 0.4), z1 = s + dir * (box + 3.4);
+    const h = halfAt(r, s) - 0.35, z0 = s + dir * (box + 0.4), z1 = s + dir * (box + 3.4);
     for (let o = -h + 0.25; o + 0.5 <= h + 1e-6; o += 1.05) strip(r, Math.min(z0, z1), Math.max(z0, z1), o, o + 0.5);
     const zs = s + dir * (box + 4.2);
     // heading toward the junction is -dir along the line; its right-hand side is -dir × the line's left normal
@@ -587,11 +611,11 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
     };
     const flatDisc = (out, c, r, y, sides = 14) => { for (let k = 0; k < sides; k++) { const a0 = (k / sides) * Math.PI * 2, a1 = ((k + 1) / sides) * Math.PI * 2; drape(c, [c[0] + Math.cos(a0) * r, c[1] + Math.sin(a0) * r], [c[0] + Math.cos(a1) * r, c[1] + Math.sin(a1) * r], y, out); } };
     for (const r of roads) {
-      const L = lengths.get(r), h = cw(r), yAt = roadY(r);
+      const L = lengths.get(r), yAt = roadY(r);
       for (const [a, b] of free(r)) {
         // gullies: both kerbs, every ~26-34 m (a grate in a lighter frame, on the asphalt against the kerb)
         for (const sg of [-1, 1]) for (let s0 = a + 4 + R2() * 10; s0 < b - 3; s0 += 26 + R2() * 8) {
-          const F = frame(r.line, L, s0), t = [F.n[1], -F.n[0]], c = [F.p[0] + F.n[0] * sg * (h - 0.3), F.p[1] + F.n[1] * sg * (h - 0.3)];
+          const h = halfAt(r, s0), F = frame(r.line, L, s0), t = [F.n[1], -F.n[0]], c = [F.p[0] + F.n[0] * sg * (h - 0.3), F.p[1] + F.n[1] * sg * (h - 0.3)];
           if (!inRoad(c[0], c[1]) || !inRoad(c[0] - F.n[0] * sg * 0.25, c[1] - F.n[1] * sg * 0.25)) continue;
           flatQuad(frame0, c, t, 0.42, 0.26, (x, z) => yAt(x, z) + 0.015);
           flatQuad(grate, c, t, 0.34, 0.18, (x, z) => yAt(x, z) + 0.025);
@@ -599,7 +623,7 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
         }
         // manholes: in a wheel path, every ~45-80 m
         for (let s0 = a + 8 + R2() * 20; s0 < b - 6; s0 += 45 + R2() * 35) {
-          const F = frame(r.line, L, s0), o = (R2() < 0.5 ? -1 : 1) * h * (0.35 + R2() * 0.2), c = [F.p[0] + F.n[0] * o, F.p[1] + F.n[1] * o];
+          const h = halfAt(r, s0), F = frame(r.line, L, s0), o = (R2() < 0.5 ? -1 : 1) * h * (0.35 + R2() * 0.2), c = [F.p[0] + F.n[0] * o, F.p[1] + F.n[1] * o];
           if (!inRoad(c[0], c[1])) continue;
           flatDisc(ring, c, 0.44, (x, z) => yAt(x, z) + 0.015);
           flatDisc(hole, c, 0.36, (x, z) => yAt(x, z) + 0.025);
@@ -607,12 +631,15 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
         }
         // utility covers on the pavement (square, a little darker than the slabs)
         if (r.walk >= 2) for (let s0 = a + 6 + R2() * 25; s0 < b - 4; s0 += 30 + R2() * 30) {
-          const F = frame(r.line, L, s0), sg = R2() < 0.5 ? -1 : 1, o = sg * (h + r.walk * (0.45 + R2() * 0.2)), c = [F.p[0] + F.n[0] * o, F.p[1] + F.n[1] * o];
+          const h = halfAt(r, s0), F = frame(r.line, L, s0), sg = R2() < 0.5 ? -1 : 1;
+          const walk = r.section && typeof r.section.walk === "object" ? widthAt(r, s0 - centres.get(r), sg).walk : r.walk;
+          const o = sg * (h + walk * (0.45 + R2() * 0.2)), c = [F.p[0] + F.n[0] * o, F.p[1] + F.n[1] * o];
           if (!onWalk(c[0], c[1]) || rampF(c[0], c[1]) > 0) continue;
           flatQuad(cover, c, [F.n[1], -F.n[0]], 0.3, 0.3, (x, z) => landAt(x, z) + KERB + 0.015);
         }
       }
     }
+    treeGrates(layout.place, flatQuad, frame0, grate, (x,z) => landAt(x,z) + paveH(x,z));
     group.add(mesh(frame0, toon(mixHex(roadHex, "#ffffff", 0.18)), null, null, "ground:detail"));
     group.add(mesh(grate, toon(mixHex(roadHex, "#000000", 0.55)), null, null, "ground:detail"));
     group.add(mesh(ring, toon(mixHex(roadHex, "#ffffff", 0.12)), null, null, "ground:detail"));
@@ -638,7 +665,7 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
         const r = A.r; if (r.cls === "lane" || r.cls === "freeway") continue;
         const kind = signal ? "signal" : ja.length >= 4 ? "stop" : perRoad.get(r) === 1 && perRoad.size > 1 ? "giveway" : null;
         if (!kind) continue;
-        const L = lengths.get(r), F = frame(r.line, L, A.s + A.dir * (A.box + 4.9)), side = -A.dir, h = cw(r);
+        const L = lengths.get(r), F = frame(r.line, L, A.s + A.dir * (A.box + 4.9)), side = -A.dir, h = halfAt(r, A.s);
         const c = [F.p[0] + F.n[0] * side * (h + 0.55), F.p[1] + F.n[1] * side * (h + 0.55)];
         if (!onWalk(c[0], c[1]) || rampF(c[0], c[1]) > 0) continue;
         const y0 = landAt(c[0], c[1]) + KERB;
@@ -650,8 +677,9 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
           add(solid, POLE, cyl3([c[0], y0, c[1]], 0.07, H, 8));
           const heads = [[0, tall ? 2.9 : H - 0.5]];
           if (tall) {   // a mast arm over the lanes, with a second head over the inbound lane
-            const reach = Math.min(h - 0.6, 6), m0 = [c[0] + toLane[0] * reach / 2, c[1] + toLane[1] * reach / 2];
+            const reach = r.section && h >= 10 ? 8.6 : Math.min(h - 0.6, 6), m0 = [c[0] + toLane[0] * reach / 2, c[1] + toLane[1] * reach / 2];
             add(solid, POLE, box3([m0[0], y0 + H - 0.25, m0[1]], toLane, [-toLane[1], toLane[0]], reach / 2 + 0.05, 0.06, 0.06));
+            if (reach > 8) heads.push([reach - r.section.carriageway / r.section.lanes, H - 0.95]);
             heads.push([reach, H - 0.95]);
           }
           for (const [off, hy] of heads) {
@@ -696,7 +724,8 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
     }
   }
 
-  for (const m of group.children) { m.receiveShadow = true; stats.tris += m.geometry.attributes.position.count / 3; }
+  const posts = addGuidance({ roads, layout, group, landAt, onWalk, kerb: KERB });
+  for (const m of group.children) { m.receiveShadow = true; stats.tris += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3; }
   stats.ms = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0);
   // a footprint (open ring) minus the street (carriageway + pavement): the pieces that keep a body (≥ 40 m², ≥ 2.5 m thick);
   // a piece left with a hole (a road ending inside it) is dropped. city.js cuts the massing a street runs through.
@@ -719,10 +748,10 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
     classes: [...j.roads.keys()].map((r) => r.cls),
     arms: arms.filter((A) => A.j === j).map((A) => {
       const F = frame(A.r.line, lengths.get(A.r), A.s + A.dir * (A.box + 5.5));
-      return { p: F.p, dir: [F.n[1] * A.dir, -F.n[0] * A.dir], cls: A.r.cls, cw: cw(A.r) };
+      return { p: F.p, dir: [F.n[1] * A.dir, -F.n[0] * A.dir], cls: A.r.cls, cw: halfAt(A.r, A.s) };
     }),
   }));
-  return { group, onWalk, inRoad, cutRoad, KERB, stats, junctions, polys: { carriageway: C, pavement: P } };
+  return { group, onWalk, walkHeight, inRoad, cutRoad, KERB, stats, junctions, posts, polys: { carriageway: C, pavement: P } };
 
   // ---------- helpers bound to this build ----------
   function drape(a, b, c, yAt, out, onTri = null, upOnly = false) {

@@ -14,6 +14,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, urbanPolys } from './lib.mjs';
 import { applySideExposure } from './side-expose.mjs';
+import { lotUse } from './lot-use.mjs';
+import { bellhavenTower } from './blocks/bellhaven-tower.mjs';
 
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const CID = (args.find((a) => !a.startsWith('--') && !args[args.indexOf(a) - 1]?.startsWith('--')) || 'BEL').toUpperCase();
@@ -118,7 +120,7 @@ const has = (id) => !!LIB[id];
 // what stands on a lot, by the atlas filler kind / service (model id, weight); '@x' = massing stand-in
 const SHOP = ['shops_row', 'diner', 'corner_shop', 'restaurant', 'cafe', 'bar', 'bank', 'pharmacy', 'bakery', 'barbershop', 'clinic', 'hardware_store', 'gun_store', 'supermarket', 'car_dealer'];
 function mixFor(lot) {
-  const k = lot.service || lot.filler?.kind || lot.type || '', z = lot.zone;
+  const k = lotUse(lot) || '', z = lot.zone;
   if (lot.park || k === 'pocket_park' || k === 'park') return { open: 'park' };
   if (k === 'plaza') return { open: 'plaza' };
   if (k === 'truck_yard' || k === 'container_yard' || k === 'vacant_lot') return { open: k };
@@ -172,7 +174,7 @@ for (const L of S.lots) {
   let P = simplify(L.poly.map(M), 1.2);
   if (area(P) < 0) P = P.slice().reverse();                // counter-clockwise (in x/z): inward normal = left of each edge
   stats.lots++;
-  const lot = { id: L.id, zone: L.zone, kind: L.kind, what: L.service || L.filler?.kind || L.type || null, name: L.name || null, poly: P };
+  const lot = { id: L.id, zone: L.zone, kind: L.kind, what: lotUse(L), name: L.name || null, poly: P };
   if (L.park || ['pocket_park', 'park'].includes(lot.what)) lot.ground = 'park'; else if (lot.what === 'plaza') lot.ground = 'plaza';
   else lot.ground = L.zone === 'residential' ? 'yard' : 'paved';
   lotsOut.push(lot);
@@ -182,6 +184,12 @@ for (const L of S.lots) {
     const lm = lmById[L.landmark] || {}, nm = L.name || lm.name || '';
     const fl = Number((nm.match(/(\d+)\s*floors/) || [])[1]) || 0;
     const h = fl ? fl * 3.4 : /tower|skyscraper/i.test(nm) ? 160 + rnd() * 80 : 22 + rnd() * 10;
+    if (L.landmark === 'BEL-tower') {
+      const tower = bellhavenTower(lot, (x, z) => near([x, z], 35).some((s) => segDist([x, z], s) <= s.r.w / 2));
+      place.push(tower);
+      bump(stats.models, tower.m);
+      continue;
+    }
     const podium = inset(P, 6) || P, tall = /tower|skyscraper/i.test(nm) || h > 60;
     if (tall) {   // a tower stands on a podium: footprint ≤ 52 m square in the middle of the lot, the podium fills the lot
       const cx = podium.reduce((s, p) => s + p[0], 0) / podium.length, cz = podium.reduce((s, p) => s + p[1], 0) / podium.length;

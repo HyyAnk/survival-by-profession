@@ -18,19 +18,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './lib.mjs';
+import { lotUse } from './lot-use.mjs';
 
 export const FAR_VERSION = 2;
-const LAYOUTS = path.join(ROOT, 'channel/atlas/build/layout'), OUT = path.join(ROOT, 'channel/atlas/build/far');
 const LOTS = path.join(ROOT, 'channel/atlas/build/lots.json'), ATLAS = path.join(ROOT, 'channel/atlas/atlas.json');
 const STREETS = path.join(ROOT, 'channel/atlas/build/streets');
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
+// A publisher can bake into its staging area before making the layout visible to live viewers.
+const target = opt('--stage-dir', path.join(ROOT, 'channel/atlas/build'));
+const LAYOUTS = path.join(target, 'layout'), OUT = path.join(target, 'far');
 const all = args.includes('--all'), stale = args.includes('--stale'), REACH = Number(opt('--reach', 26));
-let names = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--reach');
+let names = args.filter((a, i) => !a.startsWith('--') && !['--reach', '--stage-dir'].includes(args[i - 1]));
 if (all) names = fs.readdirSync(LAYOUTS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
 if (!names.length) { console.log('usage: far-city-build.mjs <layout ...> | --all [--stale] [--reach km]'); process.exit(1); }
 
 const mtime = (f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
-const SELF = mtime(new URL(import.meta.url));
+const SELF = Math.max(mtime(new URL(import.meta.url)), mtime(new URL('./lot-use.mjs', import.meta.url)));
 let LOT = null, LM = null, ROADS = null;   // loaded once, only when something is (re)baked
 const STREET_FILES = () => fs.existsSync(STREETS) ? fs.readdirSync(STREETS).filter((f) => /^[A-Z]{3}\.json$/.test(f)).map((f) => path.join(STREETS, f)) : [];
 const newestStreets = () => Math.max(0, ...STREET_FILES().map(mtime));
@@ -114,7 +117,7 @@ for (const name of names) {
     if (area(P) < 0) P = P.reverse();                       // counter-clockwise in x / z
     if (P.length > 40) P = P.filter((_, i) => i % Math.ceil(P.length / 40) === 0);
     const lm = lot.kind === 'landmark' ? (LM[lot.landmark] || {}) : null;
-    const what = lot.service || lot.filler?.kind || lot.type || lm?.type || (lot.park ? 'park' : '') || 'houses';
+    const what = lotUse(lot) || lm?.type || (lot.park ? 'park' : '') || 'houses';
     const kind = lot.park ? 'park' : lot.kind === 'landmark' ? `@${what}` : what;
     const nm = lot.name || lm?.name || '';
     const fl = Number((nm.match(/(\d+)\s*floors/) || [])[1]) || 0;

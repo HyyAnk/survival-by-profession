@@ -17,7 +17,7 @@ import { createTerrain, segIndex } from "../../atlas/ground/terrain.mjs";
 import { BRIDGE, buildBridge, kindOfName, pickKind, strut } from "./city-bridges.js";
 import { waterMaterial, waterAttrs, setWaterTime } from "./water.js";
 import { createWaterReflect } from "./water-reflect.js";
-import { buildStreets, KERB } from "./city-streets.js";
+import { buildStreets } from "./city-streets.js";
 import { createBridgeKit, NAMED_ID } from "./city-bridge-kit.js";
 import { createTunnels } from "./city-tunnels.js";
 import { createTerrainShade, shadeBoxes, shadeStamp, unpackShade } from "./terrain-shade.js";
@@ -303,7 +303,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   KB?.finishMarks();   // the kit paints lane markings where no street stretch lies on a piece
   const ST = buildStreets({ layout, colors, landAt: (x, z) => deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z), roadY, toon, seed: terr?.seed ?? 7, bridges: KB ? KB.stretches : [], tunnels: KT.stretches, onDeck: (x, z) => deckAt(x, z) != null, disaster });
   group.add(ST.group); stats.tris += ST.stats.tris; stats.streets = ST.stats;
-  const walkUp = (x, z) => (deckAt(x, z) == null && pierAt(x, z) == null && KB?.walkAt(x, z) == null && tunnelWalkAt(x, z) == null && ST.onWalk(x, z) ? KERB : 0);   // the pavement step (none on a deck or a pier)
+  const walkUp = (x, z) => (deckAt(x, z) == null && pierAt(x, z) == null && KB?.walkAt(x, z) == null && tunnelWalkAt(x, z) == null && ST.onWalk(x, z) ? ST.walkHeight(x,z) : 0);   // the pavement step (none on a deck or a pier)
   // ---------- quays (kè): in the city every water edge is a vertical wall QUAY m over the water. The terrain drops
   // there at once, but the 8 m base lattice would show it as a slope: a solid wall block reaches 2.5 m out over the
   // water (hides the lattice's slant on that side) and a paved apron 16 m deep covers it on the land side ----------
@@ -738,8 +738,8 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   // what a body / a prop stands on includes the pavement step; the scene floor (stageY) is the surface at the stage point
   const surfaceUp = (x, z) => surfaceAt(x, z) + walkUp(x, z);
   const floorY = stageY + (stage ? walkUp(...(stage.at || [0, 0])) : 0);
-  const surfaceUnder = (x, z) => { const y = (deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z)); return y + (deckAt(x, z) == null && pierAt(x, z) == null && ST.onWalk(x, z) ? KERB : 0); };   // under a kit bridge: the land / quay
-  return { group, shade, reflect: refl, heightAt, surfaceAt: surfaceUp, surfaceUnder, waterAt, quays: quayMeta, piers: pierMeta, stageY: floorY, yRange: [yMin, yMax], stats, terrain: T, bridges: KB ? [...spots, ...KB.spots] : spots, tunnels: KT.spots, tunnelAt: KT.tunnelAt, tunnelColliders: KT.colliders, runs, named, bridgeKit: KB ? { place: KB.place, colliders: KB.colliders, stretches: KB.stretches, walkAt: KB.walkAt, stats: KB.stats } : null, setTime: T ? setTime : () => {}, streets: { inRoad: ST.inRoad, onWalk: ST.onWalk, cutRoad: ST.cutRoad, junctions: ST.junctions } };
+  const surfaceUnder = (x, z) => { const y = (deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z)); return y + (deckAt(x, z) == null && pierAt(x, z) == null && ST.onWalk(x, z) ? ST.walkHeight(x,z) : 0); };   // under a kit bridge: the land / quay
+  return { group, shade, reflect: refl, heightAt, surfaceAt: surfaceUp, surfaceUnder, waterAt, quays: quayMeta, piers: pierMeta, stageY: floorY, yRange: [yMin, yMax], stats, terrain: T, bridges: KB ? [...spots, ...KB.spots] : spots, tunnels: KT.spots, tunnelAt: KT.tunnelAt, tunnelColliders: KT.colliders, runs, named, bridgeKit: KB ? { place: KB.place, colliders: KB.colliders, stretches: KB.stretches, walkAt: KB.walkAt, stats: KB.stats } : null, setTime: T ? setTime : () => {}, streets: { posts: ST.posts, inRoad: ST.inRoad, onWalk: ST.onWalk, cutRoad: ST.cutRoad, junctions: ST.junctions } };
 }
 
 // ---------- helpers ----------

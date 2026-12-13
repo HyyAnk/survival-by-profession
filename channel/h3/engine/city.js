@@ -9,6 +9,7 @@
 // Pure engine code: no fetch except loadCityKit(); the layout is passed in.
 import * as THREE from "../vendor/three.module.js";
 import { buildModel, meshBySlotN, resolvePalette, hash32 } from "../../atlas/kit/kit.mjs";
+import { station, widthAt, walkProfile } from "./street-section.js";
 import { createGround } from "./city-ground.js";
 import { createFarCity } from "./city-far.js";
 import { createPaint, createTufts } from "./city-paint.js";
@@ -306,7 +307,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     seatCache.set(pl.idx, out); return out || {};
   };
   const seatCache = new Map();
-  const colliders = [...(G.bridgeKit?.colliders || []), ...(G.tunnelColliders || [])], anchors = [], seenColl = new Set();   // a bridge's own colliders (railings, piers, towers, lamps), not its box
+  const colliders = [...(G.bridgeKit?.colliders || []), ...(G.tunnelColliders || []), ...(G.streets?.posts || [])], anchors = [], seenColl = new Set();   // a bridge's own colliders (railings, piers, towers, lamps), not its box
   const rotXZ = (x, z, c, s) => [x * c + z * s, -x * s + z * c];   // three.js rotation about +Y
 
   const treeSize = new Map();   // tree placement idx → { y0, bbox } (model frame), recorded as its tile is built
@@ -624,14 +625,21 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     return null;
   }
   /** A point on a pavement of the named (or the first) road nearest to `near`: for placing a figure. */
-  function pavementSpot({ road = null, near = [0, 0], side = 1, inset = 1.4 } = {}) {
+  function pavementSpot({ road = null, near = [0, 0], side = 1, inset } = {}) {
     let best = null;
     for (const r of layout.roads) {
       if (!r.walk || (road && r.name !== road && r.id !== road)) continue;
       for (let i = 0; i < r.line.length - 1; i++) {
         const a = r.line[i], b = r.line[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1;
         const t = Math.max(0.1, Math.min(0.9, ((near[0] - a[0]) * dx + (near[1] - a[1]) * dz) / L2)), p = [a[0] + dx * t, a[1] + dz * t], d = Math.hypot(p[0] - near[0], p[1] - near[1]);
-        if (!best || d < best.d) { const l = Math.sqrt(L2), off = r.w / 2 - inset, q = [p[0] - (dz / l) * off * side, p[1] + (dx / l) * off * side]; best = { d, road: r, dir: [dx / l, dz / l], centre: p, pos: q, y: surfaceAt(q[0], q[1]) }; }
+        if (!best || d < best.d) {
+          const l = Math.sqrt(L2), width = r.section && widthAt(r, station(r.section, p), side);
+          const band = walkProfile(r.section?.walk, side);
+          const setback = band ? 1.4 + width.f * (band.front + band.clear / 2 - 1.4) : 1.4;
+          const off = (width ? width.edge : r.w / 2) - (inset ?? setback);
+          const q = [p[0] - (dz / l) * off * side, p[1] + (dx / l) * off * side];
+          best = { d, road: r, dir: [dx / l, dz / l], centre: p, pos: q, y: surfaceAt(q[0], q[1]) };
+        }
       }
     }
     return best;

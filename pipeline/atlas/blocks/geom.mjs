@@ -48,14 +48,15 @@ export function streetIndex(layout) {
   const tile = S.tile || 80;
   const mk = (list) => {
     const m = new Map();
-    for (const [tx, tz, flat] of list) {
+    for (const [tx, tz, flat, ...holes] of list) {
       const ring = []; for (let i = 0; i < flat.length; i += 2) ring.push([flat[i], flat[i + 1]]);
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-      const e = { ring, bb: [x0, z0, x1, z1] };
+      const cutouts = holes.map(h => Array.from({length: h.length / 2}, (_, i) => [h[2*i], h[2*i+1]]));
+      const e = { ring, cutouts, bb: [x0, z0, x1, z1] };
       for (let gx = Math.floor(x0 / tile); gx <= Math.floor(x1 / tile); gx++) for (let gz = Math.floor(z0 / tile); gz <= Math.floor(z1 / tile); gz++) { const k = gx + ',' + gz; if (!m.has(k)) m.set(k, []); m.get(k).push(e); }
       void tx; void tz;
     }
-    return (x, z) => { for (const e of m.get(Math.floor(x / tile) + ',' + Math.floor(z / tile)) || []) if (x >= e.bb[0] && x <= e.bb[2] && z >= e.bb[1] && z <= e.bb[3] && inside([x, z], e.ring)) return true; return false; };
+    return (x, z) => { for (const e of m.get(Math.floor(x / tile) + ',' + Math.floor(z / tile)) || []) if (x >= e.bb[0] && x <= e.bb[2] && z >= e.bb[1] && z <= e.bb[3] && inside([x, z], e.ring) && !e.cutouts.some(h => inside([x, z], h))) return true; return false; };
   };
   const inRoad = mk(S.C || []), onWalk = mk(S.P || []);
   const onStreet = (x, z, pad = 0) => {
