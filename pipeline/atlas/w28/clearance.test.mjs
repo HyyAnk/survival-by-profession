@@ -7,7 +7,7 @@ import { read } from '../draft/publish.mjs';
 import { clearance } from '../countryside/clearance.mjs';
 import { unpackShade } from '../../../channel/h3/engine/terrain-shade.js';
 import { createTerrain } from '../../../channel/atlas/ground/terrain.mjs';
-for (const name of ['ALD_corrin_w23', 'BEL_westvale_w24'])
+for (const name of ['ALD_corrin_w23', 'BEL_westvale_w24', 'ALD_wren_w23', 'KES_flats_w23', 'KES_flood_w23'])
   test(name + ' restores land cover outside the streets and plots', () => {
     const l = read('layout', name),
       t = createTerrain(l.terrain.layers),

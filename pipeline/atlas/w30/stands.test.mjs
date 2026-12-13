@@ -10,6 +10,7 @@ for (const name of ['ALD_corrin_w23', 'BEL_westvale_w24'])
     const l = read('layout', name),
       t = createTerrain(l.terrain.layers);
     const trees = stands(l, t, { pos: [], attr: [] });
+    assert.deepEqual(stands(l, t, { pos: [], attr: [] }), trees);
     let scrub = 0,
       young = 0;
     for (let i = 0; i < trees.n; i++)
