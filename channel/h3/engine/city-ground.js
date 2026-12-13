@@ -332,6 +332,11 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
     if (stands) { baseMesh.userData.inkMask = "land"; noInk.push(baseMesh); }
     group.add(baseMesh);
   }
+  for (const e of layout.roadEnds || []) if (e.center) {
+    const disk = r => Array.from({length: 32}, (_,i) => [e.center[0]+r*Math.cos(i*Math.PI/16),e.center[1]+r*Math.sin(i*Math.PI/16)]);
+    fillPoly(disk(e.radius+1.2), -0.064, "#aa9675");
+    fillPoly(disk(e.radius), -0.012, e.type === "yard" ? "#a28a68" : "#535356");
+  }
   for (const { line, width, color, lift } of layout.landStrips || []) ribbon(line, width / 2, lift, color, heightAt);
   for (const lot of layout.lots) fillPoly(lot.poly, OFF.lot, colors.lot(lot.ground), heightAt, true);
   // streets (W6 pass 3, city-streets.js): carriageway + kerbed pavements (KERB over the road), rounded junction corners,
