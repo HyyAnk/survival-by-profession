@@ -1,4 +1,4 @@
-// node pipeline/run.mjs demo H3-E902 --scene 1 [--build-only] [--workers 3]
+// node pipeline/run.mjs demo H3-E902 (--scene 1 | --part 1) [--build-only] [--workers 3]
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -20,37 +20,46 @@ function log(level, message) {
 }
 
 async function stageDemo(input, id, number, output) {
+  if (id === "H3-E902" && number >= 2 && number <= 4) {
+    const { compilePartDemo } = await import("./part/demo.mjs");
+    const base = await compilePartDemo(input,id,1,output);
+    const place = readJson(path.join(base,"h3_episode.json")).places[number-1];
+    return path.join(base,place.dir);
+  }
   const dir = compileFresh(input, [number], output).get(number);
   if (id !== "H3-E902" || number !== 1) return dir;
-  // The authored performance is tied to one specific recording and layout.
-  const { preparePilot } = await import("./pilot/prepare.mjs");
-  const { prepareTake } = await import("./pilot/phase2.mjs");
-  const { prepareEdits } = await import("./pilot/phase3.mjs");
-  const takes = path.join(output, "takes");
-  preparePilot("custody", dir, input, takes);
-  await prepareTake("B", path.join(takes, "custody"), path.join(takes, "B"));
-  prepareEdits(path.join(takes, "B"), takes);
-  const { prepareFourth } = await import("./pilot/phase4.mjs");
-  prepareFourth(takes);
-  const { prepareFifth } = await import("./pilot/phase5.mjs");
-  prepareFifth(takes);
-  const { prepareSolidTake } = await import("./pilot/solid-take.mjs");
-  prepareSolidTake(takes);
-  const { prepareSixth } = await import("./pilot/phase6.mjs");
-  return prepareSixth(takes);
+  const { prepareCustody } = await import("./pilot/prepare-custody.mjs");
+  return prepareCustody(dir, input, output);
 }
 
 async function demo() {
-  const number = Number(args.scene);
-  if (args._.length !== 1 || typeof args.scene !== "string" || !Number.isSafeInteger(number) || number < 1 ||
-      Object.keys(args).some(k => !["_", "scene", "workers", "build-only"].includes(k)) ||
+  const isPart = args.part != null;
+  const selection = isPart ? "part" : "scene";
+  const number = Number(args[selection]);
+  if (args._.length !== 1 || typeof args[selection] !== "string" || !Number.isSafeInteger(number) || number < 1 ||
+      Object.keys(args).some(k => !["_", selection, "workers", "build-only"].includes(k)) ||
       (args["build-only"] != null && args["build-only"] !== true))
-    throw new Error("Use demo <episode> --scene <number> [--build-only] [--workers 3]");
+    throw new Error("Use demo <episode> (--scene <number> | --part <number>) [--build-only] [--workers 3]");
   const input = episodeDir(args._[0]);
   const id = readJson(path.join(input, "episode.json")).episode_id;
-  const output = fs.mkdtempSync(path.join(ROOT, "episodes", "_h3_demo_s" + number + "-"));
+  const output = fs.mkdtempSync(path.join(ROOT, "episodes", (isPart ? "_h3_demo_p" : "_h3_demo_s") + number + "-"));
   step = "compile";
   log("STEP", "1/" + total + " " + id + " → " + output);
+  if (isPart) {
+    const { compilePartDemo,buildPartDemo,renderPartDemo } = await import("./part/demo.mjs");
+    const stage = await compilePartDemo(input,id,number,output);
+    done++;
+    step = "build";
+    log("STEP", "2/" + total + " validate Part and check HyperFrames · " + stage);
+    log("OK", JSON.stringify(await buildPartDemo(stage,output,id,number)));
+    done++;
+    if (args["build-only"]) return;
+    step = "render";
+    log("STEP", "3/3 · Part " + number);
+    log("OK", renderPartDemo(output,id,workers));
+    done++;
+    return;
+  }
   const stage = await stageDemo(input, id, number, output);
   done++;
   step = "build";
@@ -79,7 +88,7 @@ async function demo() {
 }
 
 try {
-  log("INFO", "H3 · local · one scene · workers=" + workers + " · render=" + (total === 3));
+  log("INFO", "H3 · local · " + (args.part != null ? "Part" : "scene") + " · workers=" + workers + " · render=" + (total === 3));
   await demo();
 } catch (err) {
   log("ERROR", err.message + " · Check the source episode, audio and the failed step above");
