@@ -9,7 +9,7 @@ the next unit gets a new agent.
 1. `docs/h3-venue-sets.md`: the program, the film-set standard (§4), who edits what (§5).
 2. `docs/h3-hero-sets.md`, the sections "Building plans" and "Place-type kit: police station": how a plan, a room and
    its dressing work.
-3. `pipeline/h3/compile/venues/police_station.mjs`: the approved sample unit. Copy its structure.
+3. `pipeline/h3/compile/venues/police_station.mjs`: the platform regression sample (pilot only until owner approval). Copy its structure.
 4. `.agents/rules/claude_feedback_part*.md`: the owner's look rules (variety, no z-fighting, bodies never through walls,
    no logos…).
 5. Your unit: `node pipeline/h3/venue-board.mjs --unit <ID>`. This gives the sites, floors, the must-have rooms and the
@@ -19,7 +19,8 @@ Read the engine sources only when a call behaves unexpectedly, and say so in the
 
 **Steps:**
 1. **Claim.** Create `pipeline/h3/compile/venues/<ID>.mjs` with `meta.status: "wip"` and `meta.author: "<your name>"`
-   BEFORE any other work. If the file exists, the unit is taken: stop and report.
+   BEFORE any other work. If the file exists, stop unless the owner explicitly assigned this unit back with notes and the
+   existing status is `changes`. In that case retain the source, update author and status to `wip`, and address the notes.
 2. **Research.** Write `meta.research`: the rooms a real one of this type has, with real sizes, the zones (public / staff
    / secure), the circulation, the exits, and what each room holds. Write 10–30 lines, specific to the trade.
 3. **Program.**
@@ -41,7 +42,7 @@ Read the engine sources only when a call behaves unexpectedly, and say so in the
    - Judge them against §4: does each room read at a glance as what it is, are the sizes right against the 1.83 m
      figure, is no wall left empty, do repeated rooms differ, can the camera see out of the building anywhere?
 7. **Fix, at most TWICE** after the first check (owner rule). Then stop, even if it is not perfect.
-8. **Hand in.** Set `meta.status: "review"` and report, short:
+8. **Hand in.** Set `meta.status: "review"` even when checks fail. Report every failure. Approval requires a fresh passing check. Report, short:
    - the unit id;
    - the full paths of the plan sheet and of the contact sheets;
    - the gate output (problems only);

@@ -1,5 +1,6 @@
 import * as THREE from "../vendor/three.module.js";
 import { crowdInstHide, crowdInstDraw } from "./crowd-registry.js";
+import { createFilmLighting, filmFunctions, filmUniforms, updateFilmSky } from "./film-composite.js";
 
 /**
  * Create the standard H3 1080p WebGLRenderer with soft PCF shadows.
@@ -27,7 +28,7 @@ export function createH3Renderer(canvas) {
  *  2) Renders view-space Normal + Depth buffer (excluding non-solid FX) for Sobel edge detection.
  *  3) Composites smooth antialiased charcoal ink outlines + soft vignette.
  */
-export function createOutlineComposer(renderer, scene, camera, { excludeFromOutline = [], inkStrength = 1 } = {}) {
+export function createOutlineComposer(renderer, scene, camera, { excludeFromOutline = [], inkStrength = 1, film = null } = {}) {
   const width = 1920;
   const height = 1080;
 
@@ -65,9 +66,12 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
   const postScene = new THREE.Scene();
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
+  const lighting = createFilmLighting(scene, camera, film);
   const compositeMat = new THREE.ShaderMaterial({
     uniforms: {
       tColor: { value: colorRT.texture },
+      ...filmUniforms(film),
+      ...lighting?.uniforms,
       tNormal: { value: normalDepthRT.texture },
       tDepth: { value: depthTex },
       uResolution: { value: new THREE.Vector2(width, height) },
@@ -105,6 +109,8 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
         return (2.0 * uNear * uFar) / max(0.0001, (uFar + uNear - clipZ * (uFar - uNear)));
       }
 
+      ${film ? filmFunctions : ""}
+      ${lighting?.glsl ?? ""}
       void main() {
         vec4 baseCol = texture2D(tColor, vUv);
 
@@ -160,11 +166,13 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
         float ink = clamp(max(depthInk, normalInk) * distFade, 0.0, 0.90) * uInkStrength * (1.0 - veil);
         ink *= 1.0 - smoothstep(uFogNear, uFogFar, centerDist);
 
+        ${lighting ? "baseCol.rgb = lightSurfaces(baseCol.rgb, nC, centerDist);" : ""}
+        ${film ? "baseCol.rgb = filmGrade(baseCol.rgb, centerDist, solid);" : ""}
         vec3 col = mix(baseCol.rgb, uInkColor, ink);
 
         // Clean graphic-novel edge vignette (zero grain)
         vec2 vigUv = vUv - 0.5;
-        float vig = 1.0 - dot(vigUv, vigUv) * 0.20;
+        float vig = ${film ? "1.0" : "1.0 - dot(vigUv, vigUv) * 0.20"};
         col = max(col * vig, 0.0);
 
         gl_FragColor = vec4(col, 1.0);
@@ -179,58 +187,90 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), compositeMat);
   postScene.add(quad);
 
-  function render() {
-    compositeMat.uniforms.uNear.value = camera.near;
-    compositeMat.uniforms.uFar.value = camera.far;
+  const _maskBuckets = { sea: [], land: [], veil: [] };
+  const _maskRgb = { sea: [0, 0.08, 0], land: [0.08, 0, 0], veil: [0, 0, 0.08] };
+  let _depthReady = false;
+  let _hasWaterMask = false;
 
-    renderer.setRenderTarget(colorRT);
-    renderer.clear();
-    renderer.render(scene, camera);
-
-    const prevVis = [], masks = [];
+  function renderDepthPass() {
+    const prevVis = [];
+    _maskBuckets.sea.length = 0;
+    _maskBuckets.land.length = 0;
+    _maskBuckets.veil.length = 0;
+    let hasMasks = false;
     for (let i = 0; i < excludeFromOutline.length; i++) {
       const obj = excludeFromOutline[i];
       prevVis[i] = obj.visible;
-      if (obj.userData?.inkMask && obj.visible) masks.push(obj);
+      if (obj.userData?.inkMask && obj.visible) {
+        const mk = obj.userData.inkMask === "land" || obj.userData.inkMask === "veil" ? obj.userData.inkMask : "sea";
+        _maskBuckets[mk].push(obj);
+        hasMasks = true;
+      }
       obj.visible = false;
     }
+    _hasWaterMask = _maskBuckets.sea.length > 0;
     const prevBg = scene.background;
+    const prevShadowAuto = renderer.shadowMap.autoUpdate;
+    const prevAuto = renderer.autoClear;
     scene.background = null;
+    renderer.shadowMap.autoUpdate = false;
     const crowdInst = crowdInstHide();   // instanced crowd figures: drawn below with a skinning copy of normalMat
 
     renderer.setRenderTarget(normalDepthRT);
     renderer.clear();
-    if (masks.length) {   // the masks first: their depth, the background's colour
+    if (hasMasks) {   // the masks first: their depth, the background's colour (only non-empty kinds)
       renderer.getClearColor(compositeMat.uniforms.uClearN.value);
       const prevLayers = camera.layers.mask;
       camera.layers.set(INK_MASK_LAYER);
       scene.overrideMaterial = maskMat;
-      const prevAutoM = renderer.autoClear;
+      renderer.autoClear = false;
       for (const kind of ["sea", "land", "veil"]) {   // veil (painted tree crowns, 2026-12-10): no line on it nor round it
-        if (kind === "veil") { if (!masks.some((m) => m.userData.inkMask === "veil")) break; renderer.autoClear = false; }   // drawn over the others (sea + land keep their behaviour: see the painted-look note)
-        maskMat.uniforms.uClear.value.setRGB(kind === "land" ? 0.08 : 0, kind === "sea" ? 0.08 : 0, kind === "veil" ? 0.08 : 0, THREE.LinearSRGBColorSpace);
-        for (const m of masks) { const mk = m.userData.inkMask === "land" || m.userData.inkMask === "veil" ? m.userData.inkMask : "sea"; m.visible = mk === kind; m.layers.enable(INK_MASK_LAYER); }
+        const list = _maskBuckets[kind];
+        if (!list.length) continue;
+        const rgb = _maskRgb[kind];
+        maskMat.uniforms.uClear.value.setRGB(rgb[0], rgb[1], rgb[2], THREE.LinearSRGBColorSpace);
+        for (let i = 0; i < list.length; i++) { list[i].visible = true; list[i].layers.enable(INK_MASK_LAYER); }
         renderer.render(scene, camera);
+        for (let i = 0; i < list.length; i++) list[i].visible = false;
       }
-      for (const m of masks) m.visible = false;
-      renderer.autoClear = prevAutoM;
       camera.layers.mask = prevLayers;
     }
     scene.overrideMaterial = normalMat;
-    const prevAuto = renderer.autoClear;
-    renderer.autoClear = !masks.length;
+    renderer.autoClear = false;
     renderer.render(scene, camera);
-    renderer.autoClear = prevAuto;
     crowdInstDraw(renderer, camera, normalMat, crowdInst);
 
+    renderer.autoClear = prevAuto;
+    renderer.shadowMap.autoUpdate = prevShadowAuto;
     scene.overrideMaterial = null;
     scene.background = prevBg;
     for (let i = 0; i < excludeFromOutline.length; i++) {
       excludeFromOutline[i].visible = prevVis[i];
     }
+    _depthReady = true;
+  }
 
+  function prepareDepth() {
+    renderDepthPass();
+  }
+
+  function render() {
+    compositeMat.uniforms.uNear.value = camera.near;
+    compositeMat.uniforms.uFar.value = camera.far;
+
+    if (!_depthReady) renderDepthPass();
+    _depthReady = false;
+
+    renderer.setRenderTarget(colorRT);
+    renderer.clear();
+    renderer.render(scene, camera);
+    lighting?.update();
+
+    const prevShadowAuto = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(null);
     renderer.render(postScene, postCam);
+    renderer.shadowMap.autoUpdate = prevShadowAuto;
   }
 
   function dispose() {
@@ -238,6 +278,7 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
     normalDepthRT.dispose();
     depthTex.dispose();
     normalMat.dispose();
+    maskMat.dispose();
     compositeMat.dispose();
     quad.geometry.dispose();
   }
@@ -245,5 +286,9 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
   /** sky.js: fade the ink with the scene fog (near / far in metres); never called = no fade */
   function setFog(near, far) { compositeMat.uniforms.uFogNear.value = near; compositeMat.uniforms.uFogFar.value = far; }
 
-  return { render, dispose, setFog };
+  const setSky = film?.outdoor ? state => {
+    updateFilmSky(compositeMat.uniforms, film, state);
+    lighting?.setSky(state);
+  } : null;
+  return { render, prepareDepth, depthTexture: depthTex, hasWaterMask: () => _hasWaterMask, dispose, setFog, setSky };
 }

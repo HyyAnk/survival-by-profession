@@ -34,6 +34,9 @@
  * so the gate sees exactly the walls the picture shows.
  */
 
+import { createSetExtensions } from "./cutaway-extension.js";
+import { resolveFilmLook } from "./film-look.js";
+
 // ---------------------------------------------------------------------------------------------------------------
 // Lens presets. three.js `fov` is VERTICAL; a 16:9 frame cut from full frame is 20.25 mm high.
 // The stages made before this pass sit at 50–54° (≈ 20 mm): the price of a camera pinned inside the room.
@@ -498,18 +501,33 @@ export function setCutHidden(objects, hide, keepShadow = false) {
  * `instances[i].objects` = what prefab i put into the scene (buildWorldPrefabs records it).
  */
 export function createCutter(world, camShots, instances, camsOf = null) {
-  const sets = camShots.map((shot) => {
-    const res = resolveCut(world, shot, camsOf ? camsOf(shot) : null);
+  const film = resolveFilmLook(world);
+  const extend = film && !film.outdoor && world.look?.extendSet !== false
+    ? createSetExtensions(world, instances, prefabBox) : null;
+  const extensions = [];
+  const sets = camShots.map((shot, index) => {
+    const cams = camsOf?.(shot);
+    const res = resolveCut(world, shot, cams);
     for (const e of res.errors) console.warn(`[H3 CUT] ${e}`);
+    const room = shot.cut?.room;
+    const id = Array.isArray(room) ? (room.length === 1 ? room[0] : null) : room;
+    if (extend && id != null && shot.cut.extendSet !== false && !res.errors.length) {
+      extensions[index] = extend(roomBox(world.rooms[id]), cams ?? shotCamSamples(shot), res.hidden, id);
+    }
     return res.hidden;
   });
+  let visible = [];
   let current = new Set(), currentShadow = true;
   return {
     sets,
+    get extendedFloor() { return visible.some(mesh => mesh.name === "cutaway:floor_plane"); },
     apply(shotIndex) {
       const next = sets[shotIndex] || new Set();
       const keepShadow = camShots[shotIndex]?.cut?.shadows === true; // cut.shadows: true = the hidden things still cast shadows
       if (next === current && keepShadow === currentShadow) return;
+      for (const mesh of visible) mesh.visible = false;
+      visible = extensions[shotIndex] ?? [];
+      for (const mesh of visible) mesh.visible = true;
       for (const i of current) if (!next.has(i) || keepShadow !== currentShadow) setCutHidden(instances[i]?.objects, false);
       for (const i of next) if (!current.has(i) || keepShadow !== currentShadow) setCutHidden(instances[i]?.objects, true, keepShadow);
       current = next;

@@ -13,6 +13,7 @@
  * polygon offset, no depth write, no ink outline. Textures are procedural canvases, cached per kind × variant.
  */
 import * as THREE from "../vendor/three.module.js";
+import { INTERIOR_PRINTS } from "./interior-prints.js";
 
 const TEX = new Map();
 
@@ -280,10 +281,11 @@ const SIZE = { cork: [256, 192], wanted: [180, 256], map: [512, 360], roster: [5
 function decalTex(kind, v = 0, tint = null) {
   const key = `${kind}:${v}:${tint || ""}`;
   if (TEX.has(key)) return TEX.get(key);
-  const [W, H] = SIZE[kind] || [256, 256];
+  const print = INTERIOR_PRINTS[kind];
+  const [W, H] = print?.size || SIZE[kind] || [256, 256];
   const [c, g] = canvas(W, H);
   const R = rng(0x9e3779b1 ^ (v * 7919 + kind.length * 104729));
-  (PAINT[kind] || PAINT.stain)(g, R, W, H, tint);
+  (print?.paint || PAINT[kind] || PAINT.stain)(g, R, W, H, tint, v);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -319,7 +321,7 @@ export const DRESSING_PREFABS = {
         if (p.ink === false) m.userData.excludeFromOutline = true;
         group.add(m);
       } else if (p.k === "decal") {
-        const opaque = OPAQUE.has(p.t);
+        const opaque = OPAQUE.has(p.t) || Object.hasOwn(INTERIOR_PRINTS, p.t);
         const mat = new THREE.MeshToonMaterial({
           gradientMap: ctx.toonGrad,
           map: decalTex(p.t, p.v || 0, p.tc || null),

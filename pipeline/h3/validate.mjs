@@ -1,7 +1,9 @@
+import { prepareVenue } from "../../channel/h3/engine/venue-actions.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ROOT, readJson } from "../lib/common.mjs";
+import { checkFilmLook } from "../../channel/h3/engine/film-look.js";
 
 const EPISODE_CODE_RE = /\b(?:H[123]-[A-Z]{2,4}-?)?E\d{3}\b/i;
 const VALID_LOOKS = new Set(["memory", "recap"]);
@@ -25,8 +27,11 @@ export async function validateH3Episode(epDirInput) {
   if (errors.length) return { ok: false, errors, warnings };
 
   const world = readJson(worldPath);
+  errors.push(...checkFilmLook(world));
   const cast = readJson(castPath);
-  const scene = readJson(scenePath);
+  let scene = readJson(scenePath);
+  try { scene = prepareVenue(world,scene); }
+  catch (error) { return { ok:false, errors:[...errors,error.message], warnings }; }
 
   const { hasPrefab, PREFAB_TYPES } = await import(
     pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "prefabs.js")).href
