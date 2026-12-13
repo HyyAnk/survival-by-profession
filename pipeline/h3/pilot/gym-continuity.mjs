@@ -14,11 +14,21 @@ export function gymContinuity({scene,world}) {
   const [x,,z] = door.pos;
   const back = group.spawn.box[0] - 1.3, middle = (x+back)/2, width = x-back;
   const depth = 3.4;
+  // Cutaways see past the removable front wall. Continue the floor to the
+  // camera, keeping the simulation walls and the door opening at their marks.
+  const apron = 8;
+  const corridor = world.prefabs.find(p => p.id === "floor_corridor");
+  const edge = corridor.pos[0] - corridor.size[0]/2;
+  corridor.size[1] += apron;
+  corridor.pos[2] += apron/2;
+  corridor.repeat = [1,corridor.size[1]/depth];
   world.sky.shelter.push([back,z-depth/2,x,z+depth/2]);
   const wall = (id,pos,size) => ({id,type:"wall_box",pos,size,tex:"concreteWall",color:0xa4b6b4});
   world.prefabs.push(
-    {id:"gym_floor",type:"floor_plane",pos:[middle,0,z],size:[width,depth],tex:"woodFloor"},
+    {id:"gym_floor",type:"floor_plane",pos:[(edge+back)/2,0,z+apron/2],size:[edge-back,depth+apron],tex:"woodFloor",repeat:[1,(depth+apron)/depth]},
     {id:"gym_ceiling",type:"ceiling_plane",pos:[middle,3.23,z],size:[width,depth],tex:"plaster"},
+    wall("gym_header",[middle,4.2,z-depth/2-.1],[width,2,.2]),
+    wall("corridor_header",[0,4.215,z-depth/2-.11],[14,2,.22]),
     wall("gym_back",[middle,1.6,z-depth/2-.1],[width,3.2,.2]),
     wall("gym_front",[middle,1.6,z+depth/2+.1],[width,3.2,.2]),
     wall("gym_end",[back-.1,1.6,z],[.2,3.2,depth]),

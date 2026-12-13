@@ -78,3 +78,13 @@ test("background crowd remains inside the gym, including after the chain goes on
   assert.equal(crossed,0);
   assert.equal(sim.doorState(door.id,54).broken,false);
 });
+test("the two floors meet and cover the foreground of the wide gym cutaway",local,() => {
+  const {prefabs} = readJson(path.join(loadEpisode(dir).places[1].dir,"world.json"));
+  const floor = id => prefabs.find(p => p.id === id);
+  const a = floor("gym_floor"), b = floor("floor_corridor");
+  assert.ok(Math.abs(a.pos[0]+a.size[0]/2-(b.pos[0]-b.size[0]/2)) < 1e-6);
+  for (const p of [a,b]) {
+    assert.ok(p.pos[2]+p.size[1]/2 >= 6);
+    assert.ok(p.pos[2]-p.size[1]/2 <= -1.69);
+  }
+});

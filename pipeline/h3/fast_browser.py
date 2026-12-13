@@ -63,7 +63,8 @@ class BrowserWorker:
         await page.expose_function("__h3WriteChunk", self.write_chunk)
         await page.goto(url, wait_until="domcontentloaded", timeout=120_000)
         try:
-            await page.wait_for_function("() => window.__hf?.buildReady?.h3 === true", timeout=120_000)
+            # The final card mounts its source rooms sequentially before capturing stills.
+            await page.wait_for_function("() => window.__hf?.buildReady?.h3 === true", timeout=300_000)
         except Error as exc:
             raise RuntimeError(f"Worker {self.worker_id} mount failed: {self.errors[:3] or exc}") from exc
         draw_bar = await page.evaluate_handle(SITBAR, VIEWPORT) if canvas_bars_enabled() else None
