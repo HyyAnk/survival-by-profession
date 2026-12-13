@@ -6,6 +6,8 @@ Detailed rules live in the pages it points to; this page holds no rules of its o
 
 Status as of **2026-12-09**. The atlas owner session updates the table in §2 whenever a phase opens, closes or changes owner.
 
+**Ironvale and Kestrel · 2026-12-13** — [W17 industrial streets and the Narrows approach](world-w17-ironvale-kestrel.md) adds `IRV_foundry`, `IRV_station`, `IRV_downtown` and `KES_narrows` to the same build as the two Bellhaven areas. Keep all six W5 sources in the shared checkout. Preserve explicit scene versions and the frozen V2 atlas.
+
 **Bellhaven · 2026-12-13** — [W11 B2 and W12](world-w12-langwick.md) are integrated with [W13 street architecture](world-w13-frontages.md), [W14 pedestrian streets](world-w14-streetscape.md), [W15 materials and lighting](world-w15-lighting.md) and [W16 city corridors and Old Harbor](world-w16-bellhaven.md). Ship subsequent city updates to the shared checkout and run `node pipeline/atlas/downtown-build.mjs` there as part of delivery. Use the viewer’s version family (`BEL_downtown` and `BEL_oldharbor` for the current W16 layouts) so ordinary links and open views follow the latest build. Keep review-only variants out of the shared layout list. Preserve frozen Atlas versions and explicit historical scene references.
 
 ## 1. Start here (5 steps for a new agent)

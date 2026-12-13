@@ -1,4 +1,4 @@
-// Publish both Bellhaven layouts into the standard viewer from their approved W5 sources.
+// Publish the current family of city layouts together. Named Bellhaven rebuilds remain available.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -12,6 +12,9 @@ import { furnish, name as w14 } from './w14/streetscape.mjs';
 import { finishStreets, name as w15 } from './w15/finish.mjs';
 import { expand, downtown as w16, harbor, harborBase } from './w16/bellhaven.mjs';
 import { network } from './w16/network.mjs';
+import { baselines, regionalOutputs } from './w17/release.mjs';
+
+const current = 'W17';
 
 const started = Date.now();
 function log(level, step, message) {
@@ -52,7 +55,12 @@ function prepare(stage, { layout, name, shadeBase }) {
   const shade = 'terrain/shade/' + shadeBase;
   fs.copyFileSync(build(shade + '.bin'), staged('terrain/shade/' + name + '.bin'));
   const meta = read(build(shade + '.json'));
-  if (meta.layout !== shadeBase || meta.size_m.join() !== layout.size_m.join()) throw Error('Mismatched terrain shade');
+  if (
+    meta.layout !== shadeBase ||
+    meta.size_m.join() !== layout.size_m.join() ||
+    meta.origin_km.join() !== layout.frame.origin_km.join()
+  )
+    throw Error('Mismatched terrain shade');
   fs.writeFileSync(staged('terrain/shade/' + name + '.json'), JSON.stringify({ ...meta, layout: name }));
   execFileSync(process.execPath, ['pipeline/atlas/far-city-build.mjs', name, '--stage-dir', stage], {
     cwd: ROOT,
@@ -80,10 +88,24 @@ function publish(outputs, verify) {
   }
 }
 
-function run(name) {
+function run(release) {
+  const name = release === current ? w16 : release;
+  const extra = release === current ? baselines : [];
+  for (const id of extra) {
+    if (!fs.existsSync(layoutFile(id))) throw Error('Missing W5 input ' + id);
+    if (['bin', 'json'].some((ext) => !fs.existsSync(build('terrain/shade', id + '.' + ext)))) {
+      log('STEP', 'terrain', 'Baking missing terrain shade for ' + id);
+      execFileSync(process.execPath, ['pipeline/atlas/terrain-shade-build.mjs', id], { cwd: ROOT, encoding: 'utf8' });
+    }
+  }
   const inputs = [
     'atlas.json',
     'usage.json',
+    ...extra.flatMap((id) => [
+      'build/layout/' + id + '.json',
+      'build/terrain/shade/' + id + '.json',
+      'build/terrain/shade/' + id + '.bin',
+    ]),
     'build/layout/' + baseline + '.json',
     'build/terrain/shade/' + baseline + '.bin',
     'build/terrain/shade/' + baseline + '.json',
@@ -128,7 +150,7 @@ function run(name) {
     }));
     log(
       'INFO',
-      'network',
+      'BEL',
       plan.corridors.length +
         ' corridors · ' +
         plan.districts.length +
@@ -136,15 +158,37 @@ function run(name) {
         plan.routes.length +
         ' routes',
     );
+    if (release === current)
+      outputs.push(
+        ...regionalOutputs(
+          world,
+          protectedIds,
+          (id) => read(layoutFile(id)),
+          (city) => read(build('streets', city + '.json')),
+        ),
+      );
     for (const o of outputs)
       log('INFO', o.name, o.layout.trial.frontages + ' frontages · ' + o.layout.trial.streetProps + ' street props');
   }
-  log('STEP', '2/3', layout.trial.buildings + ' placements · ' + layout.trial.landmark.height + ' m Bellhaven Tower');
+  const cities = new Map(outputs.map((o) => [o.layout.city, o.layout.network]));
+  for (const [city, net] of cities)
+    if (city !== 'BEL')
+      log('INFO', city, net.streets.filter((r) => r.id).length + ' corridors · ' + net.routes.length + ' routes');
+  log(
+    'STEP',
+    '2/3',
+    outputs.length +
+      ' layouts · ' +
+      cities.size +
+      ' cities · ' +
+      outputs.reduce((n, o) => n + o.layout.place.length, 0) +
+      ' placements',
+  );
   log('STEP', '3/3', publish(outputs, verify) + ' · ' + outputs.map((o) => o.name).join(' + '));
 }
-export function buildDowntown(name = w16) {
-  if (![w12, w13, w14, w15, w16].includes(name)) throw Error('Unsupported downtown release ' + name);
-  log('INFO', 'start', baseline + ' → B2 → ' + name + ' · 1 worker');
+export function buildDowntown(name = current) {
+  if (![w12, w13, w14, w15, w16, current].includes(name)) throw Error('Unsupported downtown release ' + name);
+  log('INFO', 'start', name + ' · W5 sources · 1 worker');
   try {
     run(name);
     log('OK', 'finish', '3/3 · failed 0 · skipped 0 · retries 0 · ' + (Date.now() - started) + ' ms');

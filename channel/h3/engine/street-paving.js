@@ -26,6 +26,12 @@ function pavingSection(road, crossing) {
     return vec([furniture, furniture + clear]);
   };
   const h = widthAt(road, 0).half;
+  const inlay =
+    {
+      works: 'vec3(0.82,0.60,0.31)',
+      quay: 'vec3(0.46,0.70,0.71)',
+      station: 'vec3(0.76,0.53,0.41)',
+    }[q.surface] ?? 'vec3(0.68,0.72,0.75)';
   return `{
     vec2 delta = vStreetXZ - ${vec(q.origin)};
     vec2 axis = ${vec(q.axis)};
@@ -37,7 +43,7 @@ function pavingSection(road, crossing) {
     if (abs(s) > ${num(crossing)} && abs(s) < endAt && d >= 0.0 && d < (u < 0.0 ? ${num(widthAt(road, 0, -1).walk)} : ${num(widthAt(road, 0, 1).walk)})) {
       vec2 band = u < 0.0 ? ${profile(-1)} : ${profile(1)};
       float border = min(abs(d-band.x),abs(d-band.y));
-      vec3 tone = d < band.x ? vec3(0.68,0.72,0.75) : (d > band.y ? vec3(1.02,0.88,0.75) : vec3(1.03));
+      vec3 tone = d < band.x ? ${inlay} : (d > band.y ? vec3(1.02,0.88,0.75) : vec3(1.03));
       tone *= mix(0.45,1.0,smoothstep(0.035-aa,0.05+aa,border));
       float fade = smoothstep(0.0,2.0,abs(s) - (${num(crossing)})) * smoothstep(0.0,6.0,endAt-abs(s));
       diffuseColor.rgb *= mix(vec3(1.0),tone,fade);
@@ -73,7 +79,7 @@ export function decorateWalks(mat, roads, ramps, local) {
   for (const r of sections) {
     const q = r.section;
     const cross = sections.find((o) => o !== r && o.section.origin.every((x, i) => x === q.origin[i]));
-    bands.push(pavingSection(r, cross ? widthAt(cross, 0).maxEdge : -2));
+    bands.push(pavingSection(r, cross ? widthAt(cross, 0).maxEdge : (q.crossEdge ?? -2)));
   }
   if (local) bands.push(localPaving(local));
   // Match the actual dropped kerbs, including the slight skew of the junction.

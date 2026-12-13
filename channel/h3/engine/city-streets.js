@@ -201,7 +201,7 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
     for (const r of roads) {
       if (r.id !== st.road && !String(r.id).startsWith(`${st.road}#`)) continue;   // a road cut at the layout's edge = pieces
       const L = cumLen(r.line), a = nearestOn(r.line, st.from), b = nearestOn(r.line, st.to);
-      if (a.d > 25 || b.d > 25) continue;
+      if (a.d > 25 || (b.d > 25 && st.road !== layout.bridgeApproach?.road)) continue;
       const sa = L[a.i] + a.u * (L[a.i + 1] - L[a.i]), sb = L[b.i] + b.u * (L[b.i + 1] - L[b.i]);
       if (!best || a.d + b.d < best.d) best = { r, s0: Math.min(sa, sb), s1: Math.max(sa, sb), d: a.d + b.d };
     }
@@ -334,6 +334,12 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
       for (const dir of [-1, 1]) if ((dir < 0 ? s : len - s) > box + 8) arms.push({ r, s, dir, box, j });
     }
   }
+  // Suppress inward-facing zebras and signals inside short links between paired junctions.
+  if (layout.streetscape?.nodes) for (let i = arms.length - 1; i >= 0; i--) {
+    const a = arms[i];
+    const stop = a.s + a.dir * (a.box + 4.55);
+    if (blocked.get(a.r).some(([lo, hi]) => Math.abs((lo + hi) / 2 - a.s) > 0.01 && stop >= lo && stop <= hi)) arms.splice(i, 1);
+  }
   // bridges & tunnels: no street markings / gullies / bays on bridged or underground stretches
   for (const b of BR) blocked.get(b.r)?.push([b.s0 - 1, b.s1 + 1]);
   for (const t of TUN) blocked.get(t.r)?.push([t.s0 - 1, t.s1 + 1]);
@@ -343,7 +349,8 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
   // dropped kerbs: where a crossing meets the kerb the pavement ramps down to RAMP_LOW over RAMP_IN (flanks RAMP_FLANK)
   const RAMP_IN = 1.5, RAMP_FLANK = 0.55, RAMP_LOW = 0.02, RG = 10;
   const realm = layout.streetscape;
-  const localNode = (j) => realm && Math.hypot(j.p[0]-realm.local.origin[0], j.p[1]-realm.local.origin[1]) < 0.1;
+  const nodes = realm?.nodes ?? (realm?.local ? [realm.local.origin] : []);
+  const profiledNode = (j) => nodes.some(([x, z]) => Math.hypot(j.p[0] - x, j.p[1] - z) < 0.1);
   const ramps = [], rampGrid = new Map();
   for (const A of arms) {
     const r = A.r; if (r.cls === "lane" || r.cls === "freeway" || !r.walk) continue;
@@ -351,7 +358,7 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
     for (const sg of [-1, 1]) {
       const n = [F.n[0] * sg, F.n[1] * sg], h = halfAt(r, A.s), c = [F.p[0] + n[0] * h, F.p[1] + n[1] * h];
       if (!onWalk(c[0] + n[0] * 0.6, c[1] + n[1] * 0.6)) continue;
-      const profiled = localNode(A.j) || (r.section && typeof r.section.walk === "object" && Math.abs(A.s - centres.get(r)) < 0.01);
+      const profiled = profiledNode(A.j) || (r.section && typeof r.section.walk === "object" && Math.abs(A.s - centres.get(r)) < 0.01);
       const R = { c, t, n, hw: 1.5, profiled }; ramps.push(R);
       const k = `${Math.floor(c[0] / RG)},${Math.floor(c[1] / RG)}`; if (!rampGrid.has(k)) rampGrid.set(k, []); rampGrid.get(k).push(R);
     }
@@ -684,7 +691,7 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
         const toLane = [-F.n[0] * side, -F.n[1] * side];            // from the kerb toward the road's centre
         if (kind === "signal") {
           const tall = h >= 5.5, H = tall ? 5.6 : 3.4;
-          if ((main && cross) || localNode(j)) {
+          if ((main && cross) || profiledNode(j)) {
             posts.push({ id: "signal:" + jIdx + ":" + r.id + ":" + A.dir, model: "traffic_signal", center: c, half: [0.11, 0.11], rot: 0, h: H, y0 });
             if (main && cross) junctionPlates(group, c, y0, main, cross, { shaded: !!layout.streetFinish });
           }

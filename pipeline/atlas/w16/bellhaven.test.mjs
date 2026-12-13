@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { pathToFileURL } from 'node:url';
+import { checkEntrances } from './check-entrances.mjs';
 import { ATLAS_DIR } from '../lib.mjs';
 import { route } from '../atlas-route.mjs';
 import { segDist, streetIndex, centroid } from '../blocks/geom.mjs';
@@ -10,7 +10,6 @@ import { downtown, harbor, harborBase, expand } from './bellhaven.mjs';
 import { network, localNetwork } from './network.mjs';
 import { name as w15 } from '../w15/finish.mjs';
 import { corridorGroup } from '../../../channel/h3/engine/city-corridors.js';
-import { createCity } from '../../../channel/h3/engine/city.js';
 import { MeshToonMaterial } from '../../../channel/h3/vendor/three.module.js';
 import { widthAt, offsetPoint } from '../../../channel/h3/engine/street-section.js';
 import { streetsKey } from '../../../channel/h3/engine/city-streets.js';
@@ -168,21 +167,7 @@ integration('Brookford has an unobstructed walking band, a four-lane plateau and
 for (const district of [harbor, downtown])
   integration('H3 preserves entrances and keeps carriageways clear in ' + district, async () => {
     const l = layout(district),
-      LIB = {};
-    for (const id of new Set(l.place.map((p) => p.m)))
-      LIB[id] = await import(pathToFileURL(path.join(ATLAS_DIR, 'kit/models', id + '.mjs')).href);
-    const city = createCity({
-      layout: l,
-      kit: { LIB, palette: read('kit/palette') },
-      toonGrad: null,
-      signs: false,
-      horizon: null,
-      landTrees: false,
-      terrainShade: false,
-      waterReflect: false,
-    });
-    city.prepare();
-    assert.deepEqual(city.stats.missing, {});
+      city = await checkEntrances(l);
     if (district === harbor) {
       const parts = [...city.tiles.values()].flatMap((t) => t.mass).filter((m) => m.lot === 'BEL-OHB-1816');
       assert.equal(parts.length, 2);
@@ -192,23 +177,4 @@ for (const district of [harbor, downtown])
         assert.ok(!index.onStreet(...centroid(m.poly)));
       }
     }
-    const doors = city.anchors.filter((a) => a.name === 'entrance' && l.place[a.placeIdx]?.frontage);
-    assert.equal(doors.length, l.trial.frontages);
-    assert.equal(city.stats.offStreet.place, 0);
-    const blocked = [];
-    for (const a of doors) {
-      const p = l.place[a.placeIdx],
-        t = (p.rot * Math.PI) / 180,
-        c = Math.cos(t),
-        s = Math.sin(t);
-      check: for (let i = 0; i <= p.frontage.recess + 2.25; i += 0.125)
-        for (const u of [-0.4, 0, 0.4]) {
-          const hit = city.blocked(a.pos[0] + i * s + u * c, a.pos[2] + i * c - u * s, 0.3);
-          if (hit) {
-            blocked.push([p.lot, p.p.seed, hit.model, hit.id]);
-            break check;
-          }
-        }
-    }
-    assert.deepEqual(blocked, []);
   });

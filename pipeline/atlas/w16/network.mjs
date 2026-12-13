@@ -26,10 +26,10 @@ function nearest(roads, point) {
   return best;
 }
 
-function journey(from, to, expected) {
+export function journey(from, to, expected) {
   const { km, note, error, path, roads } = route(from, to, { withPath: true });
   if (error || note || path.length < 2 || (expected && Math.round(km * 100) !== Math.round(expected * 100)))
-    throw Error('Bellhaven route changed: ' + from + ' → ' + to + ' ' + (error || note || km));
+    throw Error('Atlas route changed: ' + from + ' → ' + to + ' ' + (error || note || km));
   return { from, to, km, roads, path };
 }
 export function network(atlas, streets) {
@@ -65,7 +65,7 @@ export function network(atlas, streets) {
 // These strips are part of the distant scenery and never enter the routing graph.
 function approaches({ corridors, routes }) {
   const out = [];
-  for (const r of [routes[0], ...routes.slice(4)]) {
+  for (const r of routes) {
     let run;
     for (let i = 1; i < r.path.length; i++) {
       const a = r.path[i - 1],
@@ -97,9 +97,13 @@ function approaches({ corridors, routes }) {
 export function localNetwork(plan, layout) {
   const [x, z] = layout.frame.origin_km;
   const local = ([a, b]) => [Math.round((a - x) * 1000), Math.round((b - z) * 1000)];
-  const streets = [...plan.corridors, ...approaches(plan)].map((r) => ({ ...r, line: r.line.map(local) }));
+  const routes = plan.accessRoutes ?? [plan.routes[0], ...plan.routes.slice(4)];
+  const streets = [...plan.corridors, ...approaches({ corridors: plan.corridors, routes })].map((r) => ({
+    ...r,
+    line: r.line.map(local),
+  }));
   for (const r of layout.roads) {
-    const match = streets.find((s) => s.id === r.id);
+    const match = streets.find((s) => s.id === r.id.split('~')[0]);
     if (!match) continue;
     if (
       r.name !== match.name ||

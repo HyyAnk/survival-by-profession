@@ -35,9 +35,9 @@ function selected(p) {
   return p.m === 'office_tower' || (dx <= 156 && dz < 32) || (dx < 32 && dz < 68);
 }
 
-export function portal(p, streets, obstacles) {
+export function portal(p, streets, obstacles, city = 'BEL') {
   const { w, d, seed, tenant } = p.p;
-  const source = buildModel(modules[p.m], { ...p.p, city: 'BEL' }, 2);
+  const source = buildModel(modules[p.m], { ...p.p, city }, 2);
   const original = source.anchors.find((a) => a.name === 'entrance');
   const use = p.lot === towerLot ? 'landmark' : p.m === 'shopfront_walkup' ? tenant : 'office';
   if (!use || !original || source.errors.length) throw Error(p.lot + ' · invalid frontage ' + seed);

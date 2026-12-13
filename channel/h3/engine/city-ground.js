@@ -109,6 +109,12 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   const KB = bridgeKit?.mod ? createBridgeKit({ kit: bridgeKit, heightAt, waterAt, hash: hashStr }) : null;
   const kitNamed = new Set();
   if (KB) for (const nb of named) {
+    const approach = layout.bridgeApproach;
+    if (approach?.bridge === nb.id) {
+      const join = nb.proj(...approach.join);
+      if (join.d > 0.05 || join.s <= nb.sA || join.s >= nb.sB) throw Error("Invalid bridge tie-in " + nb.id);
+      nb.approachStart = join.s;
+    }
     const res = NAMED_ID[nb.id] ? KB.placeNamed(nb, { reach: (horizon?.far ?? 24000) + 8000 }) : null;
     if (!res) continue;
     kitNamed.add(nb.id);
@@ -118,7 +124,9 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   // ---------- road decks: where a road runs over water it is carried on a deck, eased down to the land at each end ----------
   const deckSegs = [], deckOf = new Map(), runs = [];   // road id -> stations [{ p, y|null }]; runs: one per bridge
   for (const r of layout.roads) {
-    const S = densify(r.line, 5);
+    const approach = layout.bridgeApproach;
+    const tie = approach?.road === r.id && kitNamed.has(approach.bridge);
+    const S = densify(tie ? [...r.line, approach.join] : r.line, 5);
     const wet = S.map((p) => { const w = waterAt(...p); return w && raw(...p) < w.level + 0.3 ? w : null; });
     if (!wet.some(Boolean)) continue;
     const y = S.map(() => null);
@@ -134,6 +142,13 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
       const nb = named.find((q) => { for (let k = i; k <= j; k++) { const pr = q.proj(...S[k]), t = n2v(S[Math.min(k + 1, j)][0] - S[Math.max(k - 1, i)][0], S[Math.min(k + 1, j)][1] - S[Math.max(k - 1, i)][1]); if (pr.d < 80 && Math.abs(pr.dir[0] * t[0] + pr.dir[1] * t[1]) > 0.85) return true; } return false; }) || null;
       void dv; void mi;
       let span = 0; for (let k = i + 1; k <= j; k++) span += Math.hypot(S[k][0] - S[k - 1][0], S[k][1] - S[k - 1][1]);
+      // A tied approach owns its entire ramp. Do not leave a second, higher
+      // provisional deck underneath the road leading to the kit's ramp foot.
+      if (tie && j === S.length - 1) {
+        runs.push({ r, S, y, i, j, kind: "viaduct", nb: null, lvl, span, wet });
+        stats.decks++;
+        continue;
+      }
       const kind = nb ? nb.kind : pickKind(span, r.cls, hashStr(r.id));
       const deck = lvl + (nb ? 0 : BRIDGE[kind].clear);
       const gen = (k) => Math.max(mix(ya, yb, (k - a) / Math.max(1, b - a)), lvl + BRIDGE.girder.clear);
@@ -170,6 +185,13 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
           let t1 = t0; for (let k = k0 + 1; k <= k1; k++) t1 += Math.hypot(S[k][0] - S[k - 1][0], S[k][1] - S[k - 1][1]);
           KB.stretches.push({ road: r.id, named: run.nb.id, from: on(pa), to: on(pb), line: [on(pa), on(pb)], t0: +t0.toFixed(2), t1: +t1.toFixed(2), half: KB.halfOf(run.nb.id), surfaceAt: (x, z) => KB.walkAt(x, z) });
         }
+      } else if (tie && run.j === S.length - 1) {
+        // Match the deck's cross-section on the curved approach without changing the atlas road class.
+        const deck = bridgeKit.mod.NAMED[NAMED_ID[approach.bridge]];
+        const chain = { ...run, r: { ...r, cls: deck.road } };
+        if (!KB.claimRun(chain)) throw Error("Bridge approach " + r.id + ": " + chain.kitWhy);
+        run.kit = chain.kit;
+        for (let k = run.kit.k0; k <= run.kit.k1; k++) kitK.add(k);
       } else if (!run.nb && KB.claimRun(run)) for (let k = run.kit.k0; k <= run.kit.k1; k++) kitK.add(k);   // the kit's stretch: its own deck, no city slab
     }
     deckOf.set(r.id, { S, y, wet });

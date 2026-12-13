@@ -428,7 +428,7 @@ export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7, colli
     const y0 = nb.lvl - N.depth, road = N.road, seed = hash(nb.id) % 1000, put = [];
     const inReach = (x, w) => { const q = P(x); return Math.hypot(q[0], q[1]) - w / 2 < reach; };
     const add = (p, x, w, tag) => { if (inReach(x, w)) put.push(piece({ named: key, seed, ...p }, P(x), dir, y0, `${key}:${tag}`)); };
-    const xA = nb.sA - sMid, xB = nb.sB - sMid;   // the wet ends on the global x
+    const xA = (nb.approachStart ?? nb.sA) - sMid, xB = nb.sB - sMid;   // the wet ends on the global x
     let core = 0;
     if (N.kind === "cable" || N.kind === "suspension") {
       const M = N.main, end = M / 2 + mod.SIDE[N.kind] * M;
@@ -450,6 +450,7 @@ export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7, colli
     }
     // the ends: graded units down to a ramp onto the land (only where the end is within reach and on land)
     if (put.length) for (const sx of [-1, 1]) {
+      if (sx < 0 && nb.approachStart != null) continue; // a curved chain takes this end to shore
       const ends = put.filter((pc) => pc.len).map((pc) => ({ pc, e: ((pc.at[0] - s0.x) * dir[0] + (pc.at[1] - s0.z) * dir[1]) - sMid + (sx * pc.len) / 2 }));
       const last = ends.sort((u, v) => sx * (v.e - u.e))[0]; if (!last) continue;
       const lx = ((last.pc.at[0] - s0.x) * dir[0] + (last.pc.at[1] - s0.z) * dir[1]) - sMid, yEnd = last.pc.roadY((sx * last.pc.len) / 2);
