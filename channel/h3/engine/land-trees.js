@@ -13,6 +13,7 @@
 // The lattice is GLOBAL (atlas km), so a tree stands at the same spot whichever layout bakes it. No trees on water,
 // beaches, rock, snow, towns, above the treeline (~1.5–1.85 km) or on faces steeper than ~35°; conifers take over
 // from ~500 m up.
+import { crownScale } from "./land-woodland.js";
 import * as THREE from "../vendor/three.module.js";
 import { createNoise2D } from "../../atlas/vendor/simplex-noise.js";
 
@@ -146,20 +147,30 @@ const cone = (r, hgt, x, y, z, seg = 6) => { const g = new THREE.ConeGeometry(r,
 const trunk = (r, hgt) => { const g = new THREE.CylinderGeometry(r * 0.7, r, hgt, 4, 1, true); g.translate(0, hgt / 2, 0); return g; };
 
 /** Instanced crowns for baked land trees. `toon(hex, vc)` = the city's toon material factory (shared, terrain-shaded). */
-export function buildLandTrees({ trees, toon, chunk = 2000 }) {
+export function buildLandTrees({ trees, toon, chunk = 2000, habitat = null }) {
   const group = new THREE.Group(); group.name = "ground:landTrees";
   if (!trees?.n) return { group, stats: { trees: 0 } };
   // unit shapes (crown radius 1): single trees stand on a trunk; groves are 3–4 overlapping low domes / cones
+  // A low flanking crown and a shaded skirt use the same draw call as the parent tree.
+  const understory = habitat ? [{ g: ball(0.52, 0.81, -0.78, 0.13, 0.36, 5, 2, true), rgb: [0.52, 0.63, 0.43] }] : [];
   const shapes = {
-    [KIND.broad]: () => mergeParts([{ g: trunk(0.12, 1.1), rgb: TRUNK }, { g: ball(1, 0.95, 0, 1.75, 0), rgb: LEAF_W }, { g: ball(0.6, 0.9, 0.45, 1.45, 0.3, 5, 3), rgb: SHADE }]),
+    [KIND.broad]: () => mergeParts([{ g: trunk(0.12, 1.1), rgb: TRUNK }, { g: ball(1, 0.95, 0, 1.75, 0, habitat ? 5 : 6, 4), rgb: LEAF_W }, { g: ball(habitat ? 0.76 : 0.6, 0.9, habitat ? 0.6 : 0.45, 1.45, 0.3, 5, 3), rgb: SHADE }, ...understory]),
     [KIND.willow]: () => mergeParts([{ g: trunk(0.12, 0.8), rgb: TRUNK }, { g: ball(1.1, 0.7, 0, 1.25, 0), rgb: LEAF_W }]),
-    [KIND.conifer]: () => mergeParts([{ g: trunk(0.1, 0.6), rgb: TRUNK }, { g: cone(1, 2.3, 0, 0.5, 0), rgb: LEAF_W }, { g: cone(0.72, 1.7, 0, 1.6, 0), rgb: SHADE }]),
+    [KIND.conifer]: () => mergeParts([{ g: trunk(0.1, 0.6), rgb: TRUNK }, { g: cone(1, 2.3, 0, 0.5, 0), rgb: LEAF_W }, { g: cone(0.72, 1.7, 0, 1.6, 0), rgb: SHADE }, ...understory]),
     [KIND.groveBroad]: () => mergeParts([{ g: ball(0.72, 0.62, 0, 0, 0, 7, 3, true), rgb: LEAF_W }, { g: ball(0.55, 0.7, 0.5, 0, 0.25, 6, 3, true), rgb: SHADE },
       { g: ball(0.5, 0.55, -0.45, 0, 0.35, 6, 3, true), rgb: LEAF_W }, { g: ball(0.48, 0.66, 0.05, 0, -0.52, 6, 3, true), rgb: SHADE }]),
     [KIND.groveConifer]: () => mergeParts([{ g: cone(0.5, 1.0, 0, 0, 0), rgb: LEAF_W }, { g: cone(0.42, 0.8, 0.5, 0, 0.3), rgb: SHADE },
       { g: cone(0.4, 0.9, -0.42, 0, 0.36), rgb: LEAF_W }, { g: cone(0.38, 0.7, 0.1, 0, -0.5), rgb: SHADE }]),
   };
-  const mat = toon("#ffffff", true);   // vertex colours (trunk / shade) × the instance's leaf colour
+  if (habitat) {
+    shapes[KIND.groveBroad] = () => mergeParts([
+      { g: ball(0.83, 0.74, 0, -0.03, 0, 7, 3, true), rgb: SHADE },
+      { g: ball(0.56, 0.94, -0.43, 0.11, 0.26, 5, 2, true), rgb: LEAF_W },
+      { g: ball(0.48, 0.96, 0.45, 0.04, 0.32, 5, 2, true), rgb: [0.68, 0.76, 0.7] },
+      { g: ball(0.51, 1.02, 0.15, 0.12, -0.44, 5, 2, true), rgb: LEAF_W },
+    ]);
+  }
+  const mat = toon(habitat ? "#ffffff~woodland" : "#ffffff", true);   // vertex colours (trunk / shade) × the instance's leaf colour
   const buckets = new Map();   // kind|chunk → [index]
   const { pos, attr } = trees;
   for (let i = 0; i < trees.n; i++) {
@@ -177,9 +188,16 @@ export function buildLandTrees({ trees, toon, chunk = 2000 }) {
       q.setFromAxisAngle(up, turn);
       const tall = kind === KIND.conifer ? 1 + 0.3 * tone : kind === KIND.broad ? 0.9 + 0.35 * tone : 1;
       s.set(r * (grove ? 1 + 0.35 * tone : 1), r * tall * (grove ? 0.55 : 1), r * (grove ? 1.35 - 0.35 * tone : 1));   // a grove: ~half as tall as it is wide
+      const stand = habitat ? habitat.field(habitat.origin[0] + pos[i*3] / 1000, habitat.origin[1] + pos[i*3+2] / 1000) : 0;
+      if (habitat) {
+        const [width, height] = crownScale({ grove, conifer: kind === KIND.conifer, willow: kind === KIND.willow, tone, stand });
+        s.set(r * width, r * height, r * width * (0.82 + tone * 0.32));
+      }
       v.set(pos[i * 3], pos[i * 3 + 1] - (grove ? 1.5 : 0.3), pos[i * 3 + 2]);
       im.setMatrixAt(n, m4.compose(v, q, s));
-      const pal = LEAF[kind]; c.set(pal[Math.floor(tone * pal.length) % pal.length]); im.setColorAt(n, c);
+      const pal = LEAF[kind]; c.set(pal[Math.floor(tone * pal.length) % pal.length]);
+      if (habitat) c.multiplyScalar(0.66 + 0.54 * stand);
+      im.setColorAt(n, c);
     });
     im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
     im.computeBoundingSphere(); im.name = `ground:landTrees:${key}`;

@@ -3,7 +3,7 @@
 // a rooftop) sees whole cities and the next city along the coast instead of a 1.6 km island of buildings on grey land.
 //
 //   data   = { meta, bytes } of channel/atlas/build/far/<layout>.{json,bin} (pipeline/atlas/far-city-build.mjs)
-//   const F = createFarCity({ data, layout, heightAt, waterAt, toon, palette, horizon });  group.add(F.group);
+//   const F = createFarCity({ data, layout, heightAt, waterAt, toon, palette, ringHeight });  group.add(F.group);
 //   F.update(camLocal, frustum, groupMatrix)  — per frame (city.update calls it): tiles of 1 km, three levels by distance
 //
 // Levels (built the first time a tile needs them, like the city's own tiles):
@@ -121,11 +121,11 @@ function obb(P) { // the box of the longest edge's axis round the polygon
  * @param {Function} o.waterAt
  * @param {Function} o.toon      (hex, vertexColors) → material (the city's, so terrain shade patches it)
  * @param {object} o.palette     the City Kit palette (slots + themes per city)
- * @param {object} [o.horizon]   { near, far } of the ground's horizon rings (their surface is what the lots sit on)
+ * @param {object} [o.ringHeight] Height on the rendered landscape triangles
  */
-export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, horizon = {}, noInk = [], glow = null, lights = true, traffic = true, lodDist = [1200, 4500], tile = 1000 }) {
+export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, ringHeight, noInk = [], glow = null, lights = true, traffic = true, lodDist = [1200, 4500], tile = 1000 }) {
   const meta = data.meta, I = new Int16Array(data.bytes.buffer, data.bytes.byteOffset, data.bytes.byteLength >> 1);
-  const [W, D] = layout.size_m, NEAR = horizon?.near ?? 3000, FAR = horizon?.far ?? 24000;
+  const [W, D] = layout.size_m;
   const group = new THREE.Group(); group.name = "city:far";
   const stats = { lots: 0, tiles: 0, built: [0, 0, 0], tris: [0, 0, 0], trees: [0, 0, 0], skipped: 0 };
   // one material for the whole far city: vertex colours + the facade shader (windows by day, lit windows at night: sky.js
@@ -134,19 +134,10 @@ export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, 
   if (glow && lights) glow.set(KEY, "far");
   const MAT = patchFacade(toon(KEY, true));
 
-  // the ground under a lot: the layout's lattice inside its pad, else the horizon ring there (near 30 m / far 300 m grid,
-  // max(h + drop, 1), cells split b–d like city-ground.js) — the lots sit just over the surface that is really drawn
-  const cache = new Map();
-  const node = (key, x, z, drop) => { let v = cache.get(key); if (v === undefined) { v = Math.max(heightAt(x, z) + drop, 1); cache.set(key, v); } return v; };
-  const ringAt = (x, z, R, step, drop) => {
-    const x0 = -W / 2 - R, z0 = -D / 2 - R, fi = (x - x0) / step, fj = (z - z0) / step, i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j;
-    const at = (ii, jj) => node(`${step}:${ii},${jj}`, x0 + ii * step, z0 + jj * step, drop);
-    const a = at(i, j), b = at(i + 1, j), d = at(i, j + 1), e = at(i + 1, j + 1);
-    return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
-  };
+  // Lots, trees and rock share the same rendered grid, including the seam between rings.
   const inPad = (x, z) => Math.abs(x) <= W / 2 + PAD && Math.abs(z) <= D / 2 + PAD;
   const surf = (x, z) => inPad(x, z) ? heightAt(x, z) - 0.16
-    : Math.abs(x) <= W / 2 + NEAR - 30 && Math.abs(z) <= D / 2 + NEAR - 30 ? ringAt(x, z, NEAR, 30, -0.5) : ringAt(x, z, FAR, 300, -1.5);
+    : ringHeight?.(x, z) ?? heightAt(x, z);
   const wet = (x, z) => { const w = waterAt(x, z); return w && heightAt(x, z) < w.level; };
 
   if (layout.network?.streets) {
@@ -292,7 +283,9 @@ export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, 
   }
 
   function lotGeometry(G, L, lv, trees) {
-    const r = rng(L.seed + 1), mix = mixFor(L.kind, L.zone), P = L.P;
+    const r = rng(L.seed + 1), mix = mixFor(L.kind, L.zone);
+    // A mountain observatory occupies a small platform, not the entire sloping reserve.
+    const P = L.kind === "@observatory" ? quad(L.c, [1,0], 42, 35) : L.P;
     // each building its own wall colour (one paint per block read as a block of one colour); the slots of one pick share an
     // index (a matching set, palette note)
     const wallOf = (slot) => { const v = palette.themes?.[L.city]?.[slot] ?? palette.slots[slot]; return Array.isArray(v) ? v[Math.floor(r() * v.length)] : (v || "#b9b8b2"); };

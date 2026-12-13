@@ -9,6 +9,7 @@
  * Seekable: `uTime` (seconds) moves the streaks; the H3 director sets it from the timeline (city.setTime), never the
  * wall clock. Geometry must carry aDepth / aFoam / aFlow (waterAttrs fills defaults).
  */
+import { REGIONAL_WATER } from "./land-water.js";
 import * as THREE from "../vendor/three.module.js";
 
 const NOISE = /* glsl */ `
@@ -81,15 +82,16 @@ export function waterWaveAt(x, z, t, o = {}) {
  * @param {string|number} [o.sea] wave preset ("calm" | "chop" | "swell" | "storm") when waveAmp > 0
  * @param {number} [o.waveAmp] optional vertex wave amplitude (m); 0 keeps flat sheet for un-subdivided seams
  */
-export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt = 7, wind = [0.8, 0.6], streaks = 1, reflect = null, sea = "chop", waveAmp = 0 } = {}) {
+export function waterMaterial({ color, look = null, origin = [0,0], ocean = false, toonGrad = null, sky = "#cddde4", deepAt = 7, wind = [0.8, 0.6], streaks = 1, reflect = null, sea = "chop", waveAmp = 0 } = {}) {
   const S = (typeof sea === "string" && SEA_STATES[sea]) || SEA_STATES.chop;
   const base = new THREE.Color(color);
-  const deep = base.clone().multiplyScalar(0.72);
-  const shallow = base.clone().lerp(new THREE.Color("#a9d4cf"), 0.5);
+  const deep = look ? new THREE.Color(look.deep) : base.clone().multiplyScalar(0.72);
+  const shallow = look ? new THREE.Color(look.shallow) : base.clone().lerp(new THREE.Color("#a9d4cf"), 0.5);
   const m = new THREE.MeshToonMaterial({ color: base, gradientMap: toonGrad });
   const U = {
     uDeep: { value: deep }, uShallow: { value: shallow }, uFoam: { value: new THREE.Color("#f3f6f4") }, uSky: { value: new THREE.Color(sky) },
-    uDeepAt: { value: deepAt }, uTime: { value: 0 }, uWind: { value: new THREE.Vector2(...wind).normalize() }, uStreaks: { value: streaks },
+    uChartOrigin: { value: new THREE.Vector2(...origin).multiplyScalar(1000) }, uChartSea: { value: Number(ocean) },
+    uNatural: { value: look ? 1 : 0 }, uDeepAt: { value: look?.deepAt ?? deepAt }, uTime: { value: 0 }, uWind: { value: new THREE.Vector2(...wind).normalize() }, uStreaks: { value: look?.streaks ?? streaks },
     uWaveAmp: { value: waveAmp }, uWaveFreq: { value: S.freq }, uWaveSpeed: { value: S.speed }, uWaveChop: { value: S.chop },
   };
   if (reflect) Object.assign(U, reflect.uniforms);
@@ -101,7 +103,7 @@ export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt 
       .replace("#include <common>", `#include <common>
         attribute float aDepth; attribute float aFoam; attribute vec2 aFlow;
         uniform float uTime; uniform vec2 uWind; uniform float uWaveAmp; uniform float uWaveFreq; uniform float uWaveSpeed; uniform float uWaveChop;
-        varying float vDepth; varying float vFoamK; varying vec2 vFlow; varying vec3 vWPos;
+        varying vec2 vChart; varying float vDepth; varying float vFoamK; varying vec2 vFlow; varying vec3 vWPos;
         float sbpWaveY(vec2 xz, vec2 dir, float amp, float dep) {
           if (amp <= 0.0001) return 0.0;
           vec2 p = vec2(-dir.y, dir.x);
@@ -117,7 +119,7 @@ export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt 
           return A * (0.52 * sin(t1) + 0.25 * sin(t2) + 0.14 * (0.5 + 0.5 * uWaveChop) * sin(t3) + 0.09 * uWaveChop * sin(t4));
         }`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
-        vDepth = aDepth; vFoamK = aFoam; vFlow = aFlow;
+        vChart = transformed.xz; vDepth = aDepth; vFoamK = aFoam; vFlow = aFlow;
         vec4 wp0 = modelMatrix * vec4(transformed, 1.0);
         vec2 wDir = dot(aFlow, aFlow) > 0.0001 ? normalize(aFlow) : uWind;
         float wy = sbpWaveY(wp0.xz, wDir, uWaveAmp, max(aDepth, 0.0));
@@ -126,15 +128,18 @@ export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt 
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>
         uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uFoam; uniform vec3 uSky;
-        uniform float uDeepAt; uniform float uTime; uniform vec2 uWind; uniform float uStreaks;
+        uniform vec2 uChartOrigin; uniform float uChartSea; uniform float uNatural; uniform float uDeepAt; uniform float uTime; uniform vec2 uWind; uniform float uStreaks;
         #ifdef SBP_REFLECT
           uniform sampler2D uRefl; uniform mat4 uReflMat; uniform float uReflOn; uniform vec2 uReflPx; uniform float uReflAmt; uniform float uReflY;
         #endif
-        varying float vDepth; varying float vFoamK; varying vec2 vFlow; varying vec3 vWPos;
+        varying vec2 vChart; varying float vDepth; varying float vFoamK; varying vec2 vFlow; varying vec3 vWPos;
         ${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         float dep = max(vDepth, 0.0);
+        float basin = wNoise(vWPos.xz * 0.0036) - 0.5;
+        dep *= 1.0 + uNatural * (0.28 * basin + 0.11 * (wNoise(vWPos.xz * 0.027) - 0.5));
         vec3 wc = mix(uShallow, uDeep, smoothstep(0.4, uDeepAt, dep));
+        if (uChartSea > 0.0) { ${REGIONAL_WATER} }
         // wave streaks: across the wind, or along a river's flow (drifting downstream with uTime)
         bool flows = dot(vFlow, vFlow) > 0.0001;
         vec2 dir = flows ? normalize(vFlow) : uWind;
@@ -146,10 +151,16 @@ export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt 
         float dash = smoothstep(0.55, 0.7, wNoise(flows ? vec2((q.x - drift) * 0.09, q.y * 0.45) : vec2(q.x * 0.22, q.y * 0.08)));
         float patchy = smoothstep(0.4, 0.75, wNoise(vec2((q.x - drift) * 0.006, q.y * 0.02) + 11.0));
         float streak = smoothstep(0.965, 0.995, band) * dash * patchy * uStreaks;
+        float visible = 1.0 - smoothstep(480.0, 2100.0, length(vViewPosition));
+        streak *= mix(1.0, visible, uNatural);
+        wc *= 1.0 + uNatural * (0.22 * basin + 0.09 * (n1 - 0.5));
         wc = mix(wc, uFoam, streak * 0.24);
         // shore foam: a broken white band where the water is very shallow and the shore may foam
         float jag = wNoise(vWPos.xz * 0.22 + vec2(uTime * 0.15, 0.0));
         float foam = smoothstep(0.45, 0.65, vFoamK) * (1.0 - smoothstep(0.18, 0.55, dep + 0.35 * (jag - 0.5)));
+        float wash = sin(dep * 5.5 - uTime * 1.15 + 2.0 * jag);
+        float lacing = smoothstep(0.66, 0.98, wash) * (1.0 - smoothstep(0.3, 2.5, dep));
+        foam = max(foam, uNatural * lacing * vFoamK * 0.48) * mix(1.0, 0.4 + 0.6 * uStreaks, uNatural);
         wc = mix(wc, uFoam, foam * 0.92);
         diffuseColor.rgb = wc;`)
       .replace("#include <opaque_fragment>", `
@@ -177,7 +188,7 @@ export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt 
               rs += texture2D(uRefl, clamp(ruv + vec2(0.0, float(k) * uReflPx.y * 2.2), uReflPx, 1.0 - uReflPx)).rgb * w; rw += w;
             }
             rs /= rw;
-            float rk = (0.28 + 0.32 * fres) * (1.0 - foam) * uReflAmt * wLit;
+            float rk = (0.28 + 0.32 * fres) * (1.0 - 0.33 * uNatural * (1.0 - fres)) * (1.0 - foam) * uReflAmt * wLit;
             outgoingLight = mix(outgoingLight, rs, rk);
             outgoingLight += vec3(streak * 0.1 * wLit);   // the wave streaks stay on top of the reflection
             sheen = 0.1;    // the sky is in the reflection now (the right sky at any hour): only a trace of sheen
@@ -186,7 +197,7 @@ export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt 
         outgoingLight = mix(outgoingLight, uSky, fres * sheen * (1.0 - foam) * wLit);
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `sbp-water-v2${reflect ? "r" : ""}`;
+  m.customProgramCacheKey = () => `sbp-water-v3${reflect ? "r" : ""}`;
   return m;
 }
 

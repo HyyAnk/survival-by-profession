@@ -111,7 +111,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   const { heightAt, surfaceAt } = G;
   // the far city (city-far.js, owner 2026-12-10): every atlas lot round the layout, out to the horizon, as plain massing —
   // a high camera sees whole cities instead of the layout's island on grey land. farCity = the baked file { meta, bytes }.
-  const far = farCity?.meta && horizon !== null && layout.terrain ? createFarCity({ data: farCity, layout, heightAt, waterAt: G.waterAt, toon, palette, horizon: horizon || {}, noInk, glow, lights: farGlow && !blackout, traffic: farTraffic }) : null;
+  const far = farCity?.meta && horizon !== null && layout.terrain ? createFarCity({ data: farCity, layout, heightAt, waterAt: G.waterAt, toon, palette, ringHeight: G.ringHeight, noInk, glow, lights: farGlow && !blackout, traffic: farTraffic }) : null;
   if (far) { group.add(far.group); stats.far = far.stats; }
   const baseY = new Map();   // placement idx -> the height its base stands at (the lowest corner: never floats)
   // a corner standing over the water (a lot the planner's smoother coast let poke past a quay) never pulls a base down

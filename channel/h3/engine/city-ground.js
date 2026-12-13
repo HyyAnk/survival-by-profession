@@ -15,12 +15,15 @@ import * as THREE from "../vendor/three.module.js";
 import earcut from "../../atlas/vendor/earcut.js";
 import { createTerrain, segIndex } from "../../atlas/ground/terrain.mjs";
 import { BRIDGE, buildBridge, kindOfName, pickKind, strut } from "./city-bridges.js";
+import { WATER_LOOK, lakeSurface, riverEnds } from "./land-water.js";
 import { waterMaterial, waterAttrs, setWaterTime } from "./water.js";
 import { createWaterReflect } from "./water-reflect.js";
 import { buildStreets } from "./city-streets.js";
 import { createBridgeKit, NAMED_ID } from "./city-bridge-kit.js";
 import { createTunnels } from "./city-tunnels.js";
 import { createTerrainShade, shadeBoxes, shadeStamp, unpackShade } from "./terrain-shade.js";
+import { buildHorizon, FAR_CLASS, gridMesh } from "./land-horizon.js";
+import { groundInstances } from "./land-relief.js";
 import { buildLandTrees } from "./land-trees.js";
 import { buildLandRocks } from "./land-rocks.js";
 
@@ -33,7 +36,6 @@ const RAMP = 45;           // m: a deck eases back down to the land over this le
 // flat-ground 2 cm steps let a pavement show through a crossing road — 5–6 cm keeps the order everywhere
 const OFF = { base: -0.16, lot: -0.07 };   // streets (city-streets.js): carriageway 0 · markings +0.045 · pavement +KERB (0.13)
 const PIER_T = 0.06;        // m: a pier's deck over its slab top (so its surface sits clear of the apron)
-const FAR_CLASS = { sea: "#6f93a6", river: "#6f93a6", lake: "#6f93a6", beach: "#d9c9a0", marsh: "#7d8a5a", farm: "#b5b878", forest: "#5f7f55", hills: "#9aa36f", rock: "#8f8a84", snow: "#eef1f4", land: "#a4ae7c", urban: "#a9a69c" };
 
 export function createGround({ layout, colors, toon, toonGrad = null, stage = null, horizon = { near: 3000, far: 24000 }, noInk = [], bridgeKit = null, terrainShade = true, terrainFile = null, landTrees = true, landRocks = true, waterReflect = true, disaster = null }) {
   const group = new THREE.Group(); group.name = "ground";
@@ -317,7 +319,9 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
         idx.push(...t);
       }
     }
-    group.add(gridMesh(pos, col, idx, toon("#ffffff", true), "ground:base"));
+    const baseMesh = gridMesh(pos, col, idx, toon("#ffffff~land", true), "ground:base");
+    baseMesh.geometry.setAttribute("habitat", new THREE.BufferAttribute(new Uint8Array(pos.length / 3 * 4), 4));
+    group.add(baseMesh);
   }
   for (const lot of layout.lots) fillPoly(lot.poly, OFF.lot, colors.lot(lot.ground), heightAt, true);
   // streets (W6 pass 3, city-streets.js): carriageway + kerbed pavements (KERB over the road), rounded junction corners,
@@ -546,7 +550,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   }
 
   // ---------- water (look: water.js — depth tint, shore foam, wave streaks, a sheen toward the horizon) ----------
-  const wOpts = { color: colors.water, toonGrad, sky: colors.sky || "#cddde4" };
+  const wOpts = { origin: O, color: colors.water, toonGrad, sky: colors.sky || "#cddde4" };
   const waterMats = [];
   const wmat = (o = {}) => { const m = waterMaterial({ ...wOpts, ...o }); waterMats.push(m); return m; };
   // reflections (water-reflect.js, 2026-12-10): the NEAR water (city sea grid, rivers, lakes, the 3 km ring) mirrors the
@@ -569,7 +573,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   if (T) {
     // every sea piece mirrors (2026-12-11): the far ring / the frame kept the fixed day sheen, so at night from high up the
     // near water was a dark rectangle in pale grey water (the KES Narrows view). One reflection pass a frame serves them all.
-    const seaMat = refl ? rmatW({ deepAt: 3 }) : wmat({ deepAt: 3 });
+    const seaMat = rmatW({ look: WATER_LOOK.sea, ocean: true });
     const far = horizon?.far ?? 24000;
     // NO water lies under the land anywhere: from far off the depth buffer cannot part land a metre or two above a sea
     // plane (it flooded the city in high views). The sea = the near grid (sea cells of the city box), each horizon ring's
@@ -583,14 +587,13 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
       const sea = waterMesh(out, seaMat, "water:sea", { depth: 40 }); sea.userData.inkMask = true; noInk.push(sea); refl?.hook(sea); stats.water.push("sea");
     }
     // the near sea: an 8 m grid over the city and its margin carrying the real depth (shallows, beaches) and where a
-    // shore may foam (not along a city quay: those get their own foam strip below); its rim fades to deep water
+    // shore may foam (not along a city quay: those get their own foam strip below); its rim shares the ring water palette
     {
       const step = 8, nx = Math.ceil((inner[2] - inner[0]) / step), nz = Math.ceil((inner[3] - inner[1]) / step);
       const dep = new Float32Array((nx + 1) * (nz + 1)), isSea = new Uint8Array((nx + 1) * (nz + 1)), foam = new Float32Array((nx + 1) * (nz + 1));
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
         const k = j * (nx + 1) + i, x = inner[0] + i * step, z = inner[1] + j * step, h = raw(x, z), w = waterAt(x, z);
-        const rim = Math.min(i, j, nx - i, nz - j);
-        dep[k] = mix(40, -h, smooth(0, 6, rim));
+        dep[k] = Math.max(0, -h);
         isSea[k] = (w && w.kind === "sea") || (h < 0.6 && T.isSea(...km(x, z))) ? 1 : 0;
         foam[k] = Math.abs(h) < 4 && !T.urbanNear(...km(x, z)) ? 1 : 0;
       }
@@ -601,10 +604,10 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
         if (!(isSea[a2] || isSea[b2] || isSea[d2] || isSea[e2])) continue;
         V(i, j); V(i, j + 1); V(i + 1, j); V(i + 1, j); V(i, j + 1); V(i + 1, j + 1);
       }
-      if (out.length) { const g = waterMesh(out, rmatW({ deepAt: 3 }), "water:sea-near", { depth: D2, foam: F2 }); g.userData.inkMask = true; noInk.push(g); refl?.hook(g); }
+      if (out.length) { const g = waterMesh(out, seaMat, "water:sea-near", { depth: D2, foam: F2 }); g.userData.inkMask = true; noInk.push(g); refl?.hook(g); }
     }
     const reach = Math.max(W, D) / 2 + (horizon?.far ?? 14000);
-    const riverMat = rmatW({ deepAt: 2.5 });
+    const riverMat = rmatW({ look: WATER_LOOK.river });
     for (const rv of T.rivers) {
       const line = rv.line.map(([x, y]) => [(x - O[0]) * 1000, (y - O[1]) * 1000]);
       const lv = rv.levels;
@@ -638,7 +641,8 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
           Dp.push(k <= 1 || k >= 5 ? 0 : Math.max(0.6, ya - raw(x, z))); };
         for (let k = 0; k < LANES.length - 1; k++) { P(a2, k); P(b2, k); P(a2, k + 1); P(b2, k); P(b2, k + 1); P(a2, k + 1); }
       }
-      // face up (same as upFacing, keeping the per-vertex attributes in step)
+      riverEnds({ pts, levels: lvls, radius: hw, out, depth: Dp, foam: Fo, flow: Fl });
+      // face up (keeping the per-vertex attributes in step)
       for (let t = 0; t < out.length; t += 9) {
         const ax = out[t + 3] - out[t], az = out[t + 5] - out[t + 2], bx = out[t + 6] - out[t], bz = out[t + 8] - out[t + 2];
         if (az * bx - ax * bz < 0) {
@@ -649,15 +653,12 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
       }
       const rm = waterMesh(out, riverMat, `water:${rv.name}`, { depth: Dp, foam: Fo, flow: Fl }); refl?.hook(rm); stats.water.push(rv.name);   // (never refl?.hook(waterMesh(…)): ?. would skip the mesh)
     }
-    const lakeMat = rmatW({ deepAt: 6 });
+    const lakeMat = rmatW({ look: WATER_LOOK.lake });
     for (const lk of T.lakes) {
       const P = offsetPoly(lk.poly.map(([x, y]) => [(x - O[0]) * 1000, (y - O[1]) * 1000]), 40);
       if (!P.some(([x, z]) => Math.abs(x) < reach + 10000 && Math.abs(z) < reach + 10000)) continue;
-      const flat = []; for (const [x, z] of P) flat.push(x, z);
-      const tri = earcut(flat), out = [];
-      for (let i = 0; i < tri.length; i += 3) for (const k of [tri[i], tri[i + 2], tri[i + 1]]) out.push(P[k][0], lk.level, P[k][1]);
-      upFacing(out);
-      const lm = waterMesh(out, lakeMat, `water:${lk.name}`, { depth: 8 }); refl?.hook(lm); stats.water.push(lk.name);
+      const { positions, depth, foam } = lakeSurface(P, lk.level, raw);
+      const lm = waterMesh(positions, lakeMat, `water:${lk.name}`, { depth, foam }); lm.userData.inkMask = true; noInk.push(lm); refl?.hook(lm); stats.water.push(lk.name);
     }
     // foam at the foot of every quay wall and along both long sides of every pier: a strip 3 m out, broken at its outer
     // edge (depth 0 at the wall → 0.75 m out there); it draws no ink (it lies on the sea grid, which masks the ink)
@@ -685,48 +686,8 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
     }
   }
 
-  // ---------- the land round the city, out to the horizon (two rings, coarser further out) ----------
-  if (T && horizon) {
-    const rings = [[horizon.near ?? 3000, 30, -0.5], [horizon.far ?? 24000, 300, -1.5]];
-    const ringWaterR = refl ? rmatW({ deepAt: 3 }) : wmat({ deepAt: 3 });   // both rings' water reflects (see seaMat)
-    let hole = inner;
-    for (const [R, step, drop] of rings) {
-      const x0 = -W / 2 - R, z0 = -D / 2 - R, nx = Math.ceil((W + 2 * R) / step), nz = Math.ceil((D + 2 * R) / step);
-      const pos = [], col = [], idx = [], wet = [], c = new THREE.Color(), isW = [];
-      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-        // land keeps ≥ 1 m (at 3–24 km the depth buffer cannot part low land from the sea plane under it). Water: the near
-        // ring leaves it to the sea plane / river ribbons (sea corners sink under them); the far ring draws its own water
-        // (sea at 0, rivers / lakes at their level) over the plane by polygon offset, with the water look
-        const x = x0 + i * step, z = z0 + j * step, h = raw(x, z), w = waterAt(x, z), sea = w?.kind === "sea" && h < 0.2;
-        const inland = !sea && w && h < w.level && step >= 300;
-        isW.push(sea ? 2 : inland ? 1 : 0);
-        pos.push(x, sea ? 0 : inland ? w.level : Math.max(h + drop, 1), z);
-        c.set(sea || inland ? colors.water : FAR_CLASS[T.classAt(...km(x, z), h)] || FAR_CLASS.land); col.push(c.r, c.g, c.b);
-      }
-      const keep = (x, z) => !(x > hole[0] + step && x + step < hole[2] - step && z > hole[1] + step && z + step < hole[3] - step);
-      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-        if (!keep(x0 + i * step, z0 + j * step)) continue;
-        const a2 = j * (nx + 1) + i, b2 = a2 + 1, d2 = a2 + nx + 1, e2 = d2 + 1;
-        // per triangle: water when two of its corners are sea (its land corner sinks to 0 — the coast follows the
-        // diagonals, not a staircase of cells), or (far ring) when all three are river / lake; else land
-        for (const t of [[a2, d2, b2], [b2, d2, e2]]) {
-          const ns = t.filter((v) => isW[v] === 2).length;
-          if (ns >= 2 || (step >= 300 && t.every((v) => isW[v]))) wet.push(...t); else idx.push(...t);
-        }
-      }
-      // the far ring wins over the sea plane / ribbons by polygon offset: past 3 km the depth buffer cannot part them
-      const rmat = toon("#ffffff", true);
-      // an ink mask like the sea: land and water of the rings meet with no depth step (no line along a far coast), and the
-      // frame beyond them reaches past the camera's far plane (no line along the horizon)
-      const hm = gridMesh(pos, col, idx, rmat, `ground:horizon${step}`); group.add(hm); hm.userData.inkMask = "land"; noInk.push(hm);
-      if (wet.length) {
-        const out = []; for (const v of wet) out.push(pos[v * 3], isW[v] === 2 || !isW[v] ? 0 : pos[v * 3 + 1], pos[v * 3 + 2]);
-        upFacing(out);   // the lattice winds its cells clockwise seen from above: a down normal lit the ring water dark (a grey band)
-        const g = waterMesh(out, ringWaterR, `water:horizon${step}`, { depth: 40 }); g.userData.inkMask = true; noInk.push(g); refl?.hook(g);
-      }
-      hole = [-W / 2 - R, -D / 2 - R, W / 2 + R, D / 2 + R];
-    }
-  }
+  const { field, surface } = buildHorizon({ T, layout, inner, horizon, raw, waterAt, colors, toon, group,
+    waterMesh, rmatW, refl, noInk, stats, landRocks, landTrees });
   const setTime = (t) => setWaterTime(waterMats, t);
 
   // terrain shade (opt-in, terrain-shade.js): the land's own shadows at any hour + hollows + banded rock on steep faces.
@@ -735,8 +696,8 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   if (terrainShade && T) {
     // the baked file when it matches this layout (tBaked, above); else the horizon is worked out now (~2 s) without the
     // far land's fine normals
-    shade = createTerrainShade({ height: raw, city: [W, D], ...shadeBoxes(layout, horizon || {}), detail: null, baked: tBaked });
-    shade.patch(toon("#ffffff", true), { rock: true });
+    shade = createTerrainShade({ origin: O, height: raw, city: [W, D], ...shadeBoxes(layout, horizon || {}), detail: null, baked: tBaked });
+    shade.patch(toon("#ffffff~land", true), { rock: true });
     group.traverse((o) => { if (o.isMesh && /^ground:(base|horizon)/.test(o.name)) shade.track(o); });
     // the water takes the land's shadows too (a valley lake at dusk goes dark with the land round it; its sheen and
     // reflection dim with the sun — water.js TS_SHADE)
@@ -746,13 +707,13 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   }
   // the countryside's trees (land-trees.js, 2026-12-10): baked into the terrain file; instanced crowns, ink-free like the land
   if (landTrees && tBaked?.trees?.n) {
-    const LT = buildLandTrees({ trees: tBaked.trees, toon });
+    const LT = buildLandTrees({ trees: groundInstances(tBaked.trees, surface, 0.3), toon, habitat: { origin: O, field } });
     group.add(LT.group); for (const m of LT.group.children) noInk.push(m);
     stats.landTrees = LT.stats;
   }
   // crags on the steep faces, boulders up high, rock through the snow (land-rocks.js, 2026-12-10), from the same file
   if (landRocks && tBaked?.rocks?.n) {
-    const LR = buildLandRocks({ rocks: tBaked.rocks, toon });
+    const LR = buildLandRocks({ rocks: groundInstances(tBaked.rocks, surface), toon });
     group.add(LR.group); for (const m of LR.group.children) noInk.push(m);
     stats.landRocks = LR.stats;
   }
@@ -761,7 +722,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   const surfaceUp = (x, z) => surfaceAt(x, z) + walkUp(x, z);
   const floorY = stageY + (stage ? walkUp(...(stage.at || [0, 0])) : 0);
   const surfaceUnder = (x, z) => { const y = (deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z)); return y + (deckAt(x, z) == null && pierAt(x, z) == null && ST.onWalk(x, z) ? ST.walkHeight(x,z) : 0); };   // under a kit bridge: the land / quay
-  return { group, shade, reflect: refl, heightAt, surfaceAt: surfaceUp, surfaceUnder, waterAt, quays: quayMeta, piers: pierMeta, stageY: floorY, yRange: [yMin, yMax], stats, terrain: T, bridges: KB ? [...spots, ...KB.spots] : spots, tunnels: KT.spots, tunnelAt: KT.tunnelAt, tunnelColliders: KT.colliders, runs, named, bridgeKit: KB ? { place: KB.place, colliders: KB.colliders, stretches: KB.stretches, walkAt: KB.walkAt, stats: KB.stats } : null, setTime: T ? setTime : () => {}, streets: { posts: ST.posts, inRoad: ST.inRoad, onWalk: ST.onWalk, cutRoad: ST.cutRoad, junctions: ST.junctions } };
+  return { group, shade, ringHeight: surface, reflect: refl, heightAt, surfaceAt: surfaceUp, surfaceUnder, waterAt, quays: quayMeta, piers: pierMeta, stageY: floorY, yRange: [yMin, yMax], stats, terrain: T, bridges: KB ? [...spots, ...KB.spots] : spots, tunnels: KT.spots, tunnelAt: KT.tunnelAt, tunnelColliders: KT.colliders, runs, named, bridgeKit: KB ? { place: KB.place, colliders: KB.colliders, stretches: KB.stretches, walkAt: KB.walkAt, stats: KB.stats } : null, setTime: T ? setTime : () => {}, streets: { posts: ST.posts, inRoad: ST.inRoad, onWalk: ST.onWalk, cutRoad: ST.cutRoad, junctions: ST.junctions } };
 }
 
 // ---------- helpers ----------
@@ -780,20 +741,6 @@ function dashes(line) {
     for (let t = 1; t + 3 < len; t += 9) out.push([[a[0] + ax[0] * t, a[1] + ax[1] * t], [a[0] + ax[0] * (t + 3.5), a[1] + ax[1] * (t + 3.5)]]);
   }
   return out;
-}
-function gridMesh(pos, col, idx, mat, name) {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  geo.setIndex(idx); geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.name = name;
-  return m;
-}
-function upFacing(out) {
-  for (let t = 0; t < out.length; t += 9) {
-    const ax = out[t + 3] - out[t], az = out[t + 5] - out[t + 2], bx = out[t + 6] - out[t], bz = out[t + 8] - out[t + 2];
-    if (az * bx - ax * bz < 0) for (let j = 0; j < 3; j++) { const s = out[t + 3 + j]; out[t + 3 + j] = out[t + 6 + j]; out[t + 6 + j] = s; }
-  }
 }
 function boxTris(x0, y0, z0, x1, y1, z1) {
   const v = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];

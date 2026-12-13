@@ -3,6 +3,8 @@
 Pass 1, 2026-12-09 (owner: "Làm W6 ở đây, dùng các thư viện đó"). Phase W6 of `docs/world-roadmap.md`. The city loader
 (`docs/world-loader.md`, W7) uses it.
 
+**2026-12-13** · [W18.1–W18.6 landscape](world-w18-landscape.md) updates the distant mesh to 150 m, resamples baked trees and rocks on the rendered triangles, clips shores and adds regional vegetation, cloud shadows and valley mist. The original passes below describe the earlier 300 m render grid. The baked horizon map still uses 300 m samples.
+
 ## What exists
 
 | Piece | File | What it does |
