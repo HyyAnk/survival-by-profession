@@ -30,6 +30,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { ROOT, CHANNEL_DIR, ensureDir, readJson, writeJson, parseArgs } from "../lib/common.mjs";
 import { MIX, mixClass, masteredSfx, placeCue } from "../lib/sfxmix.mjs";
 import { readWav } from "../lib/pauses.mjs";
+import { impactFoley, contactFilter } from "./impact-foley.mjs";
 import { BLADE } from "../h2/weapon-kinds.mjs";
 import { spatialFilter, stepGroup, fallGroup, kit, hash01, foleyFor as h2FoleyFor } from "../h2/foley-lib.mjs";
 
@@ -1007,6 +1008,8 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
   }
 
   // =========================================================================
+  impactFoley({ scene, world, crowdSim, actorPosAt, spatialForPoint, addCue,
+    floorGroup: (x,z,t) => fallGroup(surfaceAt(x,z,t)) });
   // 3) Gunfire (scene.shots)
   // =========================================================================
   const shots = [...(scene.shots || [])].sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
@@ -1500,7 +1503,7 @@ function mixBatch(list, out, dur) {
   const inp = list.flatMap((p) => ["-i", p.f]);
   const fl = list
     .map((p, i) => {
-      const sp = spatialFilter(p);
+      const sp = [contactFilter(p), spatialFilter(p.space === "corridor" ? {...p,room:false} : p)].filter(Boolean).join(",");
       const ms = Math.max(0, Math.round(p.at * 1000));
       return `[${i}:a]aformat=sample_fmts=fltp:channel_layouts=stereo${sp ? `,${sp}` : ""},adelay=${ms}|${ms},volume=${(p.vol ?? 1).toFixed(3)}[a${i}]`;
     })
@@ -1549,7 +1552,8 @@ export async function buildH3Foley({ epDir, world, cast, scene, duration, outFil
       const pl = placeCue({ cls: mixClass(item), t: c.at, dur: item.duration, voice: voiceIntervals });
       const maxDur = Math.max(0.15, Math.min(pl.dur, D - c.at + 0.05));
       const rel = masteredSfx({ channelDir: CHANNEL_DIR, projectDir: cacheDir, item, target: pl.target, dur: maxDur });
-      parts.push({ f: path.join(cacheDir, rel), at: c.at, vol: c.vol, pan: c.pan || 0, dist: c.dist || 0, room: !!c.room });
+      parts.push({ f: path.join(cacheDir, rel), at: c.at, vol: c.vol, pan: c.pan || 0, dist: c.dist || 0,
+        room: !!c.room, space: c.space, seconds: c.seconds });
     }
     if (!parts.length) return null;
 
