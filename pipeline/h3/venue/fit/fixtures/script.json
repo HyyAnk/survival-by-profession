@@ -1,0 +1,139 @@
+{
+  "episode_id": "H3-E991",
+  "front": {
+    "timeline": "pilot",
+    "building_map": [
+      {
+        "place": "Hospital",
+        "site": "ALD-hospital",
+        "venueId": "hospital",
+        "roomId": "lobby",
+        "requirements": [
+          {
+            "kind": "roomSize",
+            "value": {"width": 18, "depth": 14}
+          },
+          {
+            "kind": "floors",
+            "value": 5
+          },
+          {
+            "kind": "route",
+            "value": {
+              "from": "lobby",
+              "to": "gallery_2",
+              "via": "stairs",
+              "actor": "you"
+            }
+          },
+          {
+            "kind": "prop",
+            "value": "bench",
+            "priority": "free"
+          }
+        ]
+      },
+      {
+        "place": "Mall",
+        "site": "test-mall",
+        "venueId": "mall"
+      },
+      {
+        "place": "House",
+        "site": "test-house",
+        "venueId": "detached_house"
+      },
+      {
+        "place": "Hotel",
+        "site": "test-hotel",
+        "venueId": "hotel"
+      },
+      {
+        "place": "Station",
+        "site": "test-station",
+        "venueId": "train_station"
+      }
+    ]
+  },
+  "lines": [
+    {
+      "kind": "bar",
+      "scene": 1,
+      "id": "b1",
+      "text": "DAY 1 · 13:00 · Hospital",
+      "day": 1
+    },
+    {
+      "kind": "narration",
+      "scene": 1,
+      "id": "l1",
+      "text": "Đại sảnh thông tầng. Từ sảnh nhìn thấy người trên hành lang kính tầng ba. Chạy lên cầu thang giữa sảnh. Góc toàn."
+    },
+    {
+      "kind": "bar",
+      "scene": 2,
+      "id": "b2",
+      "text": "DAY 2 · 13:00 · Mall",
+      "day": 2
+    },
+    {
+      "kind": "narration",
+      "scene": 2,
+      "id": "l2",
+      "text": "The camera circles a 12 × 8 × 4 m exhibition model with a 2 m clear route. Wide shot."
+    },
+    {
+      "kind": "bar",
+      "scene": 3,
+      "id": "b3",
+      "text": "DAY 3 · 13:00 · House",
+      "day": 3
+    },
+    {
+      "kind": "narration",
+      "scene": 3,
+      "id": "l3",
+      "text": "Có một tầng hầm bí mật."
+    },
+    {
+      "kind": "bar",
+      "scene": 4,
+      "id": "b4",
+      "text": "DAY 4 · 13:00 · Hotel",
+      "day": 4
+    },
+    {
+      "kind": "narration",
+      "scene": 4,
+      "id": "l4",
+      "text": "A rooftop pool. Prefer a high angle."
+    },
+    {
+      "kind": "bar",
+      "scene": 5,
+      "id": "b5",
+      "requirements": [{"kind": "crowd", "value": 12}],
+      "text": "DAY 5 · 13:00 · Station",
+      "day": 5
+    },
+    {
+      "kind": "narration",
+      "scene": 5,
+      "id": "l5",
+      "text": "Multi-level train station. Continuous shot."
+    },
+    {
+      "kind": "bar",
+      "scene": 6,
+      "id": "b6",
+      "text": "DAY 6 · 13:00 · Hospital",
+      "day": 6
+    },
+    {
+      "kind": "narration",
+      "scene": 6,
+      "id": "l6",
+      "text": "Return to the lobby."
+    }
+  ]
+}

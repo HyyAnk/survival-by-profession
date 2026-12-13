@@ -45,8 +45,8 @@ const serveVenues = venueRoutes(ROOT, {body,json});
 const server = http.createServer(async (req, res) => {
   try {
     const url = decodeURIComponent((req.url || '/').split('?')[0]);
-    if (url === '/venues' || url === '/venues/') {
-      res.writeHead(302, { Location:'/channel/atlas/kit/venues/index.html' });
+    if (url === '/venues' || url === '/venues/' || url === '/venues/pilot') {
+      res.writeHead(302, { Location:'/channel/atlas/kit/venues/index.html' + (url==='/venues/pilot'?'#pilot':'') });
       return res.end();
     }
     if (url === '/api/venues' || url.startsWith('/api/venues/')) return await serveVenues(req,res,url);

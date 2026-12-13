@@ -31,6 +31,7 @@ test("a W5 lot without a mass hosts distinct buildings, connecting grounds and b
   const path=worldAt(plan,"path");
   assert.deepEqual(path.city.omit,{lots:["A"],siteProps:true});
   assert.deepEqual(path.city.origin,[20,30]);
+  assert.deepEqual(path.city.paving,[[-6,8,6,15]]);
   assert.ok(path.prefabs.some(p=>p.id==="path_surface"));
   assert.equal(path.storey.elevation,0);
   const tunnel=worldAt(plan,"passage");

@@ -24,7 +24,7 @@ export function createRegistry(entries, units) {
       throw new Error(id + ": incomplete venue module");
     byId.set(id, mod);
     // A wip or returned unit is available for explicit checks only.
-    if (meta.status !== "approved" && !(id === "police_station" && meta.status === "review")) continue;
+    if (meta.status !== "approved" && !legacyPolice(meta)) continue;
     for (const site of unit.sites || []) add(bySite, site, mod);
     if (!unit.sites?.length) for (const type of meta.types) add(byType, type, mod);
   }
@@ -40,17 +40,26 @@ export function createRegistry(entries, units) {
   return { resolve, categories: [...byType.keys()], ids: [...byId.keys()] };
 }
 
+function legacyPolice(meta) {
+  return meta.id === "police_station" && meta.version === 1 && meta.status === "review";
+}
+
 export async function loadRegistry(folder, units, requestedId = null) {
   const entries = [];
-  for (const file of readdirSync(folder).filter(f => !f.startsWith("_") && f.endsWith(".mjs")).sort()) {
+  const files = readdirSync(folder).sort();
+  for (const file of files.filter(f => !f.startsWith("_") && f.endsWith(".mjs"))) {
     const id = file.slice(0, -4);
     const url = new URL(file, folder);
     const source = readFileSync(url, "utf8");
     // In-progress files can be temporarily invalid while an agent saves. Only the targeted check imports them.
     const status = /\bstatus\s*:\s*["'](\w+)["']/.exec(source)?.[1];
-    if (id !== requestedId && status !== "approved" && !(id === "police_station" && status === "review")) continue;
+    if (id !== requestedId && status !== "approved") continue;
     entries.push([id, await import(url.href)]);
   }
+  // Keep legacy episodes on the original program until the owner approves its replacement.
+  // An explicit checker run always targets the current claim, including an incomplete stub.
+  if (files.includes("_police_station_v1.mjs") && !entries.some(([id]) => id === "police_station"))
+    entries.push(["police_station", await import(new URL("_police_station_v1.mjs", folder).href)]);
   return createRegistry(entries, units);
 }
 

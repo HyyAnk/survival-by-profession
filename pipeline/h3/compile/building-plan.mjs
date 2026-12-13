@@ -312,6 +312,7 @@ export function planLayout(plan, { place = "", bar = "", look = "", reach = 9, r
     ...(stacked ? { storey: {
       level: floor.level, elevation: floor.elevation, height: plan.storeyHeight,
       rooms, connections: plan.verticalLinks.filter(l => l.between.some(id => byId.has(id))),
+      continuesAbove: plan.verticalLinks.filter(l => l.kind === "stairs").map(l => l.between[0]),
     } } : {}),
     plan: true,
     synthetic: false,

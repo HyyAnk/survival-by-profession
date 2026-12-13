@@ -325,6 +325,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     const disasterCfg = resolveDisaster(world.city.disaster);
     city = createCity({ layout: world.city.data, kit: await loadCityKit(kitBase), toonGrad, noInk: excludeFromOutline, lodDist: world.city.lodDist, signs: world.city.signs !== false,
       clear: (world.city.clear || []).map(([x, z, r]) => [...sceneToCityXZ(x, z), r]),   // clear: [[x, z, radius]] in scene metres — street pieces left out (room to stage)
+      paving: (world.city.paving || []).map(([x,z,X,Z]) => ({
+        center: sceneToCityXZ((x+X)/2,(z+Z)/2), width:X-x, depth:Z-z, yaw:-cityYaw,
+      })),
       omit: world.city.omit || null,
       // W6: the land round the scene origin is levelled (stage r0, eased out to r1) and sits at y = 0; the city rises and falls round it
       stage: { at: [ox, oz], r0: world.city.stage?.r0 ?? 60, r1: world.city.stage?.r1 ?? 160 },

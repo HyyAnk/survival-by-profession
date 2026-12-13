@@ -100,8 +100,10 @@ export function prefabBox(sp) {
     case "wall_box":
     case "conduit_pipe":
       return box(p[0], p[1], p[2], s[0], s[1], s[2]);
-    case "roller_shutter":
-      return rotAABB(p[0], p[1], p[2], s[0] + 0.08, s[1] + 0.1, s[2] + 0.34, sp.rotY || 0);
+    case "roller_shutter": {
+      const alongX = s[0] >= s[2];
+      return rotAABB(p[0], p[1]+.03, p[2], s[0]+(alongX ? .2 : .04), s[1]+.06, s[2]+(alongX ? .04 : .2), sp.rotY || 0);
+    }
     case "floor_plane":
     case "ceiling_plane":
     case "wet_puddle":

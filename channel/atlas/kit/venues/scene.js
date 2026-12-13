@@ -7,7 +7,7 @@ import {createFigure3} from '../../../h3/engine/rig3.js';
 import {preloadRigAssets,rigAssetsFor} from '../../../h3/engine/assets.js';
 import {applyPoseState} from '../../../h3/engine/rig.js';
 import {evalStandAlert} from '../../../h3/engine/anim.js';
-import {previewVenue} from '../../../h3/engine/venue-environment.js';
+import {applyVenueLighting} from '../../../h3/engine/venue-lighting.js';
 import {venueRuntime} from '../../../h3/engine/venue-runtime.js';
 import {createSky} from '../../../h3/engine/sky.js';
 import {movingExterior} from '../../../h3/engine/venue-vessel.js';
@@ -56,7 +56,10 @@ export async function buildScene({stage,room},opts,current) {
     preloadRigAssets(rigAssetsFor(Object.entries(stage.cast.actors),stage.scene))
   ]);
   if(!current()) return;
-  const world=previewVenue(stage.world,opts), scene=new THREE.Scene();
+  // The server already applied the unit's room patch and physical state exactly once.
+  const world=structuredClone(stage.world), scene=new THREE.Scene();
+  world.venueEnvironment={...opts};
+  applyVenueLighting(world,opts);
   scene.background=new THREE.Color(world.background);
   for(const light of world.lights) addLight(scene,light);
   const grad=makeToonGradient(), colliders=createWorldColliders();

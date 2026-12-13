@@ -1,3 +1,4 @@
+import {pilotRooms} from './pilot.js';
 export const $ = id=>document.getElementById(id);
 export const statuses = {review:'Chờ duyệt', changes:'Cần sửa', approved:'Đã duyệt', wip:'Đang dựng', free:'Chưa dựng', blocked:'Chờ nền tảng'};
 export const states = {clean:'Nguyên vẹn', abandoned:'Bỏ hoang', looted:'Bị cướp phá', barricaded:'Gia cố', overrun:'Thất thủ'};
@@ -29,17 +30,20 @@ export function directory(select) {
   pane.onkeydown=e=>{ if (e.key==='Escape' && pane.classList.contains('open')) drawer(false); };
   matchMedia('(min-width:1061px)').onchange=()=>drawer(false);
   for (const [id,title] of Object.entries(statuses)) $('filter').add(new Option(title,id));
+  $('wave').add(new Option('Pilot','pilot'));
+  if (location.hash.startsWith('#pilot')) $('wave').value='pilot';
   for (let n=1;n<=4;n++) $('wave').add(new Option('Đợt '+n,n));
 
   function render() {
     const term=$('query').value.trim().toLowerCase(), filter=$('filter').value, wave=$('wave').value;
-    const rows=catalog.filter(u=>(!filter || u.status===filter) && (!wave || String(u.wave)===wave) &&
+    const group=wave==='pilot'?catalog.filter(u=>Object.hasOwn(pilotRooms,u.id)):catalog;
+    const rows=group.filter(u=>(!filter || u.status===filter) && (!wave || wave==='pilot' || String(u.wave)===wave) &&
       (u.id+' '+u.name).toLowerCase().includes(term));
     $('count').textContent=rows.length;
-    const done=catalog.filter(u=>u.status==='approved').length;
-    $('progress').max=catalog.length||1;
+    const done=group.filter(u=>u.status==='approved').length;
+    $('progress').max=group.length||1;
     $('progress').value=done;
-    $('summary').textContent=done+' / '+catalog.length+' đã duyệt';
+    $('summary').textContent=done+' / '+group.length+' đã duyệt';
     const active=document.activeElement?.dataset.venue;
     const buttons=rows.map(u=>{
       const b=el('button',u.name);
@@ -57,5 +61,13 @@ export function directory(select) {
     if (active) buttons.find(b=>b.dataset.venue===active)?.focus({preventScroll:true});
   }
   for (const id of ['query','filter','wave']) $(id).oninput=render;
+  $('wave').onchange=()=>{
+    const mode=$('wave').value==='pilot';
+    history.replaceState(null,'',location.pathname+(mode?'#pilot':''));
+    if (mode && !Object.hasOwn(pilotRooms,selected)) {
+      const first=$('list').querySelector('button');
+      if (first) select(first.dataset.venue);
+    }
+  };
   return (data,id)=>{catalog=data;selected=id;render();};
 }

@@ -1,4 +1,5 @@
 import { bearingAt, zombieManner } from "./zombie-acting.js";
+import { constrainWalls, touchesWall, wallSide } from "./crowd-walls.js";
 import { variantIndex } from "./crowd-identity.js";
 import { STREET_CUTS, zombieLook, ZOMBIE_SHIRTS } from "./zombie-looks.js";
 import { BLAST_TYPES } from "./blast-types.js";
@@ -370,18 +371,9 @@ function insideAnySolid(solids, x, z, pad = AGENT_RADIUS, reach = 0) {
   return false;
 }
 
-/** a wall keeps a body off its FACE by radius + reach; past the wall's end (a jamb, a corner) only by the radius */
-function pushOffWall(st, box, r, reach) {
-  const alongX = box.maxX - box.minX >= box.maxZ - box.minZ;
-  const onFace = alongX ? st.x > box.minX && st.x < box.maxX : st.z > box.minZ && st.z < box.maxZ;
-  return pushOutOfBox(st, box.minX, box.maxX, box.minZ, box.maxZ, onFace ? r + reach : r);
-}
-
-/** the side of a wall's mid-plane a point is on (+1 / -1), 0 = not facing that wall */
-function wallSide(box, x, z) {
-  const alongX = box.maxX - box.minX >= box.maxZ - box.minZ;
-  if (alongX) return x > box.minX - 0.05 && x < box.maxX + 0.05 ? Math.sign(z - (box.minZ + box.maxZ) / 2) : 0;
-  return z > box.minZ - 0.05 && z < box.maxZ + 0.05 ? Math.sign(x - (box.minX + box.maxX) / 2) : 0;
+function clearSpawnPoint(solids, x, z, reach) {
+  return !solids.some(s => s.wall ? touchesWall(s,x,z,AGENT_RADIUS,reach) :
+    x > s.minX-AGENT_RADIUS && x < s.maxX+AGENT_RADIUS && z > s.minZ-AGENT_RADIUS && z < s.maxZ+AGENT_RADIUS);
 }
 
 /** Generate deterministic non-overlapping spawn points from a crowd spawn specification. */
@@ -494,14 +486,20 @@ function generateMembers(crowd, idxOffset, solids, rnd) {
 
   for (let i = 0; i < count; i++) {
     let best = null, bestMinD = -1;
-    for (let k = 0; k < 36; k++) {
+    // Preserve the original sampling sequence unless all 36 points failed.
+    // A tight spawn retries with exact jamb clearance, never an unchecked draw.
+    const reach = isLiving ? WALL_REACH_LIVING : WALL_REACH_DEAD;
+    for (let k = 0; k < 256; k++) {
+      if (k >= 36 && best) break;
       const [px, pz] = samplePt();
-      if (insideAnySolid(solids, px, pz, AGENT_RADIUS + 0.04, isLiving ? WALL_REACH_LIVING : WALL_REACH_DEAD)) continue;
+      if (k < 36 ? insideAnySolid(solids, px, pz, AGENT_RADIUS + 0.04, reach) :
+          !clearSpawnPoint(solids, px, pz, reach)) continue;
       let md = Infinity;
       for (const p of out) {
         const d = Math.hypot(px - p.x0, pz - p.z0);
         if (d < md) md = d;
       }
+      if (md < 1e-5) continue;
       if (md >= spacing) {
         best = [px, pz];
         break;
@@ -511,7 +509,8 @@ function generateMembers(crowd, idxOffset, solids, rnd) {
         best = [px, pz];
       }
     }
-    const [fx, fz] = best || samplePt();
+    if (!best) throw new Error("No clear spawn point for crowd " + crowd.id + " member " + i + ". Enlarge or move the spawn area.");
+    const [fx, fz] = best;
     out.push(makeMember(i, fx, fz, crowd.yaw, {}));
   }
   return out;
@@ -1053,6 +1052,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
   };
   let t0Tick = 0;
   const wallSolids = solids.filter((b) => b.wall);
+  const furnishings = solids.filter((b) => !b.wall);
   // steering snapshot (see step 2) + its grid
   const SCELL = 1.3;
   const sgrid = new Map();
@@ -1919,15 +1919,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         const mf = m.moundIdx >= 0 ? mounds[m.moundIdx] : null;
         const skipWallId = mf && s.moundRole === "over" && s.y >= mf.baseY + mf.maxHeight - 0.35 ? mf.wallId : null;
         const reach = m.living ? WALL_REACH_LIVING : WALL_REACH_DEAD;
-        for (const box of solids) {
-          if (skipWallId && box.id === skipWallId) continue;
-          if (box.wall) {
-            // crossed the wall's mid-plane since the last tick (a fast step, a shove): back to the side it came from
-            const was = wallSide(box, s.prevX, s.prevZ), now = wallSide(box, s.x, s.z);
-            if (was && now && was !== now) { s.x = s.prevX; s.z = s.prevZ; }
-            pushOffWall(s, box, AGENT_RADIUS, reach);
-          } else pushOutOfBox(s, box.minX, box.maxX, box.minZ, box.maxZ, AGENT_RADIUS);
-        }
+        for (const box of furnishings) pushOutOfBox(s, box.minX, box.maxX, box.minZ, box.maxZ, AGENT_RADIUS);
         // a vehicle's body is a solid too (owner 2026-12-11: never through a car): out to its nearest side — a parked /
         // slow one they crowd round and bang on; a fast one has hit them above (1b) and they are out of this solver
         for (const vb of vehBodies) {
@@ -1950,6 +1942,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
             s.z += mf.nz * pen;
           }
         }
+        constrainWalls(s, wallSolids, AGENT_RADIUS, reach, skipWallId);
       }
     }
 
@@ -2071,6 +2064,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
   // of every moving tick is re-driven by the distance really travelled along the smoothed path (no foot slide), and a
   // flag per tick says the spline read (evalMember) may use it
   const crOk = new Uint8Array(frames * N);
+  const interpolationWalls = new Map();
   {
     const W = [1, 4, 6, 4, 1];
     const sx = Float32Array.from(xArr), sz = Float32Array.from(zArr), syaw = Float32Array.from(yawArr);
@@ -2091,10 +2085,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       const a = { x: rx, z: rz }, b = { x: nx, z: nz };
       const fix = (o) => {
         const x0 = o.x, z0 = o.z;
-        for (const box of solids) {
-          if (box.wall) pushOffWall(o, box, AGENT_RADIUS, reach);
-          else pushOutOfBox(o, box.minX, box.maxX, box.minZ, box.maxZ, AGENT_RADIUS);
-        }
+        for (const box of furnishings) pushOutOfBox(o, box.minX, box.maxX, box.minZ, box.maxZ, AGENT_RADIUS);
         for (const door of doorList) {
           const open = (door.openAt != null && tt >= door.openAt) || (door.brokenAt != null && tt >= door.brokenAt);
           if (!open) collideWithDoor(o, door, AGENT_RADIUS + 0.03);
@@ -2103,7 +2094,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       };
       for (const box of wallSolids) {
         const was = wallSide(box, rx, rz), now = wallSide(box, nx, nz);
-        if (was && now && was !== now) return true;
+        if ((was && now && was !== now) || touchesWall(box, nx, nz, AGENT_RADIUS, reach)) return true;
       }
       return fix(b) > fix(a) + 0.005;
     };
@@ -2173,6 +2164,17 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         rawPrev = raw;
         phaseArr[r1] = ph;
         crOk[r1] = ok[r1] && step < 0.8 ? 1 : 0;
+        if (wallSolids.length && ok[r0] && ok[r1]) {
+          // Bound both linear and cubic reads. Catmull-Rom overshoot is at
+          // most 1/8 of the 0.8 m neighbour step limit on each axis.
+          const pad = AGENT_RADIUS + (m.living ? WALL_REACH_LIVING : WALL_REACH_DEAD) + 0.1;
+          const left = Math.min(xArr[r0],xArr[r1])-pad, right = Math.max(xArr[r0],xArr[r1])+pad;
+          const back = Math.min(zArr[r0],zArr[r1])-pad, front = Math.max(zArr[r0],zArr[r1])+pad;
+          let nearby;
+          for (const w of wallSolids) if (w.minX < right && w.maxX > left && w.minZ < front && w.maxZ > back)
+            (nearby ??= []).push(w);
+          if (nearby) interpolationWalls.set(r0,nearby);
+        }
       }
       crOk[i] = ok[i];
     }
@@ -2181,7 +2183,6 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
   // a body that went down lies clear of every wall: if the way it falls would put the head / arms through one, it
   // turns to the nearest clear way (owner 2026-12-11: nothing of a zombie through a closed wall)
   {
-    const wallSolids = solids.filter((b) => b.wall);
     const hitsWall = (x, z, yaw, len) => {
       const tx = x + Math.sin(yaw) * len, tz = z + Math.cos(yaw) * len;
       return segmentHitsSolid(x, z, tx, tz, wallSolids, 0.2) || insideAnySolid(wallSolids, tx, tz, 0.25);
@@ -2222,6 +2223,13 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       x = xArr[i0] + (xArr[i1] - xArr[i0]) * k;
       z = zArr[i0] + (zArr[i1] - zArr[i0]) * k;
       yaw = lerpAngle(yawArr[i0], yawArr[i1], k);
+    }
+    const nearby = k > 0 && interpolationWalls.get(i0);
+    if (nearby) {
+      const point = { x, z, prevX:xArr[i0], prevZ:zArr[i0] };
+      constrainWalls(point, nearby, AGENT_RADIUS, m.living ? WALL_REACH_LIVING : WALL_REACH_DEAD);
+      x = point.x;
+      z = point.z;
     }
     const y = yArr[i0] + (yArr[i1] - yArr[i0]) * k;
     const slopePitch = pitchArr[i0] + (pitchArr[i1] - pitchArr[i0]) * k;
