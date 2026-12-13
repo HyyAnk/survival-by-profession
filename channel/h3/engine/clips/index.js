@@ -39,6 +39,10 @@ import { SURVIVAL_FORTIFY_CLIPS } from "./survival-fortify.js"; // wave 7 rows 5
 import { SURVIVAL_CAMP_CLIPS } from "./survival-camp.js"; // wave 7 rows 54-56: food, fire, rest, watch, care
 import { SURVIVAL_HANDS_CLIPS } from "./survival-hands.js"; // wave 7 row 57: desk, phone, radio, ammo, tremble
 import { SURVIVAL_PAIR_CLIPS } from "./survival-pair.js"; // wave 7 row 58: restraints & floor/wall get-ups
+import { CAPTIVE_CLIPS } from "./captive.js";
+import { RESTRAINT_ACTIONS } from "./restraint-actions.js";
+import { ZOMBIE_BOUND_CLIPS } from "./zombie-bound.js";
+import { sharedRestraint } from "../restraint-state.js";
 
 import { FALL_CLIPS_Z, FALL_META, LAND_FEET, livingTwin } from "./falls.js"; // the fall system: cause x zone x direction, twins for the living
 
@@ -50,12 +54,13 @@ const TWINS = DEAD.filter((c) => c.fall || ["z_getup_back", "z_getup_front", "z_
 registerClips([...HUMAN_CLIPS, ...ACTING_CLIPS, ...ZOMBIE_CLIPS, ...MOCAP_CLIPS, ...COMBAT_CLIPS, ...ZOMBIE_COMBAT_CLIPS, ...FALL_CLIPS_Z, ...COMBAT2_CLIPS, ...ZOMBIE_WAVE1B_CLIPS, ...ZOMBIE_BARRIER_CLIPS, ...FIREARM_CLIPS, ...FIREFIGHT_CLIPS, ...ACTING2_CLIPS, ...TWOBODY_CLIPS, ...MOVING_CLIPS, ...VEHICLE_CLIPS, ...VEHICLE_COMBAT_CLIPS, LAND_FEET, ...TWINS, ...IMPALE_CLIPS, ...SHOCK_CLIPS, ...SMASH_CLIPS, ...CUT_CLIPS, ...DROWN_CLIPS, ...MACHINE_CLIPS, ...BITE_CLIPS, ...TURN_CLIPS, ...AT_VEHICLE_CLIPS, ...AIRCRAFT_CLIPS, ...WATERCRAFT_CLIPS, ...RAIL_CLIPS, ...CARRY_CLIPS, ...SURVIVAL_SEARCH_CLIPS, ...SURVIVAL_FORTIFY_CLIPS, ...SURVIVAL_CAMP_CLIPS, ...SURVIVAL_HANDS_CLIPS, ...SURVIVAL_PAIR_CLIPS]);
 
 registerClips([...ATTENTION_CLIPS, ...BALANCE_CLIPS, ...RECOVERY_CLIPS]);
+registerClips([...CAPTIVE_CLIPS, ...RESTRAINT_ACTIONS, ...ZOMBIE_BOUND_CLIPS]);
 
-/** Clips for a picker: [{ name, label, kind, dur, mask, zombie }]. */
+/** Clips for a picker: [{ name, label, kind, dur, mask, zombie, shared }]. */
 export function clipCatalog() {
   return clipNames().map((name) => {
     const c = getClip(name);
-    return { name, label: c.label || name, kind: c.kind, dur: c.dur, mask: c.mask || "full", zombie: name.startsWith("z_") };
+    return { name, label: c.label || name, kind: c.kind, dur: c.dur, mask: c.mask || "full", zombie: name.startsWith("z_"), shared: sharedRestraint(name) };
   });
 }
 export { getClip, clipNames };

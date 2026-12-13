@@ -1,4 +1,5 @@
 import { VISEMES } from "../../channel/h3/engine/visemes.js";
+import { restraintErrors } from "../../channel/h3/engine/restraint-state.js";
 import { prepareVenue } from "../../channel/h3/engine/venue-actions.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -319,6 +320,10 @@ export async function validateH3Episode(epDirInput) {
         }
       });
     }
+  }
+
+  if (scene.items == null || Array.isArray(scene.items)) {
+    for (const message of restraintErrors(scene)) errors.push("[RESTRAINT] " + message);
   }
 
   // 5c) Scene Items (scene.items[], channel/h3/engine/items.js)

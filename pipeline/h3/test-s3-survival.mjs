@@ -214,6 +214,13 @@ try {
   assert(s4Clips.has("zip_tie_wrists") && s4Clips.has("zip_tied"), "s04 plays zip_tie_wrists + zip_tied pair");
   assert(s4Clips.has("bound_sit") || s4Clips.has("bound_stand"), "s04 transitions captive to bound_sit / bound_stand");
 
+  const bind = s4.actors.you.motion.items.find(e => e.act === "bind");
+  assert(bind?.to?.actor === "stranger" && s4.items.some(it => it.id === bind.item && it.kit?.id === "zip_tie"),
+    "s04 attaches the zip tie to the stranger's wrists");
+  const segs = s4.actors.stranger.motion.segs;
+  const tied = segs.findIndex(s => s.clip === "zip_tied");
+  assert(tied >= 0 && segs[tied + 1]?.t0 >= segs[tied].t0 + 2.6 - 0.001, "s04 preserves the complete paired clip");
+
   // Check 0 gaps on Wave 7 survival verbs
   const report = readJson(path.join(h3Dir, "compile_report.json"));
   const survivalGapRe = /scroll|type|keyboard|mouse|tremble|shake|chain|drawer|fridge|shelf|rummage|bag|board|plank|hammer|nail|lantern|lighter|spoon|tally|watch|window|radio|zip.?tie|bound/i;

@@ -3,6 +3,7 @@
 // (track, t): the track is compiled once from JSON and never changes, so any frame can be drawn in any order.
 import * as THREE from "../vendor/three.module.js";
 import { checkReachPath, reachPoint } from "./reach-path.js";
+import { sharedRestraint } from "./restraint-state.js";
 import { planTurns, turnStep } from "./turn-steps.js";
 import { contactAllowance, nearbySolids } from "./contact-shells.js";
 import { clearHands } from "./contact-hands.js";
@@ -1889,8 +1890,9 @@ function evalTrackNow(track, t, opt) {
 
   // tags of the leading clip: face, hand shapes
   const lead = activeAt(track.segs, t).reduce((m, a) => (a.e > m.e ? a : m));
-  let expr = lead.seg.expr ?? clipTag(lead.seg.clip.expr, segU(track, lead.seg, t));
-  let hands = lead.seg.hands ?? clipTag(lead.seg.clip.hands, segU(track, lead.seg, t));
+  const sharedDead = track.zombie && sharedRestraint(lead.seg.clip.name);
+  let expr = lead.seg.expr ?? (sharedDead ? "dead_snarl" : clipTag(lead.seg.clip.expr, segU(track, lead.seg, t)));
+  let hands = lead.seg.hands ?? (sharedDead ? "claw" : clipTag(lead.seg.clip.hands, segU(track, lead.seg, t)));
   // a prop a clip holds (`prop: "phone:L"` …): shown while the clip leads its layer (motion-props.js)
   let prop = lead.seg.prop ?? clipTag(lead.seg.clip.prop, segU(track, lead.seg, t)); // (a segment's own `prop` wins: a can still in the hand)
   for (const L of track.layers) {

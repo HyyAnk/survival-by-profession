@@ -12,6 +12,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { ROOT } from "../../lib/common.mjs";
 import { VERBS, NEGATED } from "./lexicon.mjs";
+import { isWorn, wornState } from "../../../channel/h3/engine/restraint-state.js";
+import { scheduleReaction, zombieCue } from "./zombie-restraints.mjs";
+import { createRestraintPlan, restraintRequest } from "./restraints.mjs";
 import { getItemSize } from "./building-prefabs.mjs";
 import { placeKey, words, defaultStowMount } from "./layout.mjs";
 
@@ -366,7 +369,8 @@ export function compileSurvival({
     for (const it of scene.items) {
       if (!it?.kit) continue;
       if (!ids.includes(it.kit.id)) continue;
-      if (variants && it.kit.variant && !variants.includes(it.kit.variant)) continue;
+      if (isWorn(itemState.get(it.id))) continue;
+      if (variants && !variants.includes(it.params?.variant ?? it.kit.params?.variant ?? it.kit.variant ?? KIT_DEFAULT_VARIANTS[it.kit.id])) continue;
       return it;
     }
     // 2) Legacy item in scene.items (from compile/props.mjs) -> upgrade in place to Wave 7 `{ id, kit, at }`
@@ -467,7 +471,8 @@ export function compileSurvival({
   const seedItemState = (it) => {
     if (!it?.id || itemState.has(it.id)) return;
     const atSpec = it.at || {};
-    if (atSpec.actor && atSpec.hand) itemState.set(it.id, { mode: "hand", actor: atSpec.actor, hand: atSpec.hand });
+    if (atSpec.wrists || atSpec.restraint) itemState.set(it.id, wornState(atSpec, 0));
+    else if (atSpec.actor && atSpec.hand) itemState.set(it.id, { mode: "hand", actor: atSpec.actor, hand: atSpec.hand });
     else if (atSpec.actor && atSpec.mount) itemState.set(it.id, { mode: "stow", actor: atSpec.actor, mount: atSpec.mount });
     else if (atSpec.place != null) itemState.set(it.id, { mode: "place", place: atSpec.place, slot: atSpec.slot ?? 0 });
     else if (atSpec.world) itemState.set(it.id, { mode: "world", world: atSpec.world });
@@ -681,7 +686,8 @@ export function compileSurvival({
 
     const walkDur = Math.max(0.5, d / 1.37);
     let tWalk0, tArr;
-    if (tLineA - prevEnd >= walkDur + 0.08) {
+    const ready = boundActors.get(actorId)?.ready ?? 0;
+    if (tLineA - Math.max(prevEnd, ready) >= walkDur + 0.08) {
       tWalk0 = r3(Math.max(prevEnd, tLineA - walkDur));
       tArr = r3(tLineA);
     } else {
@@ -733,8 +739,10 @@ export function compileSurvival({
   let count = 0;
   let lastBagItem = null;
   let lastTakenItem = null;
-  const boundActors = new Set();
+  const zombies = people.filter(p => p.zombie);
   const stats = { placedBefore: scene.placedItems.length, itemsBefore: scene.items.length, keysBefore: scene.itemKeys.length, fxBefore: scene.fx.length, boards: 0, tipped: 0 };
+  const restraints = createRestraintPlan(scene, itemState, pushActorItemEv, ensureW7Id, zombies);
+  const boundActors = restraints.worn;
 
   for (let i = 0; i < L.length; i++) {
     const l = L[i];
@@ -743,6 +751,24 @@ export function compileSurvival({
     const text = String(l.text || "");
     const low = text.toLowerCase();
     if (NEGATED.test(low) || NEGATED_SURVIVAL.test(low)) continue;
+
+    const cue = zombieCue(text, zombies, boundActors);
+    if (cue?.unsupportedSite) {
+      reportGap("other", "Specify the ankle or furniture attachment in scene.items", l);
+      continue;
+    }
+    if (cue?.ambiguous) {
+      reportGap("other", "Name the zombie for this restraint cue", l);
+      continue;
+    }
+    if (cue?.skip || (cue?.partner && isVehBusyAt(cue.partner.id, l.a))) continue;
+    if (cue?.clip) {
+      if (!isVehBusyAt(cue.actor.id, l.a) && scheduleReaction(cue, l, {
+        scene, restraints, getPosAt, findMarkLocal, clamp: pt => clampToZones(pt, set?.zones),
+        clearSegsInWindow, pushUniqueSeg,
+      })) count++;
+      continue;
+    }
 
     // Layer additive `hand_tremble` onto any line mentioning shaking/trembling hands (even when another verb is primary).
     const matched = VERBS.find((v) => v.re.test(low));
@@ -756,18 +782,21 @@ export function compileSurvival({
         count++;
       }
     }
-    if (!matched?.survival) continue;
-
-    const clipName = matched.survival;
+    const clipName = cue?.action ?? matched?.survival;
+    if (!clipName) continue;
+    if (/^(zip_tie_wrists|zip_tied|cuff_to_rail|bound_|untie)/.test(clipName) &&
+        /\b(?:never|not|don't|doesn't|won't|can't|cannot)\s+(?:\w+\s+)?(?:un)?(?:hand)?cuff(?:ed|s)?\b/i.test(text)) continue;
     const meta = SURVIVAL_CLIP_META[clipName];
     if (!meta) continue;
 
-    let subj = getSubject(l) || people.find((p) => p.id === "you");
-    if (!subj || subj.zombie) continue;
-    if ((clipName === "bound_sit" || clipName === "bound_walk" || clipName === "bound_stand") && !boundActors.has(subj.id) && boundActors.size > 0) {
-      const boundId = [...boundActors][0];
-      const bp = people.find((p) => p.id === boundId);
-      if (bp) subj = bp;
+    let subj = cue?.actor ?? getSubject(l) ?? people.find((p) => p.id === "you");
+    if (!subj || (subj.zombie && !cue?.actor)) continue;
+    if (!cue?.actor && (clipName.startsWith("bound_") || clipName === "cuff_to_rail")) {
+      const named = findNamedActor(text, people, subj.id);
+      if (named && boundActors.has(named.id)) subj = named;
+      else if (/\b(?:sit|lead|walk|stand|cuff|handcuff)s?\s+(?:him|her|them|the)\b/i.test(text)) {
+        subj = named ?? people.find(p => boundActors.has(p.id)) ?? people.find(p => p.id !== subj.id && !p.zombie) ?? subj;
+      }
     }
     if (meta.mode === "full" && isVehBusyAt(subj.id, l.a)) continue;
 
@@ -808,6 +837,10 @@ export function compileSurvival({
           targetOpening.pos[2] + targetOpening.inDir[1] * 0.55 + targetOpening.tanDir[1] * sideOff,
         ];
         spot = { pos: clampToZones(raw, set?.zones), yaw: targetOpening.faceYaw };
+      } else if (clipName === "cuff_to_rail") {
+        const pos = [targetOpening.pos[0] + targetOpening.inDir[0] * 0.28,
+          targetOpening.pos[2] + targetOpening.inDir[1] * 0.28];
+        spot = { pos, yaw: targetOpening.faceYaw };
       } else if (clipName === "hammer_nail") {
         const raw = [
           targetOpening.pos[0] + targetOpening.inDir[0] * 0.571 + targetOpening.tanDir[0] * 0.021,
@@ -875,7 +908,7 @@ export function compileSurvival({
 
     // Pair target resolution (`zip_tie_wrists`, `bandage_other`, `drink_share`, `untie`)
     if (meta.pair) {
-      partner = findNamedActor(text, people, subj.id)
+      partner = cue?.partner || findNamedActor(text, people, subj.id)
         || (clipName === "untie" ? people.find((p) => p.id !== subj.id && boundActors.has(p.id)) : null)
         || people.find((p) => p.id !== subj.id && !p.zombie)
         || (clipName === "zip_tie_wrists" ? people.find((p) => p.id !== subj.id) : null);
@@ -886,9 +919,12 @@ export function compileSurvival({
       const pPos = getPosAt(partner.id, l.a);
       const dx = curPos[0] - pPos[0], dz = curPos[1] - pPos[1], len = Math.hypot(dx, dz) || 1;
       const ux = len > 1e-3 ? dx / len : 0, uz = len > 1e-3 ? dz / len : -1;
-      const gapM = meta.pairGap ?? PAIR_GAP_M;
+      // With solid contacts the two pairs of palms need room between the actors.
+      const wristPair = clipName === "zip_tie_wrists" || clipName === "untie";
+      const gapM = wristPair && mot.solidContacts ? 1.0 : meta.pairGap ?? PAIR_GAP_M;
       const pt = clampToZones([pPos[0] + ux * gapM, pPos[1] + uz * gapM], set?.zones);
-      spot = { pos: pt, yaw: yawTo(pt, pPos), partnerYaw: yawTo(pPos, pt) };
+      const rear = cue?.rear || (clipName === "untie" && boundActors.get(partner.id)?.rear);
+      spot = { pos: pt, yaw: yawTo(pt, pPos), partnerYaw: rear ? yawTo(pt, pPos) : yawTo(pPos, pt) };
     }
 
     // 2) Resolve required movable items (or report gap)
@@ -897,14 +933,16 @@ export function compileSurvival({
     let secondaryItem = null;
 
     if (meta.reqItem) {
+      if (clipName === "zip_tie_wrists" && boundActors.has(partner.id)) continue;
+      const request = clipName === "zip_tie_wrists" ? restraintRequest(text, clipName) : meta.reqItem;
       mainItem = findOrUpgradeItem({
-        ids: meta.reqItem.ids,
-        variants: meta.reqItem.variants || null,
+        ids: request.ids,
+        variants: request.variants || null,
         holderId: subj.id,
         preferPlace: targetFix ? { id: targetFix.id, slot: 0 } : null,
       });
       if (!mainItem) {
-        reportGap("item", `"${text.slice(0, 60)}" — missing ${meta.reqItem.label} in place/loadout for ${clipName}`, l);
+        reportGap("item", `"${text.slice(0, 60)}" — missing ${request.label} in place/loadout for ${clipName}`, l);
         continue;
       }
     }
@@ -924,12 +962,16 @@ export function compileSurvival({
     }
 
     // 3) Move actor to working spot (unless additive / spot null)
-    let tStart = r3(l.a + 0.12);
+    const ready = boundActors.get(clipName === "untie" ? partner.id : subj.id)?.ready ?? 0;
+    const earliest = Math.max(l.a, ready);
+    let tStart = r3(earliest + 0.12);
     if (spot && meta.mode !== "add") {
-      const mv = moveActorToSpot(subj.id, spot.pos, spot.yaw, l.a, l.b, !!(meta.deskSit || meta.seat || meta.optionalSeat));
-      tStart = mv.tStart;
+      const mv = moveActorToSpot(subj.id, spot.pos, spot.yaw, earliest, l.b, !!(meta.deskSit || meta.seat || meta.optionalSeat));
+      tStart = r3(Math.max(earliest, mv.tStart));
     }
 
+    const paired = clipName === "zip_tie_wrists" || clipName === "untie";
+    const action = paired ? restraints.performance(clipName, mainItem, partner.id, cue?.rear) : null;
     const dur = meta.dur;
     const tEnd = meta.loop
       ? r3(Math.min(D, Math.max(tStart + 0.6, l.b)))
@@ -967,13 +1009,14 @@ export function compileSurvival({
       } else {
         if (clipName === "sit_wall_up" && mot.segs[0]?.clip === "sit_chair" && tStart > 0.5) mot.segs[0].clip = "sit_wall";
         if (clipName === "hug_knees_up" && mot.segs[0]?.clip === "sit_chair" && tStart > 0.5) mot.segs[0].clip = "hug_knees";
-        pushUniqueSeg(mot.segs, { t0: tStart, clip: clipName, ...(spot ? { yaw: r3(spot.yaw) } : {}), fade: (meta.seat || clipName === "bound_sit") ? 0.45 : 0.25 });
+        pushUniqueSeg(mot.segs, { t0: tStart, clip: action?.giver ?? clipName, ...(spot ? { yaw: r3(spot.yaw) } : {}), fade: (meta.seat || clipName === "bound_sit") ? 0.45 : 0.25 });
         // Restore after clause unless chained into a matching state
         const nextLine = L[i + 1];
         const nextVerb = nextLine ? VERBS.find((v) => v.re.test(String(nextLine.text || "").toLowerCase()))?.survival : null;
         const keepPose = (
           ((clipName === "sleep_side" || clipName === "sleep_back") && (nextVerb === "wake_start" || nextVerb === "wake_slow"))
           || (clipName === "hold_board" && (nextVerb === "hammer_nail" || nextVerb === "hammer_nail_high"))
+          || clipName === "cuff_to_rail"
           || (clipName === "zip_tied" && /^bound_/.test(nextVerb || ""))
           || (/^bound_/.test(clipName) && (/^bound_/.test(nextVerb || "") || nextVerb === "untie"))
         );
@@ -991,15 +1034,14 @@ export function compileSurvival({
       const pMot = scene.actors?.[partner.id]?.motion;
       if (pMot) {
         if (meta.pair === "zip_tied") {
-          boundActors.add(partner.id);
           clearSegsInWindow(pMot.segs, tStart, tEnd);
-          pushUniqueSeg(pMot.segs, { t0: tStart, clip: "zip_tied", yaw: r3(spot.partnerYaw), fade: 0.15 });
-          pushUniqueSeg(pMot.segs, { t0: r3(Math.min(D, tStart + dur)), clip: "bound_stand", yaw: r3(spot.partnerYaw), fade: 0.2 });
+          pushUniqueSeg(pMot.segs, { t0: tStart, clip: action.receiver, yaw: r3(spot.partnerYaw), fade: 0.15 });
+          pushUniqueSeg(pMot.segs, { t0: r3(Math.min(D, tStart + dur)), clip: cue?.rear ? "z_bound_back_stand" : partner.zombie ? "z_bound_stand" : "bound_stand", yaw: r3(spot.partnerYaw), fade: 0.2 });
         } else if (meta.pair === "idle_alert") {
-          boundActors.delete(partner.id);
+          restraints.release(subj.id, partner.id, tStart, dur);
           clearSegsInWindow(pMot.segs, tStart, tEnd);
-          pushUniqueSeg(pMot.segs, { t0: tStart, clip: "bound_stand", yaw: r3(spot.partnerYaw), fade: 0.15 });
-          pushUniqueSeg(pMot.segs, { t0: r3(Math.min(D, tStart + 0.7 * dur)), clip: "idle_alert", yaw: r3(spot.partnerYaw), fade: 0.25 });
+          pushUniqueSeg(pMot.segs, { t0: tStart, clip: action.receiver, yaw: r3(spot.partnerYaw), fade: 0.15 });
+          pushUniqueSeg(pMot.segs, { t0: r3(Math.min(D, tStart + dur)), clip: partner.zombie ? "z_idle" : "idle_alert", yaw: r3(spot.partnerYaw), fade: 0.25 });
         } else if (meta.pair === "take_from") {
           pushUniqueSeg(pMot.segs, { t0: tStart, clip: "take_from", yaw: r3(spot.partnerYaw), fade: 0.15 });
           pushUniqueSeg(pMot.segs, { t0: r3(Math.min(D, tStart + dur)), clip: "idle_alert", yaw: r3(spot.partnerYaw), fade: 0.25 });
@@ -1193,8 +1235,9 @@ export function compileSurvival({
       releaseItemToRest(subj.id, mainItem, "L", tEnd);
     } else if (clipName === "zip_tie_wrists" && mainItem && partner) {
       ensureHeldByActor(subj.id, mainItem, "R", Math.max(0, tStart - 0.1));
-      pushActorItemEv(subj.id, { t: "clip", act: "give", item: mainItem.id, hand: "R", to: { actor: partner.id, hand: "R" } });
-      itemState.set(mainItem.id, { mode: "hand", actor: partner.id, hand: "R" });
+      restraints.pair(subj.id, partner.id, mainItem.id, tStart, dur, cue?.rear);
+    } else if (clipName === "zip_tied" || clipName === "cuff_to_rail" || clipName.startsWith("bound_")) {
+      restraints.passive(subj.id, clipName, text, tStart, spot, dur);
     } else if (mainItem && !mainItem._nativeWeapon) {
       const useHand = meta.hands[0] || "R";
       ensureHeldByActor(subj.id, mainItem, useHand, tStart);
@@ -1204,6 +1247,7 @@ export function compileSurvival({
     count++;
   }
 
+  restraints.finish();
   return {
     count,
     placedItems: scene.placedItems.length - stats.placedBefore,
