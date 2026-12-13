@@ -28,7 +28,58 @@ const LEG = 0.44;
 // around the joint turns in two steps instead of collapsing when a limb swings far (arm overhead, high knee)
 const B = { pelvis: 0, lowSpine: 1, chest: 2, neck: 3, shL: 4, elL: 5, shR: 6, elR: 7, hipL: 8, kneeL: 9, hipR: 10, kneeR: 11, halfShL: 12, halfShR: 13, halfHipL: 14, halfHipR: 15,
   // skirt helpers (rig3.js `skirtBones`): per leg a front and a back panel, each an upper + a lower bone
-  skFUL: 16, skFLL: 17, skBUL: 18, skBLL: 19, skFUR: 20, skFLR: 21, skBUR: 22, skBLR: 23 };
+  skFUL: 16, skFLL: 17, skBUL: 18, skBLL: 19, skFUR: 20, skFLR: 21, skBUR: 22, skBLR: 23,
+  halfElL: 24, halfElR: 25, cuffL: 26, cuffR: 27, halfKneeL: 28, halfKneeR: 29,
+  halfWaist: 30, halfChest: 31, upperNeck: 32 };
+
+// Exchange equal shares from the two sides of each bend for the
+// bisector. This keeps the angular progression and limits waist pinching.
+function spineWeights(x, y, z, share) {
+  const low = smooth(PELVIS_Y - 0.04, PELVIS_Y + 0.05, y);
+  const up = smooth(Y_CHEST - 0.09, Y_CHEST + 0.08, y);
+  const neck = smooth(Y_NECK - 0.05, Y_NECK + 0.05, y);
+  const waist = 0.84 * Math.min(low, 1 - low);
+  const chest = 0.84 * Math.min(up, 1 - up);
+  // Keep the outer collar and the back of the hood on the torso.
+  const turn = neck * smooth(Y_NECK - 0.025, Y_NECK + 0.04, y)
+    * (1 - smooth(0.052, 0.093, Math.hypot(x, z)));
+  return [
+    [B.pelvis, share * (1 - low - waist)], [B.halfWaist, share * 2 * waist],
+    [B.lowSpine, share * (low - up - waist - chest)], [B.halfChest, share * 2 * chest],
+    [B.chest, share * (up - neck - chest)], [B.neck, share * (neck - turn)],
+    [B.upperNeck, share * turn],
+  ];
+}
+
+// Route the centre ring through a half-angle bone. A direct upper/lower
+// blend collapses its radius to cos(bend/2) at the centre of a folded arm.
+function armWeights(side, along, share) {
+  const upper = 1 - smooth(L1_ARM - 0.062, L1_ARM, along);
+  const lower = smooth(L1_ARM, L1_ARM + 0.062, along);
+  const cuff = smooth(L1_ARM + L2_ARM - 0.09, L1_ARM + L2_ARM, along);
+  return [
+    [side > 0 ? B.shL : B.shR, share * upper],
+    [side > 0 ? B.halfElL : B.halfElR, share * (1 - upper - lower)],
+    [side > 0 ? B.elL : B.elR, share * (lower - cuff)],
+    [side > 0 ? B.cuffL : B.cuffR, share * cuff],
+  ];
+}
+
+// Carry the kneecap on the bend bisector. The inner fold is narrower so
+// the back of the calf can tuck against the thigh without a second ridge.
+function legWeights(side, fromKnee, z, share) {
+  const span = 0.045 + 0.04 * smooth(-0.04, 0.04, z);
+  const thigh = 1 - smooth(-span, 0, fromKnee);
+  const shin = smooth(0, span, fromKnee);
+  const centre = 1 - thigh - shin;
+  // Retain a little compression in a squat, rather than a rigid ball.
+  const give = 0.08 * centre;
+  return [
+    [side > 0 ? B.hipL : B.hipR, share * (thigh + give)],
+    [side > 0 ? B.halfKneeL : B.halfKneeR, share * (centre - 2 * give)],
+    [side > 0 ? B.kneeL : B.kneeR, share * (shin + give)],
+  ];
+}
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -132,23 +183,28 @@ function bodyDef(V) {
     // where the trunk and a limb share a vertex, part of it goes to that joint's half-rotation helper:
     // 50/50 becomes ¼ trunk · ½ helper · ¼ limb
     const half = (r) => (rT + r > 1e-6 ? (2 * rT * r) / (rT + r) : 0);
-    const hAL = half(rAL);
-    const hAR = half(rAR);
-    const hLL = half(rLL);
-    const hLR = half(rLR);
+    let hAL = half(rAL);
+    let hAR = half(rAR);
+    let hLL = half(rLL);
+    let hLR = half(rLR);
     rAL -= hAL / 2; rAR -= hAR / 2; rLL -= hLL / 2; rLR -= hLR / 2;
     rT = Math.max(0, rT - (hAL + hAR + hLL + hLR) / 2);
-    const wLow = smooth(PELVIS_Y - 0.04, PELVIS_Y + 0.05, y);
-    const wUp = smooth(Y_CHEST - 0.09, Y_CHEST + 0.08, y);
-    const wNk = smooth(Y_NECK - 0.05, Y_NECK + 0.05, y);
-    const eL = smooth(L1_ARM - 0.05, L1_ARM + 0.05, armAlong(1, x, y));
-    const eR = smooth(L1_ARM - 0.05, L1_ARM + 0.05, armAlong(-1, x, y));
-    const kL = smooth(legLen - 0.06, legLen + 0.06, legAlong(1, x, y));
-    const kR = smooth(legLen - 0.06, legLen + 0.06, legAlong(-1, x, y));
+    // The outside of the waistband sits over the rounded top of the thigh.
+    // Let the hip bisector carry it, keeping the seam under the shirt.
+    const seat = 0.63 * smooth(PELVIS_Y - 0.096, PELVIS_Y + 0.065, y);
+    hLL += seat * rLL; hLR += seat * rLR;
+    rLL *= 1 - seat; rLR *= 1 - seat;
+    // Where the top of the sleeve meets the collar, let the clavicle carry
+    // the inner edge. Otherwise the upper arm rolls it down into the chest.
+    if (y > 1.33) {
+      const cap = 0.48 * smooth(1.33, 1.385, y) * (1 - smooth(0.11, 0.18, Math.abs(x)));
+      hAL += cap * rAL; hAR += cap * rAR;
+      rAL *= 1 - cap; rAR *= 1 - cap;
+    }
     return [
-      [B.pelvis, rT * (1 - wLow)], [B.lowSpine, rT * wLow * (1 - wUp)], [B.chest, rT * wUp * (1 - wNk)], [B.neck, rT * wNk],
-      [B.shL, rAL * (1 - eL)], [B.elL, rAL * eL], [B.shR, rAR * (1 - eR)], [B.elR, rAR * eR],
-      [B.hipL, rLL * (1 - kL)], [B.kneeL, rLL * kL], [B.hipR, rLR * (1 - kR)], [B.kneeR, rLR * kR],
+      ...spineWeights(x, y, z, rT),
+      ...armWeights(1, armAlong(1, x, y), rAL), ...armWeights(-1, armAlong(-1, x, y), rAR),
+      ...legWeights(1, legAlong(1, x, y) - legLen, z, rLL), ...legWeights(-1, legAlong(-1, x, y) - legLen, z, rLR),
       [B.halfShL, hAL], [B.halfShR, hAR], [B.halfHipL, hLL], [B.halfHipR, hLR],
     ];
   };
@@ -587,8 +643,15 @@ export function skinGeometry(vk, V, kind, ragged = false, cover = null, opts = n
     };
     sdf = (x, y, z) => {
       const t = smin(trunk(x, y, z), neck(x, y, z), 0.04);
-      const a = Math.min(arm(1, x, y, z), arm(-1, x, y, z));
-      const l = smin(leg(1, x, y, z), leg(-1, x, y, z), 0.03);
+      const end = armAlong(x > 0 ? 1 : -1, x, y) - L1_ARM - L2_ARM;
+      // Narrow the forearm gradually to the hand's base radius, then tuck
+      // only the distal cap inside the palm, without moving the grip pivot.
+      const taper = 0.008 * smooth(-0.095, 0, end) + 0.008 * smooth(0, 0.021, end);
+      const a = Math.min(arm(1, x, y, z), arm(-1, x, y, z)) + taper;
+      // The rounded shin ends inside the boot. Its full 43 mm radius would
+      // poke through the 34 mm sole and the sides of the flexing upper.
+      const inset = 0.023 * (1 - smooth(D.ankleY, D.ankleY + 0.08, y));
+      const l = smin(leg(1, x, y, z), leg(-1, x, y, z), 0.03) + inset;
       const body = smin(smin(t, a, 0.055), l, 0.05);
       return Math.max(body, -hidTop(x, y, z), -hidLegs(x, y, z));
     };
@@ -728,7 +791,7 @@ export function skinAssetGeometry(vk, V, name, source, cinematic = false) {
   const skirt = g.attributes._skirt || null;
   const si = new Uint16Array(pos.count * 4);
   const sw = new Float32Array(pos.count * 4);
-  const NB = 24;
+  const NB = Object.keys(B).length;
   const dense = new Float32Array(pos.count * NB);
   for (let p = 0; p < pos.count; p++) {
     const r = rigid ? Math.min(1, Math.max(0, rigid.getX(p))) : 0;

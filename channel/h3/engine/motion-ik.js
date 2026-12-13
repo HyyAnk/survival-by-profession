@@ -3,6 +3,7 @@
 // frame before its scale, yaw and position (y up, +z = the figure's front, +x = its left). No scene graph.
 import * as THREE from "../vendor/three.module.js";
 import { clamp } from "./motion.js";
+import { SHOE, footRotation, fitAnkle } from "./foot-contact.js";
 
 const V3 = THREE.Vector3;
 const Q4 = THREE.Quaternion;
@@ -38,7 +39,7 @@ export function dimsForRig(rig, cfg = {}) {
     rig: key, scale, s0, legLen, hipX: 0.095, spineLen: 0.26, chestH: 0.28, headUp: 0.22,
     shL: new V3(0.15, 0.22, 0), shR: new V3(-0.15, 0.22, 0), arm1: 0.28, arm2: 0.26,
     neckQ: new Q4().setFromAxisAngle(X_AXIS, zombie ? 0.38 : 0),
-    ankleH: 0.034, footFwd: 0.105, footBack: 0.045,
+    ...SHOE,
     headR: B.headR, chestR: B.chestR, pelvisR: B.pelvisR, limbR: B.limbR, handR: B.handR,
     k: legLen / REF_LEG,
   };
@@ -56,7 +57,7 @@ export function dimsFromFig(fig, cfg = {}) {
     hipX: fig.hipL.position.x, spineLen: fig.upperChest.position.y, chestH: neckBase.position.y, headUp: fig.head.position.y,
     shL: fig.shoulderL.position.clone(), shR: fig.shoulderR.position.clone(), arm1: -fig.elbowL.position.y, arm2: -fig.handL.position.y,
     neckQ: neckBase === fig.neck ? new Q4() : neckBase.quaternion.clone(),
-    ankleH: 0.034, footFwd: 0.105, footBack: 0.045,
+    ...SHOE,
     headR: B.headR, chestR: B.chestR, pelvisR: B.pelvisR, limbR: B.limbR, handR: B.handR,
     k: legLen / REF_LEG,
   };
@@ -93,7 +94,7 @@ export function fkPose(P, D) {
     const knP = new V3(0, -D.legLen, 0).applyQuaternion(hipQ).add(hipP);
     const knQ = hipQ.clone().multiply(rx(P.n["knee" + s]));
     const anP = new V3(0, -D.legLen, 0).applyQuaternion(knQ).add(knP);
-    const ftQ = knQ.clone().multiply(rx(P.n["ankle" + s]));
+    const ftQ = footRotation(knQ, P.n["ankle" + s], P.n["ankleRoll" + s]);
     F["hip" + s + "P"] = hipP; F["hip" + s + "Q"] = hipQ; F["kn" + s + "P"] = knP; F["kn" + s + "Q"] = knQ; F["an" + s + "P"] = anP; F["ft" + s + "Q"] = ftQ;
   }
   return F;
@@ -147,18 +148,41 @@ export function solveLeg(hip, target, pole, L) {
   return { q: basisQuat(x, y, z), knee, reach: hip.clone().addScaledVector(dir, dc), stretched: d > dc + 1e-6 };
 }
 
+// Re-solve the knee after lifting a heel or a low edge. Keep x/z locked,
+// and never accumulate corrections across frames or mutate the authored pose.
+export function solveFoot(D, hip, goal, pole, groundK) {
+  const target = goal.pos.clone();
+  const load = (1 - groundK) * (1 - THREE.MathUtils.smoothstep(
+    target.y - goal.surface - D.ankleH, 0.025, 0.26));
+  let follow;
+  for (let pass = 0; ; pass++) {
+    const leg = solveLeg(hip, target, pole, D.legLen);
+    const shin = leg.q.clone().multiply(rx(leg.knee));
+    // Pitch has two inverse solutions. Near horizontal or inverted shins
+    // (rolls, falls, swimming) the closest branch flips. Fade to the keyed
+    // local ankle instead, without depending on the previous rendered frame.
+    const upright = 1 - 2 * (shin.x * shin.x + shin.z * shin.z);
+    const free = 0.45 * THREE.MathUtils.smoothstep(upright, -0.15, 0.55);
+    follow ??= THREE.MathUtils.lerp(free, 1, goal.w) * load;
+    const hinge = ankleForPitch(shin, goal.pitch);
+    const angle = THREE.MathUtils.lerp(goal.authored, hinge, follow);
+    const ankle = fitAnkle(D, shin, angle, load, goal.normal);
+    const lift = goal.surface + ankle.height - leg.reach.y;
+    if (lift < 0.00005 || pass === 12) return { ...leg, ...ankle };
+    target.y += lift;
+  }
+}
+
 /** Ankle hinge angle that gives the foot a wanted toe-down angle, for a shin with world orientation knQ. */
 export function ankleForPitch(knQ, pitch) {
   const yy = new V3(0, 1, 0).applyQuaternion(knQ).y;
   const zy = new V3(0, 0, 1).applyQuaternion(knQ).y;
   const R = Math.hypot(yy, zy);
   if (R < 1e-6) return 0;
-  const del = Math.atan2(yy, zy);
-  const ac = Math.acos(clamp(-Math.sin(pitch) / R, -1, 1));
-  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-  const a1 = wrap(ac - del);
-  const a2 = wrap(-ac - del);
-  return clamp(Math.abs(a1) <= Math.abs(a2) ? a1 : a2, -1.3, 1.4);
+  // Use the sole-down branch through horizontal. When inverted, blend
+  // towards neutral instead of switching between opposite hinge limits.
+  const angle = Math.atan2(zy, Math.max(0, yy)) + Math.asin(clamp(Math.sin(pitch) / R, -1, 1));
+  return clamp(angle, -1.3, 1.4) * THREE.MathUtils.smoothstep(yy, -0.65, 0);
 }
 
 /**

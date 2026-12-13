@@ -37,6 +37,13 @@ export function actZombie(pose, ev, member, t, chasing) {
   const weight = gaze?.weight ?? 0;
   const scan = !chasing && (manner === 3 || manner === 5) ? pulse * (manner === 3 ? 0.24 : 0.42) : 0;
   const strength = chasing ? 0.64 : 1;
+  // Independent weight transfer and arm carriage, without changing the planted stride.
+  const sway = Math.sin(t * (1.7 + member.seed) + member.seed * 31);
+  const drag = manner === 4 ? .28 : manner === 2 ? .18 : .06;
+  pose.spineRot[2] += side * (.025 + .035 * sway) * strength;
+  pose.upChestRot[1] += side * (.04 * pulse + drag * .26);
+  pose.shL[2] += .05 * sway + (side > 0 ? drag : 0);
+  pose.shR[2] -= .05 * sway + (side < 0 ? drag : 0);
   pose.spineRot[0] += pitch * strength;
   pose.upChestRot[2] += cant * side * 0.28 + (manner === 4 ? 0.05 * step : 0);
   pose.headRot[0] += strength * (pitch + 0.036 * pulse) - 0.30 * weight - (chasing ? 0.12 : 0);

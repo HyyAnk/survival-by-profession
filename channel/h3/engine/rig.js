@@ -300,11 +300,11 @@ export function applyPoseState(fig, s) {
 
   fig.hipL.rotation.set(s.hipL[0], s.hipL[1], s.hipL[2]);
   fig.kneeL.rotation.set(s.kneeL, 0, 0);
-  fig.ankleL.rotation.set(s.ankleL, 0, 0);
+  fig.ankleL.rotation.set(s.ankleL, 0, s.ankleRollL ?? 0);
 
   fig.hipR.rotation.set(s.hipR[0], s.hipR[1], s.hipR[2]);
   fig.kneeR.rotation.set(s.kneeR, 0, 0);
-  fig.ankleR.rotation.set(s.ankleR, 0, 0);
+  fig.ankleR.rotation.set(s.ankleR, 0, s.ankleRollR ?? 0);
 
   // rig3 contact shadow (contact-shadow.js): shaped by the pose itself; a state may still switch it off
   if (fig.shadow && s.shadowVisible != null) fig.shadow.visible = s.shadowVisible;

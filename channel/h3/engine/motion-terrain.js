@@ -565,7 +565,7 @@ function terrainGroundAt(terrain, x, z) {
 export function terrainRel(track, root, x, z, spread = 1) {
   const T = track.terrain;
   if (!T) return 0;
-  const fh = T.flights.length ? flightAt(T, x, z, spread > 1 ? 0.5 * (T.foot.fwd + T.foot.back) : 0) : null;
+  const fh = T.flights.length ? flightAt(T, x, z, spread > 1 ? T.foot.fwd : 0) : null;
   const sh = (T.slopes?.length || T.surfaceAt) ? terrainGroundAt(T, x, z) : null;
   const h = fh != null && sh != null ? Math.max(fh, sh) : (fh ?? sh);
   return h == null ? 0 : (h - (root.y || 0)) / track.dims.scale;

@@ -155,7 +155,8 @@ const zGutFold = fall({
   name: "z_gut_fold", label: "Zombie trúng bụng → gập người, khuỵu, ngã ngửa", dur: 1.6,
   fall: { dir: "back", zones: ["torso"], causes: ["shot", "melee"], ends: "supine", rank: { shot: 0, default: 3 } },
   root: [{ u: 0, z: 0 }, { u: 0.2, z: -0.16, ease: "out" }, { u: 0.55, z: -0.3 }, { u: 0.8, z: -0.5, ease: "out" }, { u: 1, z: -0.54, ease: "out" }],
-  contacts: { L: [[0, 0.12], [0.26, 0.5]], R: [[0, 0.5]] },
+  // Let the heels leave before the knees land, while the shins are still upright.
+  contacts: { L: [[0, 0.12], [0.26, 0.43]], R: [[0, 0.43]] },
   events: [{ u: 0.02, name: "hit" }, { u: 0.5, name: "knees_ground" }, { u: 0.78, name: "hit_ground" }],
   keys: [
     { u: 0, pose: { ...ZS, groundK: 0 } },

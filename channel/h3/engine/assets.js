@@ -1,4 +1,6 @@
 import * as THREE from "../vendor/three.module.js";
+import { crowdOutfits } from "./wardrobe-context.js";
+import { outfitLook } from "./wardrobe.js";
 import { GLTFLoader } from "../vendor/addons/loaders/GLTFLoader.js";
 
 /**
@@ -95,7 +97,8 @@ export function rigAssetsFor(castEntries, sceneSpec = null) {
       if (asset) names.add(asset);
     }
   };
-  for (const [, cfg] of castEntries) {
+  for (const [, actor] of [...castEntries,...crowdOutfits(sceneSpec?.crowds)]) {
+    const cfg = outfitLook(actor);
     want(cfg.hands);
     if (!cfg.zombie && !cfg.hands) {
       want("open");
@@ -106,9 +109,10 @@ export function rigAssetsFor(castEntries, sceneSpec = null) {
     if (cfg.backpack && PACK_ASSETS[cfg.pack]) names.add(PACK_ASSETS[cfg.pack]);
     for (const asset of WORN_ASSETS) if (cfg[asset]) names.add(asset);
     if (cfg.scarf && cfg.hoodie) names.add("scarf_hoodie"); // the wider winding that goes over the hood's collar
-    const long = cfg.sleeves === "long" && !cfg.zombie;
+    const torn = cfg.zombie && cfg.clothingDamage == null && !cfg.wardrobeEvents?.length;
+    const long = cfg.sleeves === "long" && !torn;
     for (const [key, assets] of Object.entries(GARMENT_ASSETS)) {
-      if (!cfg[key] || (cfg.zombie && key !== "hoodie")) continue;
+      if (!cfg[key] || (torn && key !== "hoodie")) continue;
       for (const asset of (long && LONG_SLEEVE_ASSETS[key]) || assets) names.add(asset);
     }
   }

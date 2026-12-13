@@ -1,5 +1,9 @@
 # H3 Zombie V3
 
+Xem [Tối ưu đám đông Z7–Z12](h3-zombie-performance.md) để chọn mức chi tiết và đọc số đo hiện tại.
+
+Xem [Trang phục và nhận diện zombie](h3-zombie-wardrobe.md) cho các bước Z6.1–Z6.8, gồm kiểu miệng, đồng phục, sự kiện mất phụ kiện và phân bổ vai theo phòng. Số đo ở trang này thuộc bản Z6 trước khi thêm trang phục theo địa điểm.
+
 H3 Film dùng chung rig D cho zombie có vai riêng và đám đông ở cự ly gần. Mục tiêu là giữ được nhân vật qua các lần đổi cỡ cảnh, đồng thời cho người xem nhận ra lúc zombie nghe động, đuổi theo hoặc ngừng hoạt động.
 
 ## Cách dùng trong cảnh

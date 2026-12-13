@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Box3, Scene, Vector3 } from "../../channel/h3/vendor/three.module.js";
+import { Box3, PerspectiveCamera, Scene, Vector3 } from "../../channel/h3/vendor/three.module.js";
 import { createFigure3, richFace } from "../../channel/h3/engine/rig3.js";
 import { createCrowdRenderer, crowdPose } from "../../channel/h3/engine/crowd.js";
 import { CS_IDLE, CS_COWER, CS_CHASE, CS_DEAD } from "../../channel/h3/engine/crowd-sim.js";
@@ -10,8 +10,11 @@ import { BEND_TARGETS } from "../../channel/h3/engine/skinmesh.js";
 test.before(() => {
   const ctx = { createRadialGradient: () => ({ addColorStop() {} }) };
   for (const key of ["beginPath", "closePath", "moveTo", "lineTo", "quadraticCurveTo", "ellipse",
-    "fill", "fillRect", "stroke", "clip", "save", "restore", "arc", "clearRect", "translate"]) ctx[key] = () => {};
-  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+    "fill", "fillRect", "stroke", "clip", "save", "restore", "arc", "clearRect", "translate", "rotate"]) ctx[key] = () => {};
+  globalThis.document = { createElement: () => {
+    const tiles = [];
+    return { tiles, getContext: () => ({ ...ctx, drawImage: image => tiles.push(image) }) };
+  } };
 });
 test.after(() => { delete globalThis.document; });
 
@@ -51,6 +54,30 @@ test("a turning, bending rig drives its vest and hair without changing the legac
   assert.equal(film.faceMat.map, richFace("dead_closed", false).map);
   film.setExpr("grim");
   assert.equal(film.faceMat.map, richFace("grim", false, null, 3, true).map);
+});
+
+test("an intact outfit has identical garment geometry across a turn and a new scene", () => {
+  const shared = { cinematic:true, actorId:"mira" };
+  const cfg = {outfit:"commuter",height:1.03,hair:"bob"};
+  const living = createFigure3(cfg, shared);
+  const turned = createFigure3({...cfg,zombie:true,turned:true}, shared);
+  for (const color of [0x575479,0x363546]) {
+    assert.equal(meshWith(living,color).geometry,meshWith(turned,color).geometry);
+  }
+  assert.equal(living.build,turned.build);
+  assert.equal(living.root.scale.x,turned.root.scale.x);
+});
+
+test("living and zombie faces lose glasses at the cue and restore them on rewind", () => {
+  for (const zombie of [true,false]) {
+    const f=createFigure3({zombie,glasses:"#563223",wardrobeEvents:[{at:2,lose:["glasses"]}]},{cinematic:true});
+    f.applyWardrobe(0);
+    const before=f.faceMat.map;
+    f.applyWardrobe(2);
+    assert.notEqual(f.faceMat.map,before);
+    f.applyWardrobe(1);
+    assert.equal(f.faceMat.map,before);
+  }
 });
 
 function crowdFixture(count) {
@@ -137,6 +164,58 @@ test("mid-tier bone rows match membership and distant closed eyes select the dar
   }
 });
 
+test("a camera pan does not pause the simulation, drop a distant fall or relight closed eyes", async () => {
+  const sim = crowdFixture(2);
+  const camera = new PerspectiveCamera(60,1,.05,100);
+  const read = sim.evalMember;
+  let calls = 0;
+  sim.evalMember = (i,t) => {
+    calls++;
+    return {...read(i,t),x:i,y:0,z:-60};
+  };
+  const group = await createCrowdRenderer({scene:new Scene(), cinematic:true, crowdSim:sim});
+  const show = t => group.apply(t,camera.position,camera,720);
+  show(0);
+  assert.equal(group.stats.tiny,2);
+  const head = group.instMeshes.headZombie;
+  const first = head.instanceMatrix.array.slice(0,16);
+  camera.rotation.y = Math.PI;
+  show(1);
+  assert.equal(group.stats.culled,2);
+  assert.equal(head.count,0);
+  camera.rotation.y = 0;
+  show(2);
+  assert.equal(group.stats.tiny,0);
+  assert.equal(group.instMeshes.torso.count,2);
+  assert.equal(head.geometry.attributes.aGlow.getX(0),0);
+  assert.ok(head.instanceMatrix.array[13] < .8);
+  show(0);
+  assert.deepEqual(head.instanceMatrix.array.slice(0,16),first);
+  assert.ok(head.geometry.attributes.aGlow.getX(0)>0);
+  assert.equal(calls,8);
+});
+
+test("one instanced face batch can display two expressions of the same jaw", async () => {
+  const sim = crowdFixture(2);
+  const scene = new Scene();
+  sim.members = sim.members.map(() => ({...sim.members[1],seed:.21,manner:2}));
+  const read = sim.evalMember;
+  sim.evalMember = (i,t) => ({...read(i,i===0?t:2-t),z:18});
+  const group = await createCrowdRenderer({scene,cinematic:true,crowdSim:sim});
+  const faces = scene.children.filter(m=>m.geometry?.attributes.aExpression);
+  assert.equal(faces.length,1);
+  const face = faces[0];
+  const readTiles = t => {
+    group.apply(t,new Vector3());
+    assert.equal(face.count,2);
+    return Array.from(face.geometry.attributes.aExpression.array);
+  };
+  const initial = readTiles(0);
+  assert.notEqual(initial[0],initial[1]);
+  assert.deepEqual(readTiles(2),[initial[1],initial[0]]);
+  assert.deepEqual(readTiles(0),initial);
+});
+
 test("mixed crowds change the displayed face and glow, including after slot reuse and reverse seeks", async () => {
   const scene = new Scene();
   const crowd = await createCrowdRenderer({ scene, cinematic: true, crowdSim: crowdFixture(96) });
@@ -149,11 +228,19 @@ test("mixed crowds change the displayed face and glow, including after slot reus
     assert.equal(midFaces.reduce((n, m) => n + m.count, 0), 4);
     for (const { fig, charMats } of crowd.nearPool) {
       const expr = t === 2 ? "dead_closed" : fig.isZombie ? (t ? "dead_chase" : "dead_idle") : (t ? "panic" : "focused");
-      const expected = richFace(expr, fig.isZombie, null, 0, true);
+      const expected = richFace(expr, fig.isZombie, null, 0, true, null, fig.isZombie ? 5 : null);
       assert.ok(charMats.includes(fig.faceMat));
       assert.equal(fig.faceMat.map, expected.map);
       if (fig.isZombie) assert.equal(fig.faceMat.emissiveMap, expected.glow);
-      assert.ok(midFaces.some(m => m.material.map === expected.map));
+      // Mid members 3 and 5 own different jaws from member 1 at the lens.
+      for (const jaw of fig.isZombie ? [0,1] : [null]) {
+        const mid = richFace(expr, fig.isZombie, null, 0, true, null, jaw);
+        assert.ok(midFaces.some(m => {
+          const tile = m.geometry.attributes.aExpression.getX(0);
+          return m.material.map.image.tiles[tile] === mid.map.image &&
+            (!fig.isZombie || m.material.emissiveMap.image.tiles[tile] === mid.glow.image);
+        }));
+      }
       // The same member uses the same cut and tint in the pooled and instanced tiers.
       const hair = meshWith(fig, fig.isZombie ? 0x928c81 : 0x4a3426);
       assert.ok(scene.children.some(m => m.userData.crowdUni &&

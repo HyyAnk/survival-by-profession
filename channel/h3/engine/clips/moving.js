@@ -843,7 +843,7 @@ function jumpUpS(u) {
   const fL = limb([{ a: 0, b: 0.36, p: SF.anL }, { a: 0.46, b: 0.46, p: [0.1, JU_H + 0.34, 0.6], via: [0.1, 0.78, 0.18] }, { a: 0.55, b: 1, p: up(SF.anL, 0.75) }], u);
   const fR = limb([{ a: 0, b: 0.36, p: SF.anR }, { a: 0.46, b: 0.46, p: [-0.1, JU_H + 0.32, 0.56], via: [-0.1, 0.76, 0.15] }, { a: 0.55, b: 1, p: up(SF.anR, 0.75) }], u);
   const pel = path([
-    [0, HS.pelvisPos], [0.3, [0, 0.58, -0.02]], [0.4, [0, 1.12, 0.2]], [0.46, [0, JU_H + 0.8, 0.42]], [0.55, [0, JU_H + 0.66, 0.74]],
+    [0, HS.pelvisPos], [0.3, [0, 0.58, -0.02]], [0.36, [0, 0.82, 0.07]], [0.4, [0, 1.12, 0.2]], [0.46, [0, JU_H + 0.8, 0.42]], [0.55, [0, JU_H + 0.66, 0.74]],
     [0.66, [0, JU_H + 0.52, 0.78]], [0.85, [0, JU_H + 0.78, 0.78]], [1, up(HS.pelvisPos, 0.78)],
   ], u);
   const crouch = path([[0, [0]], [0.3, [0.55]], [0.4, [0.05]], [0.48, [0.3]], [0.66, [0.55]], [0.85, [0.2]], [1, [0]]], u)[0];
@@ -855,7 +855,7 @@ function jumpUpS(u) {
     elL: -0.35 - 0.3 * arc(u, 0.25, 0.7), elR: -0.35 - 0.3 * arc(u, 0.25, 0.7),
   };
   const kp = [0, -0.2, 1]; // knees forward
-  return { pose, feet: { L: { p: toFig(fL, r), pitch: 0.3 * win(u, 0.39, 0.52, 0.03), pole: [0.15, -0.2, 1] }, R: { p: toFig(fR, r), pitch: 0.3 * win(u, 0.39, 0.52, 0.03), pole: [-0.15, -0.2, 1] } } };
+  return { pose, feet: { L: { p: toFig(fL, r), pitch: 0.38 * win(u, 0.365, 0.52, 0.045), pole: [0.15, -0.2, 1] }, R: { p: toFig(fR, r), pitch: 0.38 * win(u, 0.365, 0.52, 0.045), pole: [-0.15, -0.2, 1] } } };
 }
 const jumpUp = bakeIK({
   name: "jump_up", label: "Nhảy lên bục / gờ (co gối qua mép, tiếp đất trên cao)", kind: "oneshot", dur: 1.2, n: 48, root: JU_ROOT, rootY: JU_Y,

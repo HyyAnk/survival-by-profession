@@ -1,4 +1,6 @@
 import * as THREE from "../vendor/three.module.js";
+import { batchAttachments, expressionMaterial, uploadInstances } from "./crowd-batches.js";
+import { compileCrowdBones } from "./crowd-bones.js";
 import { applyPoseState } from "./rig.js";
 import { STREET_CUTS, zombieLook } from "./zombie-looks.js";
 import { fitCrowdExtremities } from "./crowd-rigid.js";
@@ -19,8 +21,7 @@ import { createInstancedContactShadow } from "./contact-shadow.js";
  *
  * Kept from the figure: skinned bodies + garments (bend-fold morphs are left out), rigid parts, vertex colours, the
  * soft material + rim, the dead's grey-green cracked head, glowing eyes, claws. Per instance: root transform
- * (position, yaw, height, crush), shirt + trouser colour (the marker-coloured materials), face expression (one face
- * mesh per expression), charring / embers (the LOD crowd's burn shader).
+ * (position, yaw, height, crush), shirt + trouser colour (the marker-coloured materials), face expression (shared expression atlas), charring / embers (the LOD crowd's burn shader).
  *
  * Seek-safe: everything is written from the member's state at t on every apply().
  */
@@ -45,7 +46,7 @@ export const CROWD_VARIANTS = {
 export const FILM_VARIANTS = {
   living: CROWD_VARIANTS.living,
   dead: Array.from({ length: STREET_CUTS }, (_, i) => ({
-    ...zombieLook(i, MARK_SHIRT), trousers: MARK_TROUSER, shoes: "#3d3129",
+    ...zombieLook(i, MARK_SHIRT), zMouth: i, trousers: MARK_TROUSER, shoes: "#3d3129",
   })),
 };
 export const CROWD_EXPRS = {
@@ -233,7 +234,7 @@ export function createInstancedCrowd({ scene, kind, max: total, shared, variants
       meshes.push(im);
       return im;
     };
-    for (const p of parts) {
+    for (const p of batchAttachments(parts)) {
       const srcMats = Array.isArray(p.mesh.material) ? p.mesh.material : [p.mesh.material];
       let tintAttr = null;
       const mats = srcMats.map((sm, k) => {
@@ -251,32 +252,23 @@ export function createInstancedCrowd({ scene, kind, max: total, shared, variants
       makeIM(p.mesh, mats.length === 1 ? mats[0] : mats, body, p.skin ? p.base : 0, p.skin ? -1 : p.bone, tintAttr);
     }
 
-    // one face per expression (the face texture is the expression)
-    const faces = [];
+    let expression = null;
     if (faceMesh) {
-      for (const e of exprs) {
-        fig.setExpr(e);
-        const src = fig.faceMat;
-        const snap = src.clone();
-        snap.map = src.map;
-        if (src.emissiveMap) snap.emissiveMap = src.emissiveMap;
-        const inst = mkInst();
-        const uni = { uBones: { value: tex }, uBase: { value: 0 }, uRigid: { value: faceBone } };
-        const cm = crowdMaterial(snap, uni, { CROWD_RIGID: 1 }, `face_${e}`);
-        const im = makeIM(faceMesh, cm, inst, 0, faceBone, null);
-        im.castShadow = false;
-        faces.push({ expr: e, im, inst, n: 0 });
-      }
-      fig.setExpr(exprs[0]);
+      expression = new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
+      const uni = { uBones: { value: tex }, uBase: { value: 0 }, uRigid: { value: faceBone } };
+      const cm = crowdMaterial(expressionMaterial(fig, exprs), uni, { CROWD_RIGID: 1 }, "face_atlas");
+      const im = makeIM(faceMesh, cm, body, 0, faceBone, null);
+      im.geometry.setAttribute("aExpression", expression);
+      im.castShadow = false;
     }
 
-    return { fig, root, baseScale, nB, data, tex, max, skels, rigid, body, tintS, tintT, tintScale, meshes, faces, n: 0 };
+    const writeBones = compileCrowdBones(fig, parts, skels, rigid);
+    return { fig, baseScale, nB, data, tex, max, writeBones, body, tintS, tintT, tintScale, meshes, expression, n: 0 };
   });
 
   // the members' contact shadows: the same look as a full figure's (contact-shadow.js), one instanced quad each
   const active = variants.filter(Boolean);
   const contact = createInstancedContactShadow(scene, total);
-  const _inv = new THREE.Matrix4(), _a = new THREE.Matrix4(), _k = new THREE.Matrix4(), _bm = new THREE.Matrix4();
   const _c = new THREE.Color();
   const POSE = {
     pelvisPos: [0, 0, 0], pelvisRot: null, lowSpineRot: null, upChestRot: null, headRot: null,
@@ -289,7 +281,7 @@ export function createInstancedCrowd({ scene, kind, max: total, shared, variants
     baseScale: (vi) => variants[vi].baseScale,
     begin() {
       contact.begin();
-      for (const V of active) { V.n = 0; for (const f of V.faces) f.n = 0; }
+      for (const V of active) V.n = 0;
     },
     /**
      * @param vi        variant index
@@ -311,25 +303,9 @@ export function createInstancedCrowd({ scene, kind, max: total, shared, variants
       POSE.shL = pose.shL; POSE.elL = pose.elL; POSE.shR = pose.shR; POSE.elR = pose.elR;
       POSE.hipL = pose.hipL; POSE.kneeL = pose.kneeL; POSE.hipR = pose.hipR; POSE.kneeR = pose.kneeR;
       POSE.ankleL = pose.ankleL ?? 0; POSE.ankleR = pose.ankleR ?? 0;
+      POSE.ankleRollL = pose.ankleRollL ?? 0; POSE.ankleRollR = pose.ankleRollR ?? 0;
       applyPoseState(V.fig, POSE);
-      V.root.updateMatrixWorld(true);
-      _inv.copy(V.root.matrixWorld).invert();
-      const rowOff = j * V.nB * 16;
-      for (const [skel, S] of V.skels) {
-        skel.update();
-        const mesh = S.mesh;
-        _a.multiplyMatrices(_inv, mesh.matrixWorld).multiply(mesh.bindMatrixInverse);
-        const bm = skel.boneMatrices;
-        for (let b = 0; b < skel.bones.length; b++) {
-          _bm.fromArray(bm, b * 16);
-          _k.multiplyMatrices(_a, _bm).multiply(mesh.bindMatrix);
-          _k.toArray(V.data, rowOff + (S.base + b) * 16);
-        }
-      }
-      for (const [mesh, b] of V.rigid) {
-        _k.multiplyMatrices(_inv, mesh.matrixWorld);
-        _k.toArray(V.data, rowOff + b * 16);
-      }
+      V.writeBones(V.data, j * V.nB * 16);
       contact.add(V.fig, rootM, Math.hypot(rootM.elements[0], rootM.elements[1], rootM.elements[2]));
       rootM.toArray(V.body.mat.array, j * 16);
       V.body.row.array[j] = j;
@@ -339,28 +315,21 @@ export function createInstancedCrowd({ scene, kind, max: total, shared, variants
       V.tintS.array[j * 3] = _c.r; V.tintS.array[j * 3 + 1] = _c.g; V.tintS.array[j * 3 + 2] = _c.b;
       _c.set(trousers).multiplyScalar(V.tintScale.trousers);
       V.tintT.array[j * 3] = _c.r; V.tintT.array[j * 3 + 1] = _c.g; V.tintT.array[j * 3 + 2] = _c.b;
-      const F = V.faces.find((f) => f.expr === expr) || V.faces[0];
-      if (F) {
-        const k = F.n++;
-        rootM.toArray(F.inst.mat.array, k * 16);
-        F.inst.row.array[k] = j;
-        F.inst.char.array[k * 2] = charAmt;
-        F.inst.char.array[k * 2 + 1] = emberAmt;
-      }
+      if (V.expression) V.expression.setX(j, Math.max(0, exprs.indexOf(expr)));
       return true;
     },
     end() {
       contact.end();
       for (const V of active) {
         for (const im of V.meshes) {
-          const face = V.faces.find((f) => f.im === im);
-          im.count = face ? face.n : V.n;
-          im.visible = im.count > 0;
+          im.count = V.n;
+          im.visible = V.n > 0;
         }
         if (!V.n) continue;
-        for (const a of [V.body.mat, V.body.row, V.body.char, V.tintS, V.tintT]) a.needsUpdate = true;
-        for (const f of V.faces) if (f.n) for (const a of [f.inst.mat, f.inst.row, f.inst.char]) a.needsUpdate = true;
-        if (V.n) V.tex.needsUpdate = true;
+        for (const a of [V.body.mat, V.body.row, V.body.char, V.tintS, V.tintT, V.expression]) {
+          if (a) uploadInstances(a, V.n);
+        }
+        V.tex.needsUpdate = true;
       }
     },
     meshes: () => active.flatMap((V) => V.meshes),

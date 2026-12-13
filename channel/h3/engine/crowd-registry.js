@@ -31,6 +31,7 @@ mat4 crowdBone(float b) {
 }
 mat4 crowdSkin() {
 #ifdef CROWD_SKIN
+  if (skinWeight.x == 1.0) return crowdBone(uBase + skinIndex.x);
   return crowdBone(uBase + skinIndex.x) * skinWeight.x + crowdBone(uBase + skinIndex.y) * skinWeight.y
        + crowdBone(uBase + skinIndex.z) * skinWeight.z + crowdBone(uBase + skinIndex.w) * skinWeight.w;
 #else

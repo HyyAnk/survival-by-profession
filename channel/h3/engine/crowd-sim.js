@@ -1,3 +1,5 @@
+import { memberLook, separateLooks } from "./crowd-wardrobe.js";
+import { dressMember } from "./wardrobe-context.js";
 import { bearingAt, zombieManner } from "./zombie-acting.js";
 import { variantIndex } from "./crowd-identity.js";
 import { STREET_CUTS, zombieLook, ZOMBIE_SHIRTS } from "./zombie-looks.js";
@@ -414,7 +416,7 @@ function generateMembers(crowd, idxOffset, solids, rnd) {
     const sidePref = rnd() < 0.5 ? 1 : -1;
     // each body its own pace (the same draw as before, a wider spread): the living 0.88–1.10, the dead 0.80–1.12
     const spreadU = rnd();
-    return {
+    return dressMember({
       idx: idxOffset + i,
       localIdx: i,
       crowdId: crowd.id,
@@ -449,7 +451,7 @@ function generateMembers(crowd, idxOffset, solids, rnd) {
       promoteAt: null,
       promoteActor: null,
       promoteGuideDur: 0.65,
-    };
+    }, crowd, ov);
   };
 
   if (Array.isArray(crowd.members)) {
@@ -953,6 +955,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         }
       }
     }
+    separateLooks(list);
     members.push(...list);
   });
   const N = members.length;
@@ -2277,8 +2280,8 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       crowdId: m.crowdId,
       memberIdx: m.idx,
       localIdx: m.localIdx,
-      look: m.actorLook ? { ...m.actorLook } : m.living ? null : {
-        ...zombieLook(variantIndex(m, STREET_CUTS), m.shirt), trousers: m.trousers, shoes: "#3d3129", height: m.height,
+      look: m.actorLook ? { ...m.actorLook } : m.outfit ? memberLook(m) : m.living ? null : {
+        ...zombieLook(variantIndex(m, STREET_CUTS), m.shirt), zMouth:variantIndex(m, STREET_CUTS), trousers: m.trousers, shoes: "#3d3129", height: m.height,
       },
       at: m.promoteAt,
       x: ev.x,

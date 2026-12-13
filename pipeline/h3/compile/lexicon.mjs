@@ -1,6 +1,8 @@
 // S3 compiler — words → engine names: a character's `look` → rig D cast keys, a narration verb → a motion-core clip.
 // What a line asks for and the table does not have goes to the compile report's gaps (like Đ6 `needs`), never guessed silently.
 
+import { outfitFromWords } from "./wardrobe-words.mjs";
+import { TOPS, OUTFITS, outfitLook } from "../../../channel/h3/engine/wardrobe.js";
 import { completeZombieLook } from "../../../channel/h3/engine/zombie-looks.js";
 
 const COLOURS = {
@@ -17,14 +19,25 @@ const colourIn = (s, def) => {
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
 
 /** `look` text → rig D cast keys + the words it could not place. Never a beard on the protagonist (owner 2026-10-21). */
-export function castFromLook(id, look, { female = false, protagonist = false, zombie = false } = {}) {
+export function castFromLook(id, look, { female = false, protagonist = false, zombie = false, outfit = null } = {}) {
   const out = {}, missed = [];
   const parts = String(look || "").split(/\s*[,;]\s*|\s+and\s+/i).map((s) => s.trim()).filter(Boolean);
   for (const p of parts) {
     const s = p.toLowerCase();
+    const profession = outfitFromWords(s);
+    if (profession) {
+      outfit = profession;
+      const top = TOPS.find(k => OUTFITS[outfit][k]);
+      const colour = colourIn(s, null);
+      if (colour) {
+        out[top] = colour;
+        if (outfit === "nurse" || outfit === "medic") out.trousers = colour;
+      }
+      continue;
+    }
     if (/hair|crop|buzz|bob|ponytail|bun|curl|braid|plait|bald|shaved head/.test(s)) {
       const style = /buzz|shaved/.test(s) ? "crop" : /swept|crop/.test(s) && /grey|blonde|silver/.test(s) ? "swept_crop" : /crop|short/.test(s) ? "crop" : /bob/.test(s) ? "bob" : /ponytail/.test(s) ? "ponytail" : /braid|plait/.test(s) ? "braid" : /curl/.test(s) ? "curly_bun" : /bun/.test(s) ? "curly_bun" : /long/.test(s) ? "long" : /messy|shaggy/.test(s) ? "shaggy" : /bald/.test(s) ? null : "crop";
-      if (style || zombie) out.hair = zombie && /buzz|shaved/.test(s) ? "buzz" : style;
+      if (style || zombie || /bald/.test(s)) out.hair = zombie && /buzz|shaved/.test(s) ? "buzz" : style;
       const col = Object.keys(HAIR_COL).sort((a, b) => b.length - a.length).find((k) => s.includes(k));
       if (col) out.hairColor = HAIR_COL[col];
       continue;
@@ -51,9 +64,10 @@ export function castFromLook(id, look, { female = false, protagonist = false, zo
     if (/backpack|rucksack/.test(s)) { out.backpack = colourIn(s, "#3b5a3a"); continue; }
     missed.push(p);
   }
+  if (outfit) Object.assign(out, outfitLook({outfit,...out}));
   if (zombie) return { keys: completeZombieLook(id, out, female), missed };
-  if (!out.shirt && !out.overalls && !out.hoodie && !out.suit && !out.dress) out.shirt = "#3d4652";
-  if (!out.hair && !out.helmet && !out.hardhat && !out.peakedCap && !out.beanie && !out.cap) {
+  if (!outfit && !out.shirt && !out.overalls && !out.hoodie && !out.suit && !out.dress) out.shirt = "#3d4652";
+  if (!("hair" in out) && !out.helmet && !out.hardhat && !out.peakedCap && !out.beanie && !out.cap) {
     // women get hair even when the look omits it (owner 2026-10-17); everyone else a short crop
     out.hair = female ? ["bob", "ponytail", "curly_bun", "braid"][Math.floor(hash(id) * 4)] : "crop";
   }

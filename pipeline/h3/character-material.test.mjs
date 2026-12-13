@@ -44,7 +44,7 @@ function faceCanvas(t) {
   const previous = globalThis.document;
   const ctx = { createRadialGradient: () => ({ addColorStop() {} }) };
   for (const key of ["beginPath", "closePath", "moveTo", "lineTo", "quadraticCurveTo", "ellipse",
-    "fill", "fillRect", "stroke", "clip", "save", "restore", "arc", "clearRect"]) ctx[key] = () => {};
+    "fill", "fillRect", "stroke", "clip", "save", "restore", "arc", "drawImage", "clearRect"]) ctx[key] = () => {};
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
   t.after(() => {
     if (previous === undefined) delete globalThis.document;

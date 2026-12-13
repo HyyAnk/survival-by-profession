@@ -1,5 +1,8 @@
+import { STREET_CUTS } from "./zombie-looks.js";
+
 // Resolve once at casting time. Camera distance and allocation order never select a look.
 export function variantIndex(member, count) {
+  if (member.streetCut != null && count === STREET_CUTS) return member.streetCut;
   if (member.crowdId == null || member.localIdx == null) return Math.floor((member.seed ?? 0) * 997) % count;
   let hash = 2166136261;
   for (const ch of String(member.crowdId) + "/" + member.localIdx) {

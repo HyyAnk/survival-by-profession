@@ -6,6 +6,8 @@ import { checkReachPath, reachPoint } from "./reach-path.js";
 import { planTurns, turnStep } from "./turn-steps.js";
 import { contactAllowance, nearbySolids } from "./contact-shells.js";
 import { clearHands } from "./contact-hands.js";
+import { footRotation, soleHeight } from "./foot-contact.js";
+import { relaxWrists } from "./arm-joints.js";
 import { contactFrame } from "./contact-frame.js";
 import {
   clamp, lerp, frac, smooth01, getClip, clipNames, sampleClip, clipContact, clipRoot, clipTag,
@@ -22,7 +24,7 @@ import { machineFrame } from "./machine.js"; // (the press line that catches peo
 import { hitStopView, eventsToReal, segTau, segTimeAt, blowWeight, hitStopFor, attackLayout, TEMPO, HITSTOP_DEFAULT } from "./hitstop.js"; // (system pass: hit-stop + blow tempo)
 import { combatOf, levelPool, assertZombieMove, assertZombieTraversal } from "./combat-levels.js"; // (system pass: combat levels, ZOMBIE_MARTIAL, ZOMBIE_LADDER)
 import { aimGait, WELD_HEAD } from "./clips/firefight.js"; // (wave 2: the gait for a travel angle while the body faces elsewhere)
-import { fkPose, footPitchYaw, ankleFloorHeight, solveLeg, ankleForPitch, solveArm, bodyClearance } from "./motion-ik.js";
+import { fkPose, footPitchYaw, ankleFloorHeight, solveLeg, solveFoot, solveArm, bodyClearance } from "./motion-ik.js";
 import { rideFilter, settleRides, rideAttach } from "./motion-carry.js"; // (wave 4: one body carried by another — `motion.ride`)
 import { terrainSegs, terrainTrack, terrainRel, terrainPitch } from "./motion-terrain.js"; // (wave 5: stairs, ladders, ropes, walls, slopes, jumps, water, grips)
 import { expandBoards, releaseBoardLimbs } from "./motion-board.js"; // (wave 6b: getting in / out of a vehicle — `motion.board` / `motion.alight`; wave 6d: release grips)
@@ -1296,6 +1298,10 @@ function evalTrackNow(track, t, opt) {
     const hp = prev ? heightAt(prev.x, prev.z) : 0;
     if (prev && (t <= prev.tb || !next)) return { base: hp * on, bump: 0, on };
     const hn = next ? heightAt(next.x, next.z) : 0;
+    if (!prev && track.terrain?.flights.length) {
+      const at = toWorld(root, D, F["an" + foot + "P"]);
+      return { base: lerp(heightAt(at.x, at.z), hn, on), bump: 0, on: 1 };
+    }
     if (!prev) return { base: hn * on, bump: 0, on };
     const s = clamp((t - prev.tb) / Math.max(1e-4, next.ta - prev.tb), 0, 1);
     // on the way from one stand to the next the foot is carried over whatever lies between them
@@ -1438,13 +1444,14 @@ function evalTrackNow(track, t, opt) {
   for (const foot of ["L", "R"]) {
     const free = F["an" + foot + "P"];
     const py = footPitchYaw(F["ft" + foot + "Q"]);
-    const goal = { pos: free.clone(), pitch: py.pitch, yawAdd: 0, w: 0 };
+    const goal = { pos: free.clone(), pitch: py.pitch, yawAdd: 0, w: 0, authored: P.n["ankle" + foot] };
     // (a foot on its way onto / off a body on the ground is carried up and over its edge)
     // (the hips carried it half of the way already — step 1a)
     goal.pos.y += (ground[foot].base + ground[foot].bump - 0.5 * (ground.L.base + ground.R.base)) * (1 - gk);
     if (gk < 1) {
       const kf = Z_AXIS.clone().applyQuaternion(F["hip" + foot + "Q"]);
-      const yawFree = root.yaw + (py.flat > 0.35 ? py.yaw : Math.atan2(kf.x, kf.z));
+      const kneeYaw = Math.atan2(kf.x, kf.z);
+      const yawFree = root.yaw + kneeYaw + wrapPi(py.yaw - kneeYaw) * smooth01((py.flat - 0.1) / 0.55);
       for (const { I, J, s, w: w0 } of lockAt(track, foot, t)) {
         const w = w0 * (1 - gk);
         if (J) {
@@ -1465,8 +1472,10 @@ function evalTrackNow(track, t, opt) {
         const a = toFigure(root, D, new V3(I.x, 0, I.z));
         // on the way between two spots the foot is carried, not dragged
         const lift = Math.min(0.07, Math.hypot(goal.pos.x - a.x, goal.pos.z - a.z) * 0.3) * 4 * w * (1 - w);
-        goal.pos.x = lerp(goal.pos.x, a.x, w);
-        goal.pos.z = lerp(goal.pos.z, a.z, w);
+        // Move over the tread before lowering the heel past the previous step.
+        const across = track.terrain?.flights.length ? smooth01(w / 0.78) : w;
+        goal.pos.x = lerp(goal.pos.x, a.x, across);
+        goal.pos.z = lerp(goal.pos.z, a.z, across);
         goal.pos.y = lerp(goal.pos.y, D.ankleH + heightAt(I.x, I.z), w) + lift;
         const spI = terr ? terrainPitch(track, I.x, I.z, I.yaw) : 0;
         goal.pitch = lerp(goal.pitch, spI, w);
@@ -1506,12 +1515,25 @@ function evalTrackNow(track, t, opt) {
       goal.w = Math.max(goal.w,w);
       if (w > .5) goal.stepping = pivot.swing;
     }
-    let floor = lerp(ankleFloorHeight(D, goal.pitch), D.ankleH * 0.9, gk);
-    if (P._rideFloor != null) floor += P._rideFloor;
+    goal.surface = P._rideFloor ?? 0;
     if ((under.length || terr) && gk < 1) {
       const wp = toWorld(root, D, goal.pos);
-      floor += heightAt(wp.x, wp.z, 1.8) * (1 - gk) * ground[foot].on * (1 - falling);
+      const on = (1 - gk) * (1 - falling);
+      // Tread locks already include the complete shoe. Fade out the swing's
+      // riser clearance on landing or it lifts a planted heel one step too high.
+      const swingFloor = heightAt(wp.x, wp.z, 1.8);
+      const localFloor = track.terrain?.flights.length && !goal.stepping
+        ? lerp(swingFloor, heightAt(wp.x, wp.z), smooth01((goal.w - 0.65) / 0.35))
+        : swingFloor;
+      goal.surface += localFloor * (track.terrain?.flights.length ? 1 : ground[foot].on) * on;
+      if (terr && on > 0 && P._rideFloor == null && (track.terrain.slopes?.length || track.terrain.surfaceAt)) {
+        // A long swing may be outside both lock windows. The ramp is still solid.
+        goal.surface = Math.max(goal.surface, terrainRel(track, root, wp.x, wp.z) * on);
+        const slope = yaw => Math.tan(terrainPitch(track, wp.x, wp.z, yaw + root.yaw)) * on;
+        goal.normal = new V3(slope(Math.PI / 2), 1, slope(0));
+      }
     }
+    const floor = goal.surface + (goal.normal ? D.ankleH : lerp(ankleFloorHeight(D, goal.pitch), D.ankleH * 0.9, gk));
     if (goal.pos.y < floor) goal.pos.y = floor;
     goals[foot] = goal;
   }
@@ -1538,10 +1560,11 @@ function evalTrackNow(track, t, opt) {
     const hipQ0 = F["hip" + foot + "Q"];
     const pole = Z_AXIS.clone().applyQuaternion(hipQ0);
     if (g.yawAdd !== 0) pole.applyAxisAngle(Y_AXIS, g.yawAdd);
-    const sol = solveLeg(F["hip" + foot + "P"], g.pos, pole, D.legLen);
+    const sol = solveFoot(D, F["hip" + foot + "P"], g, pole, gk);
     P.q["hip" + foot] = pelvisInv.clone().multiply(sol.q);
     P.n["knee" + foot] = sol.knee;
-    P.n["ankle" + foot] = ankleForPitch(sol.q.clone().multiply(rx(sol.knee)), g.pitch);
+    P.n["ankle" + foot] = sol.angle;
+    P.n["ankleRoll" + foot] = sol.roll;
     feet[foot] = { planted: g.w > 0.5 && !g.stepping, w: g.stepping ? 0.5 : g.w, stepping: !!g.stepping };
   }
 
@@ -1859,7 +1882,7 @@ function evalTrackNow(track, t, opt) {
       const wpFoot = toWorld(root, D, F["an" + s + "P"]);
       floorOff = Math.min(0, terrainRel(track, root, wpFoot.x, wpFoot.z));
     }
-    const leg = clampChain(F["hip" + s + "P"], F["hip" + s + "Q"], P.n["knee" + s], D.legLen, D.legLen, D.limbR + floorOff, D.ankleH * 0.9 + floorOff);
+    const leg = clearSole(F, P, D, s, floorOff, goals[s]);
     if (leg) {
       P.q["hip" + s] = F.pelvisQ.clone().invert().multiply(leg.q);
       P.n["knee" + s] = leg.hinge;
@@ -1908,6 +1931,7 @@ function evalTrackNow(track, t, opt) {
     expr = near && Math.sin(t * 21 + track.seed) < 0 ? "bite_snap" : "bite_open";
   }
   if (reachHands) hands = { ...(typeof hands === "string" ? { L: hands, R: hands } : hands || {}), ...reachHands };
+  if (!weapon && !prop) relaxWrists(P, hands, reaching, track.zombie);
   if (track.spec.solidContacts && !opt.noReach)
     clearHands(track, root, P, fkPose(P,D), bodies, reaching, hands,
       {boxes:nearbySolids(track.solidsAt?.(t),root,1.75*D.scale)});
@@ -2133,6 +2157,23 @@ function clampChain(rootP, q1, hinge, L1, L2, r1, r2, bend = Math.sign(hinge) ||
   }
   return changed ? { q, hinge } : null;
 }
+// A knee raised off the floor by clampChain also rotates the toe. Recheck
+// that edge without re-solving the knee pole or touching explicit foot reaches.
+function clearSole(F, P, D, s, floor, goal) {
+  const hip = F["hip" + s + "P"];
+  let q = F["hip" + s + "Q"], hinge = P.n["knee" + s], result = null;
+  let foot = F["ft" + s + "Q"];
+  for (let pass = 0; pass < 5; pass++) {
+    const clearance = Math.max(floor + D.ankleH * 0.9, goal.surface + soleHeight(D, foot, goal.normal) - 0.0001);
+    const leg = clampChain(hip, q, hinge, D.legLen, D.legLen, D.limbR + floor, clearance);
+    if (!leg) break;
+    result = leg;
+    ({ q, hinge } = leg);
+    foot = footRotation(q.clone().multiply(rx(hinge)), P.n["ankle" + s], P.n["ankleRoll" + s]);
+  }
+  return result;
+}
+
 /** The hinge (bent further, never through straight) that brings the end joint of a chain up to height r2 — null if none. */
 function foldHinge(q, mid, hinge, L2, r2, bend) {
   const endY = (h) => mid.y + new V3(0, -L2, 0).applyQuaternion(q.clone().multiply(rx(h))).y;
@@ -2252,8 +2293,8 @@ export function applyTrackResult(fig, res) {
   fig.hipR.quaternion.copy(P.q.hipR);
   fig.kneeL.rotation.set(P.n.kneeL, 0, 0);
   fig.kneeR.rotation.set(P.n.kneeR, 0, 0);
-  fig.ankleL.rotation.set(P.n.ankleL, 0, 0);
-  fig.ankleR.rotation.set(P.n.ankleR, 0, 0);
+  fig.ankleL.rotation.set(P.n.ankleL, 0, P.n.ankleRollL ?? 0);
+  fig.ankleR.rotation.set(P.n.ankleR, 0, P.n.ankleRollR ?? 0);
   // the contact shadow (contact-shadow.js) reads the posed body itself; it is left out on a ladder / rope / in the water
   fig.shadow.visible = true;
   const lead = res.clip ? getClip(res.clip) : null;

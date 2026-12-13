@@ -5,6 +5,13 @@ import { APOSE, skinGeometry, skinAssetGeometry, garmentHems } from "./skinmesh.
 import { rigAsset, rigAssetMeshes, HAND_SHAPE_ASSETS, CLAW_SHAPE_ASSETS } from "./assets.js";
 import { buildHair3, buildVeil3, filmHairCap } from "./hair3.js";
 import { characterBuild, fitBuild } from "./character-build.js";
+import { fittedShoe } from "./shoe-skin.js";
+import { SHOE } from "./foot-contact.js";
+import { cuffRotation, shoulderGirdle } from "./arm-joints.js";
+import { clothingTrack } from "./wardrobe-state.js";
+import { tailor } from "./wardrobe-trim.js";
+import { outfitLook } from "./wardrobe.js";
+import { drawZombieMouth, mouthIndex } from "./zombie-mouth.js";
 import { ZOMBIE_SKINS } from "./zombie-looks.js";
 import { createPortrait } from "./portrait-detail.js";
 import { filmExpression } from "./character-expression.js";
@@ -680,14 +687,15 @@ const Z_MOUTH = { dead_snarl: 46, bite_open: 100, bite: 72, bite_snap: 24, dead_
 /** → { map, glow } — glow (emissive) only for the dead.
  *  talk 0–3 (speech.js, owner 2026-12-10 dialogue pass): the mouth opens that far while the brows, lids and eyes stay the
  *  expression's — talking never flips the whole face. 0 = the expression's own mouth. The living only. */
-function richFace(expr, isZombie, glasses = null, talk = 0, cinematic = false, dynamic = null) {
+function richFace(expr, isZombie, glasses = null, talk = 0, cinematic = false, dynamic = null, mouth = null) {
   // glasses (cast `glasses: "#hex"`): drawn ON the face, so they slide with the features — a 3-D frame would
   // stay put on the head while the eyes move toward the camera. The dead keep theirs, knocked askew.
   const silent = isZombie || (cinematic && expr === "dead_closed");
   const tk = silent ? 0 : Math.max(0, Math.min(3, Math.round(talk || 0)));
   const film = dynamic?.paint ?? (cinematic && filmExpression(expr, isZombie, tk));
   const draw = (key, make) => dynamic ? make() : cached(FACES, key, make);
-  return draw(`rich_${film ? "film_" : ""}${isZombie ? "z" : "h"}_${expr}${glasses ? `_g${glasses}` : ""}${tk ? `_t${tk}` : ""}`, () => {
+  const jaw = cinematic && isZombie ? mouthIndex(mouth) : null;
+  return draw(`rich_${jaw === null ? "" : "jaw" + jaw + "_"}${film ? "film_" : ""}${isZombie ? "z" : "h"}_${expr}${glasses ? `_g${glasses}` : ""}${tk ? `_t${tk}` : ""}`, () => {
     const mk = () => {
       const c = document.createElement("canvas");
       c.width = 512;
@@ -775,7 +783,9 @@ function richFace(expr, isZombie, glasses = null, talk = 0, cinematic = false, d
         const [b0, b1] = film?.brow ?? [ry + 22, ry * 0.25 + 12];
         stroke(cx + side * 46, cy - b0, cx - side * 44, cy - b1, 24, "#2a2623");
       }
-      {
+      if (jaw !== null) {
+        drawZombieMouth(ctx, jaw, film?.jawWidth ?? 60, closed ? 38 : film?.jawHeight ?? Z_MOUTH[expr] ?? 42);
+      } else {
         // down (eyes closed): the toothed mouth stays, a little slack — never a round "o" (owner 2026-12-08)
         const h = closed ? 38 : film?.jawHeight ?? Z_MOUTH[expr] ?? 42;
         const w = film?.jawWidth ?? 60;
@@ -1130,9 +1140,12 @@ function addHood(upperChest, V, mat) {
 // createFigure3 — same contract as rig.js createFigure
 // ---------------------------------------------------------------------------
 export function createFigure3(cfg, shared) {
+  cfg = outfitLook(cfg);
   const vk = "d";   // the only variant (A / B / C and rig v2 removed 2026-12-10)
   const V = RIG3_VARIANTS[vk];
   const isZombie = !!cfg.zombie;
+  const clothes = clothingTrack(cfg);
+  const ragged = isZombie && cfg.clothingDamage == null && !cfg.wardrobeEvents?.length;
   const tone = isZombie && shared.cinematic && Number.isInteger(cfg.zTone) ? ZOMBIE_SKINS[cfg.zTone] : null;
   const flesh = tone ?? V.zSkin;
   const height = cfg.height ?? 1.0;
@@ -1147,7 +1160,7 @@ export function createFigure3(cfg, shared) {
     : (hex, extra = {}) => new THREE.MeshToonMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.14, gradientMap: grad, ...extra });
   // a skirt that hangs free of the legs: robe, dress, and the sculpted coat of the living (the field-made coat —
   // the dead's, or when the model is missing — is a tongue between the legs)
-  const freeSkirt = cfg.robe ? "robe" : cfg.dress ? "dress" : cfg.coat && vk === "d" && !isZombie && rigAsset("coat") ? "coat" : null;
+  const freeSkirt = cfg.robe ? "robe" : cfg.dress ? "dress" : cfg.coat && vk === "d" && !ragged && rigAsset("coat") ? "coat" : null;
   // … the legs inside it are drawn a little deeper than they are (softMat `sink`)
   const sink = freeSkirt && V.sdf ? { sink: [garmentHems(V)[freeSkirt] - 0.05, garmentHems(V)[freeSkirt] + 0.01, 0.1] } : {};
   const inkMat = cached(MAT, `ink_${materialKey}_${soft && isZombie ? "z" : "h"}_${cfg.body ?? ""}${sink.sink ? `_sink${sink.sink[0]}` : ""}`, () =>
@@ -1209,20 +1222,25 @@ export function createFigure3(cfg, shared) {
   root.updateMatrixWorld(true);
   // half-rotation helpers (bones 12–15, used by the one-piece skins): each follows its joint half-way, so the
   // skin of a shoulder / hip turns in two steps and keeps its volume when the limb swings far
-  const halfJoint = (parent, joint) => {
+  const halfJoint = (parent, joint, rotate = null) => {
     const h = new THREE.Object3D();
     parent.add(h);
     h.updateMatrix = function () {
       this.position.copy(joint.position);
-      this.quaternion.slerpQuaternions(_restQ, joint.quaternion, 0.5);
+      if (rotate) rotate(joint.quaternion, this.quaternion, this.position);
+      else this.quaternion.slerpQuaternions(_restQ, joint.quaternion, 0.5);
       this.matrix.compose(this.position, this.quaternion, this.scale);
       this.matrixWorldNeedsUpdate = true;
     };
     return h;
   };
+  // At an inverted joint the shortest half-turn changes sides. Fade
+  // toward the parent there, independently of seek order.
+  const bisector = (q, out) => out.slerpQuaternions(_restQ, q, 0.5 * smooth(0, 0.23, Math.abs(q.w)));
   const bones = [
     pelvis, lowerSpine, upperChest, neckBase, shoulderL, elbowL, shoulderR, elbowR, hipL, kneeL, hipR, kneeR,
-    halfJoint(upperChest, shoulderL), halfJoint(upperChest, shoulderR), halfJoint(pelvis, hipL), halfJoint(pelvis, hipR),
+    halfJoint(upperChest, shoulderL, shoulderGirdle(APOSE.shZ)), halfJoint(upperChest, shoulderR, shoulderGirdle(-APOSE.shZ)),
+    halfJoint(pelvis, hipL, bisector), halfJoint(pelvis, hipR, bisector),
   ];
   const skeleton = new THREE.Skeleton(bones);
   // skirt helpers (bones 16–23, used by a garment's `_skirt` share — skinmesh.js skirtWeights): for each leg a
@@ -1298,8 +1316,22 @@ export function createFigure3(cfg, shared) {
     hipL.rotation.z = APOSE.hipZ;
     hipR.rotation.z = -APOSE.hipZ;
     const skirtHelpers = [...skirtBones(hipL, kneeL), ...skirtBones(hipR, kneeR)];
+    const armHelpers = [
+      halfJoint(shoulderL, elbowL), halfJoint(shoulderR, elbowR),
+      halfJoint(elbowL, handL, cuffRotation), halfJoint(elbowR, handR, cuffRotation),
+    ];
+    const kneeHelpers = [halfJoint(hipL, kneeL), halfJoint(hipR, kneeR)];
+    // The neck skin starts the turn at the collar. Keep the skull and
+    // gaze on their authored chain, including the zombie's forward lean.
+    const spineHelpers = [
+      halfJoint(pelvis, lowerSpine, bisector), halfJoint(lowerSpine, upperChest, bisector),
+      halfJoint(neck, head, (q, out, pivot) => {
+        pivot.set(0, 0, 0);
+        out.slerpQuaternions(_restQ, q, 0.32 * smooth(0, 0.3, Math.abs(q.w)));
+      }),
+    ];
     root.updateMatrixWorld(true);
-    const skeletonA = new THREE.Skeleton([...bones, ...skirtHelpers]);
+    const skeletonA = new THREE.Skeleton([...bones, ...skirtHelpers, ...armHelpers, ...kneeHelpers, ...spineHelpers]);
     const bindA = stance.matrixWorld.clone();
     for (const j of [shoulderL, shoulderR, hipL, hipR]) j.rotation.z = 0;
     root.updateMatrixWorld(true);
@@ -1346,10 +1378,10 @@ export function createFigure3(cfg, shared) {
       return m;
     };
     // the body is cut away under the clothes it wears (no poke-through at the armpit / hip)
-    const longTop = cfg.sleeves === "long" && (!isZombie || !cfg.overalls);
+    const longTop = cfg.sleeves === "long" && (!ragged || !cfg.overalls);
     const top = cfg.hoodie ? "hoodie" : cfg.robe ? "robe" : cfg.coat ? "coat" : cfg.jacket ? "jacket" : cfg.suit ? "suit" : cfg.dress ? "dress" : cfg.shirt || cfg.overalls ? (longTop ? "shirtlong" : "tee") : null;
     const cover = { top, legs: !!(cfg.trousers || cfg.overalls) };
-    skinnedA(skinGeometry(vk, V, "body", isZombie, cover, cfg.crowdMesh ? { h: 0.018 } : null), inkMat);
+    skinnedA(skinGeometry(vk, V, "body", ragged, cover, cfg.crowdMesh ? { h: 0.018 } : null), inkMat);
   } else {
     skinned(inkGeometry(vk, V), inkMat);
   }
@@ -1363,7 +1395,6 @@ export function createFigure3(cfg, shared) {
   }
 
   // garments — one solid colour each (rule 5.9)
-  const ragged = isZombie;
   if (V.sdf) {
     // double-sided: where cloth folds over itself at a joint, its inside is drawn instead of a see-through hole
     const cloth = (hex, torn) => toon(hex, { side: THREE.DoubleSide, ...(V.stains && torn ? { vertexColors: true } : {}) });
@@ -1374,19 +1405,22 @@ export function createFigure3(cfg, shared) {
     const tee = onePiece ? null : cfg.shirt || cfg.overalls;
     const legs = onePiece ? null : cfg.trousers || cfg.overalls;
     const shirtKind = long ? "shirtlong" : "tee";
+    const legDepth = !freeSkirt && cfg.outfit && !ragged ? { sink: [0.845, 0.875, 0.09] } : sink;
     // A garment sculpted in Blender on top of the field-made one (cloth folds, hems and cuffs, the hoodie's hood
     // fused on): ONE skinned surface with the same weights as the body, its crease shading baked in. Only rig D
     // and only clean clothes — the dead keep the engine's torn ones. Not loaded = the field-made garment.
     // (a GLB of several parts: the part named like the asset is the garment, `others(part)` colours the rest —
     // the shirt front of a suit)
+    const dressed = (part, geo, mat) => skinnedA(geo, tailor(mat, cfg, part, clothes, garmentHems(V)[part]));
     const sculpted = (asset, hex, torn, others = null, more = {}) => {
-      const parts = vk === "d" && !torn && rigAsset(asset);
+      // Crowd drivers use the lighter field cut. Keep the suit's separate shirt front.
+      const parts = vk === "d" && !torn && (!cfg.crowdMesh || asset === "suit") && rigAsset(asset);
       if (!parts) return false;
       const main = parts[asset] ? asset : Object.keys(parts)[0];
       for (const [part, geo] of Object.entries(parts)) {
         if (part !== main && !others) continue;
         const geometry = skinAssetGeometry(vk, V, part === main ? asset : `${asset}_${part}`, geo, cinematic);
-        skinnedA(geometry, toon(part === main ? hex : others(part), { side: THREE.DoubleSide, vertexColors: !!geo.attributes.color, ...more }));
+        dressed(asset, geometry, toon(part === main ? hex : others(part), { side: THREE.DoubleSide, vertexColors: !!geo.attributes.color, ...more }));
       }
       return true;
     };
@@ -1394,10 +1428,10 @@ export function createFigure3(cfg, shared) {
     // from the body would flicker); a suit shows its own shirt front in the V of its lapels
     const outer = !!(cfg.hoodie || cfg.coat || cfg.jacket || cfg.robe || cfg.suit);
     const garment = (kind, options) => skinGeometry(vk, V, kind, ragged, null, { cinematic, tear: cfg.zTear, h: cfg.crowdMesh ? 0.018 : undefined, ...options });
-    if (onePiece && !sculpted("coverall", cfg.overalls, false)) skinnedA(garment("coverall"), cloth(cfg.overalls, false));
+    if (onePiece && !sculpted("coverall", cfg.overalls, false)) dressed("coverall", garment("coverall"), cloth(cfg.overalls, false));
     // (under a free skirt the legs and trousers are whole: the skirt's own bones keep the cloth round them)
-    if (legs && !sculpted("trousers", legs, ragged, null, sink)) skinnedA(garment("trousers"), toon(legs, { side: THREE.DoubleSide, ...(V.stains && ragged ? { vertexColors: true } : {}), ...sink }));
-    if (tee && !outer && !sculpted(shirtKind, tee, ragged)) skinnedA(garment(shirtKind), cloth(tee, ragged));
+    if (legs && !sculpted("trousers", legs, ragged, null, legDepth)) dressed("trousers", garment("trousers"), toon(legs, { side: THREE.DoubleSide, ...(V.stains && ragged ? { vertexColors: true } : {}), ...legDepth }));
+    if (tee && !outer && !sculpted(shirtKind, tee, ragged)) dressed(shirtKind, garment(shirtKind), cloth(tee, ragged));
     if (cfg.hoodie && ragged) {
       // the dead: the engine's own hoodie with its hood lump, the hem torn, stained
       skinnedA(garment("hoodie"), cloth(cfg.hoodie, true));
@@ -1406,13 +1440,13 @@ export function createFigure3(cfg, shared) {
       // leaves its own hood lump out)
       const hoodMat = cloth(cfg.hoodie, false);
       const hood = rigAssetMeshes("hood", () => hoodMat);
-      skinnedA(garment("hoodie", { hood: !hood }), hoodMat);
+      dressed("hoodie", garment("hoodie", { hood: !hood }), hoodMat);
       if (hood) upperChest.add(hood);
     }
     // coat = to mid-thigh · jacket = the same cut at the hip · robe = down to the ankles (cassock, greatcoat)
     // suit = a jacket with lapels and a shirt front (cast `shirt` colours the front; no shirt is drawn under it)
     for (const kind of ["coat", "jacket", "robe", "dress", "suit"]) {
-      if (cfg[kind] && !sculpted(kind, cfg[kind], ragged, kind === "suit" ? (part) => (part === "front" ? cfg.shirt || "#ecece6" : cfg.suit) : null)) skinnedA(garment(kind), cloth(cfg[kind], ragged));
+      if (cfg[kind] && !sculpted(kind, cfg[kind], ragged, kind === "suit" ? (part) => (part === "front" ? cfg.shirt || "#ecece6" : cfg.suit) : null)) dressed(kind, garment(kind), cloth(cfg[kind], ragged));
     }
     if (cfg.vest) skinnedA(garment("vest"), cloth(cfg.vest, ragged));
     if (cfg.backpack) {
@@ -1429,14 +1463,19 @@ export function createFigure3(cfg, shared) {
             // upper-chest local) and skinned with the cloth under them; only their back end stays rigid with the
             // pack (`_rigid`) — a raised arm lifts them instead of cutting through them
             const m = skinnedA(skinAssetGeometry(vk, V, `${packName}_strap`, geo), strapMat);
+            clothes.watch("backpack",m);
             m.castShadow = true;
           } else {
             const m = new THREE.Mesh(geo, part === "pack" ? packMat : strapMat);
             m.castShadow = true;
-            upperChest.add(m);
+            upperChest.add(clothes.watch("backpack",m));
           }
         }
-      } else addBackpack(upperChest, V, packMat);
+      } else {
+        const start = upperChest.children.length;
+        addBackpack(upperChest, V, packMat);
+        for (const m of upperChest.children.slice(start)) clothes.watch("backpack",m);
+      }
     }
     // scarf (sculpted): wrapped round the neck, one end hanging on the chest — skinned like a garment, so the
     // end moves with the chest it lies on
@@ -1446,8 +1485,9 @@ export function createFigure3(cfg, shared) {
       const parts = vk === "d" && rigAsset(asset);
       if (!parts) return;
       for (const [part, geo] of Object.entries(parts)) {
-        const hex = isZombie ? new THREE.Color(hexFor(part)).multiplyScalar(0.7).getHex() : hexFor(part);
-        skinnedA(skinAssetGeometry(vk, V, `${asset}_${part}`, geo), toon(hex, { side: THREE.DoubleSide, vertexColors: !!geo.attributes.color }));
+        const hex = ragged ? new THREE.Color(hexFor(part)).multiplyScalar(0.7).getHex() : hexFor(part);
+        const layer = skinnedA(skinAssetGeometry(vk, V, `${asset}_${part}`, geo), toon(hex, { side: THREE.DoubleSide, vertexColors: !!geo.attributes.color }));
+        clothes.watch(asset === "scarf_hoodie" ? "scarf" : asset, layer);
       }
     };
     if (cfg.scarf) worn(cfg.hoodie && rigAsset("scarf_hoodie") ? "scarf_hoodie" : "scarf", () => cfg.scarf);
@@ -1499,10 +1539,10 @@ export function createFigure3(cfg, shared) {
       return new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false });
     });
     const tie = new THREE.Mesh(tieGeo, toon(cfg.tie));
-    tie.position.set(0, 1.39 - Y_CHEST, V.sdf ? 0.072 + (cfg.suit ? 0.006 : 0) : 0.06 * V.bulkZ + 0.008);
+    tie.position.set(0, 1.39 - Y_CHEST, cfg.outfit ? (cfg.suit ? 0.111 : 0.102) : V.sdf ? 0.072 + (cfg.suit ? 0.006 : 0) : 0.06 * V.bulkZ + 0.008);
     tie.rotation.x = V.sdf ? -0.2 : -0.14;
     tie.castShadow = true;
-    upperChest.add(tie);
+    upperChest.add(clothes.watch("tie",tie));
   }
 
   // head
@@ -1571,9 +1611,10 @@ export function createFigure3(cfg, shared) {
   const expr0 = cfg.expr || (isZombie ? "dead_snarl" : "calm");
   const rich = V.face === "rich";
   let layer, visemeNow, pending = false;
-  const staticFace = (expr, level) => richFace(expr, isZombie, cfg.glasses, level, cinematic);
+  const mouth = mouthIndex(cfg.zMouth, shared.actorId);
+  const staticFace = (expr, level) => richFace(expr, isZombie, clothes.glasses, level, cinematic, null, mouth);
   const portrait = cinematic && !isZombie && createPortrait(staticFace,
-    (expr, level, dynamic) => richFace(expr, false, cfg.glasses, level, true, dynamic));
+    (expr, level, dynamic) => richFace(expr, false, clothes.glasses, level, true, dynamic));
   const faceFor = (expr, level = 0, detail) => portrait
     ? portrait(expr, level, layer, visemeNow, detail) : staticFace(expr, level);
   const initialFace = rich && faceFor(expr0);
@@ -1597,6 +1638,8 @@ export function createFigure3(cfg, shared) {
     skull.add(jaw);
   }
   let hairCap;
+  const hat = ["cap","peakedCap","beanie","hardhat","helmet"].find(k=>cfg[k]);
+  const headStart = skull.children.length;
   if (cfg.cap) {
     const capMat = toon(cfg.cap);
     const cap = V.sdf ? rigAssetMeshes("cap", () => capMat) : null;
@@ -1604,6 +1647,12 @@ export function createFigure3(cfg, shared) {
     else addCap(skull, R, capMat);
   }
   else hairCap = addHeadwear(skull, cfg, R, toon, hangOn, cinematic);
+  if (hat && clothes.loses(hat)) {
+    for (const m of skull.children.slice(headStart)) clothes.watch(hat,m);
+    const start = skull.children.length;
+    if (cfg.hair) addHeadwear(skull,{...cfg,[hat]:null},R,toon,hangOn,cinematic);
+    for (const m of skull.children.slice(start)) clothes.watch(hat,m,true);
+  }
 
   // hands + feet
   // sculpted hands (Blender): a fist for the living, a long-fingered claw for the dead; the LEFT hand is
@@ -1644,9 +1693,6 @@ export function createFigure3(cfg, shared) {
   handR.add(hand("R"));
   const shoeMat = cfg.shoes ? (soft ? softMat(cfg.shoes, { roughness: 0.55 }, "leather") : toon(cfg.shoes)) : inkMat;
   const soleMat = soft ? softMat(new THREE.Color(cfg.shoes ?? V.ink).multiplyScalar(0.4).getHex(), { roughness: 0.8 }, "body") : shoeMat;
-  const shoe = () => (V.sdf ? rigAssetMeshes("shoe", (part) => (part === "sole" ? soleMat : shoeMat)) : null) || makeShoe(V, shoeMat);
-  ankleL.add(shoe());
-  ankleR.add(shoe());
 
   // gear (rig.js createGear): shield on handL, pistol in handR, holster on the pelvis
   let shieldGroup = null;
@@ -1685,19 +1731,23 @@ export function createFigure3(cfg, shared) {
   // loaded falls back to the base hand.
   let exprNow = cfg.expr || (isZombie ? "dead_snarl" : "calm");
   let talkNow = 0;   // mouth opening 0–3 while speaking (setTalk, speech.js)
-  const build = cinematic && !isZombie && (shared.actorId || cfg.build) ? characterBuild(cfg, shared.actorId) : null;
+  const build = cinematic && (!isZombie || cfg.turned) && (shared.actorId || cfg.build) ? characterBuild(cfg, shared.actorId) : null;
   const restHeight = Y_HEAD + R * (V.hull || 1) + stance.position.y;
   const relaxed = build && fitBuild(build, stance, upperChest, [
     { shoulderJoint: shoulderL, elbow: elbowL, thigh: hipL, knee: kneeL, ankle: ankleL },
     { shoulderJoint: shoulderR, elbow: elbowR, thigh: hipR, knee: kneeR, ankle: ankleR },
   ]);
+  const parts = V.sdf && rigAsset("shoe");
+  for (const ankle of [ankleL, ankleR]) {
+    ankle.add(parts ? fittedShoe(parts, ankle, shoeMat, soleMat, cfg.crowdMesh) : makeShoe(V, shoeMat));
+  }
   let handsWant;
   const shownHands = { L: HAND_BASE, R: HAND_BASE };
   // `settle` (motion core): { L, R } = size of the shown shape (1 = full). A hand shape is a model of its own, so a
   // change of shape cannot be blended — the new shape comes in slightly small and settles over a few frames instead.
   const setHands = (want, settle = null) => {
     handsWant = want;
-    const w = want ?? cfg.hands ?? relaxed ?? (isZombie && exprNow === "dead_closed" ? "limp" : HAND_BASE);
+    const w = want ?? cfg.hands ?? (isZombie ? null : relaxed) ?? (isZombie && exprNow === "dead_closed" ? "limp" : HAND_BASE);
     for (const side of ["L", "R"]) {
       const shapes = handShapes[side];
       if (!shapes) continue;
@@ -1735,7 +1785,8 @@ export function createFigure3(cfg, shared) {
   const shoeZ = (V.shoe || [0, 0, 0.108])[2];
   Object.assign(shadowFig, {
     root, pelvis, upperChest, head, shoulderL, elbowL, handL, shoulderR, elbowR, handR,
-    hipL, kneeL, ankleL, hipR, kneeR, ankleR, footSpan: [shoeZ * 0.46 - shoeZ, shoeZ * 0.46 + shoeZ],
+    hipL, kneeL, ankleL, hipR, kneeR, ankleR,
+    footSpan: parts ? [-SHOE.footBack, SHOE.footFwd] : [shoeZ * 0.46 - shoeZ, shoeZ * 0.46 + shoeZ],
   });
 
   return {
@@ -1773,6 +1824,12 @@ export function createFigure3(cfg, shared) {
       }
       if (!pending) this.finishPortrait("full");
     },
+    applyWardrobe(t) {
+      if (clothes.apply(t)) {
+        if (portrait) portrait.invalidate();
+        this.finishPortrait("full");
+      }
+    },
     beginPortrait() { pending = !!portrait; },
     get portraitPending() { return pending; },
     get speaking() { return !!(visemeNow || talkNow); },
@@ -1800,7 +1857,7 @@ export function createFigure3(cfg, shared) {
     },
     turnFace(expr, pale) {
       pending = false;
-      if (expr) return richFace(expr, true, cfg.glasses, 0, cinematic);
+      if (expr) return richFace(expr, true, clothes.glasses, 0, cinematic, null, mouth);
       return faceFor(cinematic && pale && exprNow !== "dead_closed" ? "infected" : exprNow, talkNow);
     },
     get exprNow() { return exprNow; },

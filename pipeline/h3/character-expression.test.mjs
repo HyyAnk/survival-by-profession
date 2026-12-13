@@ -5,6 +5,23 @@ import { filmExpression } from "../../channel/h3/engine/character-expression.js"
 import { createFigure3, richFace } from "../../channel/h3/engine/rig3.js";
 import { applySpeech, compileSpeech } from "../../channel/h3/engine/speech.js";
 
+test("eight persistent jaw shapes, matching turn faces and dark eyes after a seek", () => {
+  for (const expr of ["dead_idle","dead_alert","dead_chase","dead_snarl","bite_open","bite","bite_snap","dead_blind","dead_closed"]) {
+    const shapes = new Set();
+    for (let i = 0; i < 8; i++) {
+      const face = richFace(expr,true,null,0,true,null,i);
+      shapes.add(JSON.stringify(face.map.image.calls));
+      assert.equal(face,richFace(expr,true,null,3,true,null,i));
+      if (["dead_closed","dead_blind"].includes(expr)) assert.equal(face.glow.image.calls.length,1);
+    }
+    assert.equal(shapes.size,8);
+  }
+  const shared = {cinematic:true,actorId:"Linh"};
+  const living = createFigure3({glasses:true},shared);
+  const dead = createFigure3({glasses:true,zombie:true,expr:"dead_idle"},shared);
+  assert.equal(living.turnFace("dead_idle").map,dead.faceMat.map);
+});
+
 // Record the real rig's drawing commands without a DOM, a WebGL context or a GPU.
 function canvas() {
   const calls = [];

@@ -47,6 +47,8 @@ import { paceSequence } from "./compile/pacing.mjs";
 import { directSequence } from "./compile/continuity.mjs";
 import { camGate } from "./cam-gate.mjs";
 import { hash32 } from "../../channel/atlas/kit/kit.mjs";
+import { wardrobeForPerson, wardrobeForGroup } from "./compile/cast-wardrobe.mjs";
+import { castIdentity, livingRoster } from "./compile/cast-identity.mjs";
 import { castFromLook, groupCount, VERBS, COMBAT, NEGATED, STATE_CLIPS, ZOMBIE_STATE, VEH_BOARD_RE, VEH_ALIGHT_RE, VEH_DRIVE_RE, VEH_SWERVE_RE, VEH_BRAKE_RE, VEH_REVERSE_RE, VEH_STUNT_RE } from "./compile/lexicon.mjs";
 import { detectSceneVehicles, compileSceneVehicles, isCastVehicleEntry } from "./compile/vehicles.mjs";
 import { vehicleAt, vehiclePoint, vehicleBox } from "../../channel/h3/engine/motion-vehicle.js";
@@ -251,7 +253,7 @@ function peopleOf(scene, stage, crowdsOut = null) {
       }
       for (let k = 0; k < n; k++) {
         counters[prefix] = (counters[prefix] || 0) + 1;
-        people.push({ id: `${prefix}${counters[prefix]}`, group: dead ? "dead" : noun, groupWords: words(noun), zombie: dead, state, look: extra?.look || "", note: state });
+        people.push({ id: `${prefix}${counters[prefix]}`, group: dead ? "dead" : noun, groupNoun: noun, groupIndex: k, groupWords: words(noun), zombie: dead, state, look: extra?.look || "", note: state });
       }
       continue;
     }
@@ -940,6 +942,8 @@ async function compileStage(scene, idx, keepOnly = false) {
   }
 
   // --- crowds: package any excess dead or living group (> CROWD_MAX) into scene.crowds[] before fights so fight.mjs can promote & fire into them ---
+  const wardrobeCategory = layout?.category || clsPre.category;
+  const wardrobeRoom = zone => [zone?.id || layout?.focus, zone?.kind, zone?.what].filter(Boolean).join(" ");
   const crowds = [];
   for (let ci = 0; ci < crowdSpecs.length; ci++) {
     const cr = crowdSpecs[ci];
@@ -1011,6 +1015,7 @@ async function compileStage(scene, idx, keepOnly = false) {
       } else if (panicCue) {
         entry.target = [r2(spawnZ.x1 - 0.9), r2((spawnZ.z0 + spawnZ.z1) * 0.5)];
       }
+      Object.assign(entry, wardrobeForGroup(cr, wardrobeCategory, wardrobeRoom(spawnZ)));
       crowds.push(entry);
       continue;
     }
@@ -1110,6 +1115,9 @@ async function compileStage(scene, idx, keepOnly = false) {
     } else {
       entry.target = { actor: "you" };
     }
+    const [x0, z0, x1, z1] = spawnBox;
+    const source = set.zones.get(behindMark?.zone) || zoneOfPt([(x0+x1)/2, (z0+z1)/2]);
+    Object.assign(entry, wardrobeForGroup(cr, wardrobeCategory, wardrobeRoom(source)));
     crowds.push(entry);
   }
   const zombieCrowds = crowds.filter((c) => c.kind !== "living");
@@ -1629,17 +1637,10 @@ async function compileStage(scene, idx, keepOnly = false) {
   const actorsCast = {};
   const missedLook = [];
   for (const p of people) {
-    const lk = castFromLook(p.id, p.look, { female: p.female, protagonist: p.protagonist, zombie: p.zombie });
-    if (lk.missed.length) missedLook.push(`${p.id}: ${lk.missed.join(", ")}`);
-    const inherited = !p.look && p.handoffPalette?.look;
-    const c = { ...(inherited || lk.keys), ...(p.zombie ? { zombie: true, expr: "dead_snarl" } : { expr: p.id === "you" ? "focused" : "grim" }) };
-    if (p.zombie) delete c.helmet;
-    if (p.handoffPalette) {
-      if (!inherited && p.handoffPalette.shirt && c.shirt) c.shirt = p.handoffPalette.shirt;
-      if (p.handoffPalette.trousers) c.trousers = p.handoffPalette.trousers;
-      if (p.handoffPalette.skin) c.skin = p.handoffPalette.skin;
-      if (p.handoffPalette.height) c.height = p.handoffPalette.height;
-    }
+    const zone = set.zones.get(set.marks.get(p.mark)?.zone) || (p.pos && zoneOfPt(p.pos));
+    p.outfit = wardrobeForPerson(p, wardrobeCategory, wardrobeRoom(zone));
+    const { keys: c, missed } = castIdentity(p, castLiving, scene.n);
+    if (missed.length) missedLook.push(`${p.id}: ${missed.join(", ")}`);
     // the fighting level (fight v2a): the hero's from the frontmatter `combat` (its `arc` by the scene's day), a fighting
     // character's from its own entry — the engine reads it for tempo, the blow pool, kill spacing and the set-ups / misses
     if (!p.zombie) { const lv = combatLevelOf(p.id === "you" ? front.combat : p.char?.combat, scene.day); if (lv) c.combat = lv; }
@@ -1912,6 +1913,7 @@ function cutAudio(src, start, dur, out) {
 }
 
 // ---------- run ----------
+const castLiving = livingRoster(storyScenes, rosterMatch, isDeadState);
 const visited = new Set();
 console.log(`[S3] ${ep.episode_id}: ${chosen.length} scene(s) → ${OUT}`);
 // hands of the day per character (provisional Đ4 `hands` / loadout words), and % STAGE "<item> right hand" for you

@@ -29,7 +29,7 @@ export function finishPortraits(figures, camera) {
 // texture cache proportional to episode length, and skips redundant GPU uploads.
 export function createPortrait(staticFace, draw) {
   let current, lastKey;
-  return (expr,level,layer,viseme,detail="full") => {
+  const render = (expr,level,layer,viseme,detail="full") => {
     if (detail==="far" || (!layer && !viseme)) return staticFace(expr,level);
     const controls = { ...layer, viseme };
     const step = detail==="full" ? 1 : 4;
@@ -44,4 +44,6 @@ export function createPortrait(staticFace, draw) {
     lastKey = key;
     return current;
   };
+  render.invalidate = () => { lastKey=undefined; };
+  return render;
 }

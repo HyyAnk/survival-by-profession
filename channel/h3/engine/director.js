@@ -379,7 +379,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
 
   // Build actors from cast.json (supports either map or array)
   // rig v3 variant D wears sculpted accessories (GLB): load them before the first figure is built
-  if (castEntries.length) await preloadRigAssets(rigAssetsFor(castEntries, sceneSpec));   // every figure is D
+  if (castEntries.length || sceneSpec.crowds?.length) await preloadRigAssets(rigAssetsFor(castEntries, sceneSpec));   // every figure is D
   const figures = new Map();
   const lives = new Map();
   const applyVenue = (sceneSpec.venueActions || world.components?.some(c => c.open || c.on))
@@ -956,6 +956,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       const visible = (spec.showAt == null || t >= spec.showAt) && (spec.hideAt == null || t < spec.hideAt);
       fig.root.visible = visible;
       if (!visible) continue;
+      fig.applyWardrobe(t);
       if (lives.has(id)) fig.beginPortrait();
 
       const pathSample = spec.path ? samplePath(spec.path, t) : null;
@@ -1389,7 +1390,12 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
 
     const activeCam = updateCamera(t);
     if (lives.size) finishPortraits(figures, camera);
-    crowdRenderer?.apply(t, camera.position);
+    if (!contactLights) { contactLights = []; scene.traverse((o) => { if (o.isLight) contactLights.push(o); }); }
+    // A wet scene can render its reflection or precipitation map inside sky.update.
+    // Otherwise select shadow casters after the sky has positioned this frame's sun.
+    const weather = crowdRenderer && sky?.stateAt(t);
+    const otherView = !!(city?.waterReflect?.enabled || world.sky?.puddleReflect || weather?.rain > .001 || weather?.snow > .001);
+    if (otherView) crowdRenderer?.apply(t, camera.position, camera, renderer.domElement.height, { secondaryView: true });
     city?.setTime?.(t);   // the water's streaks / foam move with the timeline (seekable)
     city?.update(camera);   // tiles pick their level for this camera
     if (city?.paint?.setDownwash && (dwList.length || city.paint._hadDw)) {
@@ -1408,12 +1414,14 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       composer.setFog?.(scene.fog.near, scene.fog.far);
       composer.setSky?.(sky.stateAt(t));
     }
+    if (!otherView) crowdRenderer?.apply(t, camera.position, camera, renderer.domElement.height, {
+      lights: renderer.shadowMap.enabled ? contactLights : [],
+    });
     cityFx?.update(t, camera, sky?.stateAt?.(t)?.wind || null);   // ambient disaster smoke, ash/paper motes, dying beacons & cable sparks (seekable)
     composer.prepareDepth?.();
     const sharedDepth = composer.depthTexture && !composer.hasWaterMask?.() ? composer.depthTexture : null;
     fxScene?.prepass(renderer, camera, t, sharedDepth);   // the scene's depth for soft smoke / fire (fx-scene.js)
     // contact shadows under the figures: faint under a clear sun, darker at night / indoors / overcast (contact-shadow.js)
-    if (!contactLights) { contactLights = []; scene.traverse((o) => { if (o.isLight) contactLights.push(o); }); }
     setContactStrength(contactStrengthFor(contactLights, renderer, world.contactShadow ?? null), film?.contact === true);
     composer.render();
     heroFx?.render();

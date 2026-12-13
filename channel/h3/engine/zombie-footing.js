@@ -1,5 +1,6 @@
 import { Euler, Quaternion, Vector3 } from "../vendor/three.module.js";
 import { dimsForRig } from "./motion-ik.js";
+import { fitAnkle } from "./foot-contact.js";
 
 // Rig D has shorter thighs than the original crowd skeleton. Resolve the lower
 // of the two soles after blending so the support foot stays on the contact plane.
@@ -17,13 +18,16 @@ function sole(pose, side, sign) {
   const shin = offset.set(0, -D.legLen, 0).applyQuaternion(joint).y;
   const up = offset.set(0, 1, 0).applyQuaternion(joint).y;
   const forward = offset.set(0, 0, 1).applyQuaternion(joint).y;
-  pose["ankle" + side] = Math.atan2(forward, up);
-  const roll = Math.abs(offset.set(1, 0, 0).applyQuaternion(joint).y);
-  return y + thigh + shin - D.ankleH - 0.038 * roll;
+  const fit = fitAnkle(D, joint, Math.atan2(forward, up), 1);
+  pose["ankle" + side] = fit.angle;
+  pose["ankleRoll" + side] = fit.roll;
+  return y + thigh + shin - fit.height;
 }
 
-export function plantZombieFeet(pose) {
+export function plantCrowdFeet(pose) {
   pelvis.setFromEuler(euler.set(...pose.pelvisRot));
   pose.pelvisY = -D.s0 - Math.min(sole(pose, "L", 1), sole(pose, "R", -1));
   return pose;
 }
+
+export { plantCrowdFeet as plantZombieFeet };

@@ -8,19 +8,29 @@
 //   4) pops                 a frame-to-frame jump of a joint that the frames around it do not explain (a jump right
 //                           after a shot, a hit or a landing is listed apart as an impact accent)
 //   node pipeline/h3/motion-check.mjs episodes/_h3_motion_test [--fps 30] [--json out.json] [--compare prev.json]
+//   node pipeline/h3/motion-check.mjs --feet-library --fps 60 --strict-feet --json feet.json
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, readJson } from "../lib/common.mjs";
+import { footAudit, shoeProbe } from "./foot-audit.mjs";
+import { footLog, scanLibrary } from "./foot-library.mjs";
 
 const args = process.argv.slice(2);
 const epArg = args.find((a) => !a.startsWith("-"));
-if (!epArg) {
-  console.error("Usage: node pipeline/h3/motion-check.mjs <episodeDir> [--fps 30] [--json file] [--compare prev.json]");
+if (!epArg && !args.includes("--feet-library")) {
+  console.error("Usage: node pipeline/h3/motion-check.mjs <episodeDir> | --feet-library [--fps 30] [--json file] [--strict-feet]");
   process.exit(1);
 }
 const opt = (name, d) => (args.includes(name) ? args[args.indexOf(name) + 1] : d);
 const FPS = Number(opt("--fps", 30));
+if (!Number.isFinite(FPS) || FPS <= 0) throw new Error("--fps must be positive and finite");
+if (args.includes("--feet-library")) {
+  const scan = await scanLibrary(FPS, opt("--json", null));
+  process.exit(Object.keys(scan.errors).length || (args.includes("--strict-feet") && scan.flagged.length) ? 1 : 0);
+}
+
+const probe = await shoeProbe();
 const epDir = path.resolve(epArg);
 const ENGINE = path.join(ROOT, "channel", "h3", "engine");
 const imp = (f) => import(pathToFileURL(path.join(ENGINE, f)).href);
@@ -50,7 +60,7 @@ const mm = (v) => (v * 1000).toFixed(2);
 const report = { fps: FPS, duration: scene.duration, actors: {} };
 const frames = Math.round(scene.duration * FPS);
 const JOINTS = ["pelvisRot", "lowSpineRot", "upChestRot", "headRot", "shL", "shR", "hipL", "hipR"];
-const HINGES = ["elL", "elR", "kneeL", "kneeR"];
+const HINGES = ["elL", "elR", "kneeL", "kneeR", "ankleL", "ankleR", "ankleRollL", "ankleRollR"];
 const BONE_LINKS = [
   ["pelvisP", "chestP"], ["chestP", "neckP"], ["neckP", "headP"],
   ["shLP", "elLP"], ["elLP", "haLP"], ["shRP", "elRP"], ["elRP", "haRP"],
@@ -86,6 +96,7 @@ function measureBoneAndSelf(W, D, t, refBone, boneDrift, selfPen, sink) {
 for (const [id, tr] of tracks) {
   const D = tr.dims;
   const flatY = D.ankleH * D.scale;
+  const audit = footAudit(tr, probe);
   const A = {
     drift: { max: 0, sum: 0, n: 0, at: 0 },
     slide: { max: 0, at: 0, foot: "" },
@@ -106,6 +117,7 @@ for (const [id, tr] of tracks) {
     const t = f / FPS;
     const res = evalTrack(tr, t);
     const W = worldJoints(tr, res);
+    audit.sample(t, res, W);
     measureBoneAndSelf(W, D, t, refBone, A.boneDrift, A.selfPen, A.sink);
     // sub-frame midpoint (check_bones.cpp): catches half-frame ground dips or bone glitches between 30fps ticks
     if (f < frames) {
@@ -204,6 +216,10 @@ for (const [id, tr] of tracks) {
   A.pops = A.pops.filter((p) => !p.impact);
   A.fastest = [...JOINTS, ...HINGES].map((k) => deltas.reduce((m, r) => (r[k] > m.step ? { joint: k, step: r[k], t: r.t } : m), { joint: k, step: 0, t: 0 })).sort((a, b) => b.step - a.step).slice(0, 3);
   A.events = trackEvents(tr).filter((e) => !e.name.startsWith("step_")).map((e) => `${e.t.toFixed(2)} ${e.name}`);
+  A.feet = audit.result;
+  const issues = A.feet.flags.length > 0;
+  footLog(issues ? "WARN" : "OK", id, Object.entries(A.feet.peaks).map(([key, peak]) => `${key} ${peak.value.toFixed(2)}`).join(" · "));
+  if (issues && args.includes("--strict-feet")) process.exitCode = 1;
   report.actors[id] = A;
   worst.drift = Math.max(worst.drift, A.drift.max);
   worst.slide = Math.max(worst.slide, A.slide.max);
