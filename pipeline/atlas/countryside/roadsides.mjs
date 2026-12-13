@@ -53,6 +53,12 @@ export function roadsides(l, prop) {
       end.radius = r.w >= 10 ? 16 : 12;
       const offset = end.type === 'yard' ? 2 : Math.sqrt(end.radius ** 2 - (r.w / 2 + r.walk) ** 2) - 0.4;
       end.center = [x + u * offset, z + v * offset];
+      const lines = l.terrain.layers.earthworks.lines;
+      const match = lines.flatMap((b) => b.line).find((q) => q[0] === x && q[1] === z);
+      if (match) {
+        const pad = [...end.center, match[2]];
+        lines.push({ line: [pad, pad], r: end.radius + 7, blend: 90 });
+      }
       for (const side of [-1, 1]) {
         const dist = end.radius + offset + 0.9,
           gap = end.type === 'yard' ? 6.3 : 4;
