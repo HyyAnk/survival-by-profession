@@ -14,6 +14,7 @@
 // read as the grey gaps between blocks. Ink-free like the land rings (a whole city of outlines turns to noise).
 // The layout's own lots are left out by the baker; the lots in its 260 m pad sit on its ground lattice.
 import * as THREE from "../vendor/three.module.js";
+import { corridorGroup } from "./city-corridors.js";
 import { buildLandTrees, KIND as TREE } from "./land-trees.js";
 import { createFarStreets, POST_GEO, CAR_GEO } from "./city-far-lights.js";
 
@@ -147,6 +148,12 @@ export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, 
   const surf = (x, z) => inPad(x, z) ? heightAt(x, z) - 0.16
     : Math.abs(x) <= W / 2 + NEAR - 30 && Math.abs(z) <= D / 2 + NEAR - 30 ? ringAt(x, z, NEAR, 30, -0.5) : ringAt(x, z, FAR, 300, -1.5);
   const wet = (x, z) => { const w = waterAt(x, z); return w && heightAt(x, z) < w.level; };
+
+  if (layout.network?.streets) {
+    const corridors = corridorGroup(layout, surf, wet, toon);
+    group.add(corridors); noInk.push(corridors);
+    stats.corridorTris = corridors.children.reduce((sum, m) => sum + m.geometry.index.count / 3, 0);
+  }
 
   // ---------- colours: the City Kit palette, each city's theme ----------
   const slotOf = (city, name, r) => { const v = palette.themes?.[city]?.[name] ?? palette.slots[name] ?? "#b9b8b2"; return Array.isArray(v) ? v[Math.floor(r() * v.length)] : v; };

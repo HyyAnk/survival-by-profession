@@ -35,7 +35,7 @@ function selected(p) {
   return p.m === 'office_tower' || (dx <= 156 && dz < 32) || (dx < 32 && dz < 68);
 }
 
-function portal(p, streets, obstacles) {
+export function portal(p, streets, obstacles) {
   const { w, d, seed, tenant } = p.p;
   const source = buildModel(modules[p.m], { ...p.p, city: 'BEL' }, 2);
   const original = source.anchors.find((a) => a.name === 'entrance');
@@ -60,28 +60,39 @@ function portal(p, streets, obstacles) {
   const bays = Array.from({ length: count }, (_, i) => (i + 0.5) * pitch - w / 2);
   bays.sort((a, b) => Math.abs(a - original.pos[0]) - Math.abs(b - original.pos[0]));
   const entry = bays.find(clear);
-  if (entry == null || pitch < 4 || pitch > 6) throw Error(p.lot + ' · no clear entrance ' + seed);
+  if (entry == null || pitch < 4 || pitch > 6) return null;
   return { use, count, entry, recess, side };
+}
+
+export function entranceObstacles(layout) {
+  return layout.place
+    .filter((p) => p.prop && ['street_kit', 'plaza_kit'].includes(p.m))
+    .map((p) => ({
+      at: p.at,
+      radius: p.walkBoxes
+        ? Math.max(
+            ...p.walkBoxes.map(([x, z, X, Z]) =>
+              Math.hypot(Math.max(Math.abs(x), Math.abs(X)), Math.max(Math.abs(z), Math.abs(Z))),
+            ),
+          ) + 0.72
+        : ({ tree: 1.25, planter: 1.2, bench: 1.65, cafe_set: 2.0, bus_stop: 2.5, car: 2.8, bike_rack: 1.6 }[
+            p.p.piece
+          ] ?? 0.95),
+    }));
 }
 
 export function architecture(base) {
   if (base.trial?.phase !== 'W12') throw Error('W13 requires the approved downtown W12');
   const layout = structuredClone(base),
     streets = streetIndex(layout);
-  const obstacles = layout.place
-    .filter((p) => p.prop && ['street_kit', 'plaza_kit'].includes(p.m))
-    .map((p) => ({
-      at: p.at,
-      radius:
-        { tree: 1.25, planter: 1.2, bench: 1.65, cafe_set: 2.0, bus_stop: 2.5, car: 2.8, bike_rack: 1.6 }[p.p.piece] ??
-        0.95,
-    }));
+  const obstacles = entranceObstacles(layout);
   const fronts = layout.place.filter(selected);
   for (const p of fronts) {
     const local = obstacles.filter(
       (o) => Math.hypot(o.at[0] - p.at[0], o.at[1] - p.at[1]) < Math.hypot(p.p.w, p.p.d) / 2 + 7,
     );
     p.frontage = portal(p, streets, local);
+    if (!p.frontage) throw Error(p.lot + ' · no clear entrance ' + p.p.seed);
     if (named.has(p.p.seed)) p.name = named.get(p.p.seed);
   }
   layout.source += ' + W13 street architecture';

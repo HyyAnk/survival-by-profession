@@ -2,8 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 
 // One RG texture in layout coordinates. R = contact, G = entrance and lamp spill.
 // The largest site fills the first row, detached sites share the row below.
-const density = 4;
-function pack(sites) {
+function pack(sites, density) {
   const width = sites[0][2],
     depth = sites[0][3];
   let offset = 0;
@@ -21,10 +20,10 @@ function pack(sites) {
     THREE.RGFormat,
   );
   tex.minFilter = tex.magFilter = THREE.LinearFilter;
-  return { pages, tex };
+  return { pages, tex, density };
 }
 
-function stamp(tex, page, pl) {
+function stamp(tex, page, pl, density) {
   const angle = ((pl.rot ?? 0) * Math.PI) / 180,
     c = Math.cos(angle),
     s = Math.sin(angle);
@@ -63,7 +62,7 @@ function stamp(tex, page, pl) {
 }
 
 function patch(mat, atlas, lighting) {
-  const { tex, pages } = atlas;
+  const { tex, pages, density } = atlas;
   const prev = mat.onBeforeCompile,
     key = mat.customProgramCacheKey.bind(mat);
   const lookup = pages
@@ -99,8 +98,8 @@ function patch(mat, atlas, lighting) {
   };
 }
 
-export function createStreetLighting({ sites }, ground, tiles, damage, blackout) {
-  const atlas = pack(sites);
+export function createStreetLighting({ sites, density = 4 }, ground, tiles, damage, blackout) {
+  const atlas = pack(sites, density);
   const lighting = { uStreetNight: { value: 0 }, uStreetPower: { value: 0 } };
   const receivers = new Set();
   ground.traverse((o) => {
@@ -113,7 +112,7 @@ export function createStreetLighting({ sites }, ground, tiles, damage, blackout)
     atlas.tex.image.data.fill(0);
     for (const tile of tiles.values())
       for (const pl of tile.items) {
-        if (pl.lightSite != null && !damage.has(pl.idx)) stamp(atlas.tex, atlas.pages[pl.lightSite], pl);
+        if (pl.lightSite != null && !damage.has(pl.idx)) stamp(atlas.tex, atlas.pages[pl.lightSite], pl, density);
       }
     atlas.tex.needsUpdate = true;
   }

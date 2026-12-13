@@ -152,7 +152,7 @@ export function alignStreetProps(layout, roads) {
         w = widthAt(road, s);
       if (!w.f || Math.abs(u) > road.w / 2) continue;
       const other = roads.find((r) => r !== road);
-      if (Math.abs(s) < widthAt(other, 0).maxEdge + 7) {
+      if (other && Math.abs(s) < widthAt(other, 0).maxEdge + 7) {
         removed++;
         return false;
       }

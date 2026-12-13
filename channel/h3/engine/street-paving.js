@@ -39,7 +39,7 @@ function pavingSection(road, crossing) {
       float border = min(abs(d-band.x),abs(d-band.y));
       vec3 tone = d < band.x ? vec3(0.68,0.72,0.75) : (d > band.y ? vec3(1.02,0.88,0.75) : vec3(1.03));
       tone *= mix(0.45,1.0,smoothstep(0.035-aa,0.05+aa,border));
-      float fade = smoothstep(0.0,2.0,abs(s)-${num(crossing)}) * smoothstep(0.0,6.0,endAt-abs(s));
+      float fade = smoothstep(0.0,2.0,abs(s) - (${num(crossing)})) * smoothstep(0.0,6.0,endAt-abs(s));
       diffuseColor.rgb *= mix(vec3(1.0),tone,fade);
     }
   }`;
@@ -73,8 +73,7 @@ export function decorateWalks(mat, roads, ramps, local) {
   for (const r of sections) {
     const q = r.section;
     const cross = sections.find((o) => o !== r && o.section.origin.every((x, i) => x === q.origin[i]));
-    if (!cross) continue;
-    bands.push(pavingSection(r, widthAt(cross, 0).maxEdge));
+    bands.push(pavingSection(r, cross ? widthAt(cross, 0).maxEdge : -2));
   }
   if (local) bands.push(localPaving(local));
   // Match the actual dropped kerbs, including the slight skew of the junction.

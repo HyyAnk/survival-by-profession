@@ -34,7 +34,7 @@ const floors = new Map([
   [61445, 23],
   [73506, 4],
 ]);
-const shopUses = new Map([
+export const shopUses = new Map([
   ['MILL STREET COFFEE', 'cafe'],
   ['NORTHSIDE MEDICAL', 'clinic'],
   ['WELLS CHEMIST', 'pharmacy'],
