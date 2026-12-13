@@ -381,6 +381,12 @@ export function resolveCut(world, shot, camSamples = null) {
     else errors.push(`cut.hide "${id}" is not a prefab id of world.json`);
   }
 
+  // Do this before propagation so a protected opening keeps its dressing.
+  const anchors=new Set(cut.anchors ?? []);
+  for(const id of anchors) {
+    if(!byId.has(id)) errors.push("Unknown story anchor "+id);
+    else hidden.delete(byId.get(id));
+  }
   // 3) what belongs to a wall that went: the other pieces of the same wall plane around the room (a lintel, the strip
   //    over a window), the doors standing in it, the things hanging on it. Repeated until nothing changes.
   const nearRoom = (i) => !rooms.length || rooms.some((r) => boxesMeet(boxes[i], grow(r.rb, 0.5)));
@@ -391,7 +397,7 @@ export function resolveCut(world, shot, camSamples = null) {
     const kept = prefabs.map((_, i) => i).filter((i) => cls[i] === "wall" && !hidden.has(i) && !isDoor(i));
     if (!gone.length) break;
     for (let i = 0; i < prefabs.length; i++) {
-      if (hidden.has(i) || cls[i] === "keep" || cls[i] === "on" || cls[i] === "backdrop") continue;
+      if (anchors.has(prefabs[i].id) || hidden.has(i) || cls[i] === "keep" || cls[i] === "on" || cls[i] === "backdrop") continue;
       let goes = false;
       if (cls[i] === "wall" && !isDoor(i)) {
         if (interior(i)) continue;
@@ -431,7 +437,7 @@ export function resolveCut(world, shot, camSamples = null) {
     if (!byId.has(sp.on)) errors.push(`prefab ${sp.id || `#${i}`}: on "${sp.on}" is not a prefab id`);
     else if (hidden.has(byId.get(sp.on))) hidden.add(i);
   });
-  for (const id of cut.keep || []) {
+  for (const id of new Set([...(cut.keep ?? []),...anchors])) {
     if (byId.has(id)) hidden.delete(byId.get(id));
     else errors.push(`cut.keep "${id}" is not a prefab id of world.json`);
   }

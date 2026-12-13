@@ -10,6 +10,7 @@ import { clearHands } from "./contact-hands.js";
 import { footRotation, soleHeight } from "./foot-contact.js";
 import { relaxWrists } from "./arm-joints.js";
 import { contactFrame } from "./contact-frame.js";
+import { presentAt } from "./actor-presence.js";
 import {
   clamp, lerp, frac, smooth01, getClip, clipNames, sampleClip, clipContact, clipRoot, clipTag,
   blendQPose, addQPose, maskOf, cloneQPose, restQPose, MASKS, hash01,
@@ -996,7 +997,9 @@ const windowWeight = (w, t) => {
 export function evalTrack(track, t, opt = {}) {
   if (!track.spec.solidContacts || !track.contactFrame || opt.pre || opt.noReach || opt.noBite || opt.alone)
     return evaluatedPose(track,t,opt);
-  const {result:base,boxes} = track.contactFrame(track.id,t);
+  const entry = track.contactFrame(track.id,t);
+  if (!entry) return evaluatedPose(track,t,{...opt,alone:true});
+  const {result:base,boxes} = entry;
   // A pair can hold each other. Recheck against both completed poses without
   // feeding a corrected arm back into its partner or modifying a cached pose.
   const nearby = [];
@@ -2331,7 +2334,9 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   // what a track sees of the others while it is compiled (see the passes at the end); at draw time = the final tracks
   let view = tracks;
   const cast = new Map(castEntries);
+  const absent = (id,t) => sceneSpec.actors?.[id] && !presentAt(sceneSpec.actors[id],t);
   const actorPos = (id, t) => {
+    if (absent(id,t)) return null;
     const tr = view.get(id);
     if (tr) return rootAt(tr, t);
     return fallbackPos ? fallbackPos(id, t) : null;
@@ -2358,6 +2363,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   // bare -> provisional (sees only bare bodies) -> final.)
   const jointCache = new Map();
   const jointsFor = (me) => (id, t, ask = false) => {
+    if (absent(id,t)) return null;
     const tr = tracks.get(id);
     if (!tr) return null;
     // levels: a = alone (its clips and the floor, no other body) · b = bare (no bite, no reaches) · r = raw (its bite,
@@ -4039,6 +4045,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     }
     tracks.get(id).freeze = fz; // (freeze.js)
   }
+  for (const [id,tr] of tracks) tr.presence = sceneSpec.actors[id];
   const frame = contactFrame(tracks,(tr,t)=>{
     const result=evaluatedPose(tr,t);
     return {result,joints:worldJoints(tr,result)};

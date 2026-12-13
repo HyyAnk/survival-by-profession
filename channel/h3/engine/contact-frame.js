@@ -1,3 +1,4 @@
+import { presentAt } from "./actor-presence.js";
 import { Vector3 } from "../vendor/three.module.js";
 import { boxPush, contactAllowance, nearbySolids } from "./contact-shells.js";
 
@@ -9,7 +10,7 @@ function entry(track, t, read) {
   const points = [[j.headP,d.headR*d.scale],[j.chestP.clone().lerp(j.neckP,.5),d.chestR*d.scale],
     [j.pelvisP,d.pelvisR*d.scale]];
   const supported = Object.values(result.reaching).some(c=>c.floor && c.w>.99);
-  return { track, result, points, offset:new Vector3(), supported,
+  return { track, result, points, anchor:new Vector3(r.x,0,r.z), offset:new Vector3(), supported,
     boxes:nearbySolids(track.solidsAt?.(t),r,1.75*d.scale) };
 }
 
@@ -33,9 +34,25 @@ function separate(a,b,allowance) {
   }
 }
 
+// A leaning head and a displaced pelvis must leave a thin leaf on the
+// same side. Use the authored body centre, never the last rendered frame.
+// Only constrain the panel itself. Its free edge and openings stay usable.
+export function bodyPush(p,r,box,anchor) {
+  const push=boxPush(p,r,box,p);
+  if (!push || !box.leaf) return push;
+  const {center,half,co,si}=box;
+  const dx=p.x-center[0], dz=p.z-center[2];
+  if (Math.abs(dx*co-dz*si)>half[0] || Math.abs(p.y-center[1])>half[1]) return push;
+  const side=(anchor.x-center[0])*si+(anchor.z-center[2])*co;
+  const distance=dx*si+dz*co;
+  const k=(Math.sign(side)||1)*(half[2]+r)-distance;
+  return new Vector3(si*k,0,co*k);
+}
+
 function resolve(tracks,t,read) {
   const entries = new Map();
-  for (const [id,tr] of tracks) if (tr.spec.solidContacts) entries.set(id,entry(tr,t,read));
+  for (const [id,tr] of tracks) if (tr.spec.solidContacts && presentAt(tr.presence ?? tr.spec,t))
+    entries.set(id,entry(tr,t,read));
   const pairs=[];
   for (const a of entries.values()) {
     for (const id of a.track.others || []) {
@@ -47,7 +64,7 @@ function resolve(tracks,t,read) {
   for (let pass=0;pass<8;pass++) {
     for (const [a,b,k] of pairs) separate(a,b,k);
     for (const a of entries.values()) for (const box of a.boxes) for (const [p,r] of a.points) {
-      const push=boxPush(p,r,box,p);
+      const push=bodyPush(p,r,box,a.anchor);
       if (push) move(a,push,1);
     }
   }

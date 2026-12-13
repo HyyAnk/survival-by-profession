@@ -3,6 +3,7 @@ import { venueRuntime } from "./venue-runtime.js";
 import * as THREE from "../vendor/three.module.js";
 import { loadTextureMap, makeToonGradient, makeScorchShieldTexture } from "./materials.js";
 import { createH3Renderer, createOutlineComposer } from "./renderer.js";
+import { presentAt } from "./actor-presence.js";
 import { createWorldColliders, separateActorCapsules, enforceFigureColliders } from "./colliders.js";
 import {
   setPistolHolstered,
@@ -569,10 +570,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     const { createCrowdRenderer } = await import("./crowd.js");
     const actorPosAt = (id, tt) => {
       const sp = sceneSpec.actors?.[id];
-      if (!sp) return null;
-      if ((sp.showAt != null && tt < sp.showAt) || (sp.hideAt != null && tt >= sp.hideAt)) return null;
+      if (!presentAt(sp,tt)) return null;
       const mt = motionTracks.get(id);
-      if (mt) { const r = rootAt(mt, tt); return { x: r.x, z: r.z }; }
+      if (mt) { const r = rootAt(mt, tt); return { x: r.x, z: r.z, yaw:r.yaw }; }
       if (sp.path) { const p = samplePath(sp.path, tt); return { x: p.x, z: p.z }; }
       const seg = (sp.tracks || []).find((s) => tt >= s.t0 && tt < s.t1) || sp.tracks?.[0];
       return seg?.pos ? { x: seg.pos[0], z: seg.pos[1] } : null;
@@ -956,9 +956,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       const fig = figures.get(id);
       if (!fig) continue;
 
-      const visible = (spec.showAt == null || t >= spec.showAt) && (spec.hideAt == null || t < spec.hideAt);
+      const visible = presentAt(spec,t);
       fig.root.visible = visible;
-      if (!visible) continue;
+      if (!visible) { _posSnapshot.delete(id); continue; }
       fig.applyWardrobe(t);
       if (lives.has(id)) fig.beginPortrait();
 

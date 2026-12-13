@@ -74,7 +74,7 @@ export function nearbySolids(colliders, root, reach) {
         boxes.push({center:[center[0]+x*co+z*si,center[1]+y,center[2]-x*si+z*co],
           half:part,co,si});
       }
-    } else boxes.push({center,half,co,si});
+    } else boxes.push({center,half,co,si,leaf:c.kind === "door"});
   }
   return boxes;
 }

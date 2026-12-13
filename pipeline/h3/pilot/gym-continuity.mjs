@@ -1,3 +1,5 @@
+import { gymCoverage } from "./gym-coverage.mjs";
+import { stageGym } from "./gym-blocking.mjs";
 /** Supply the reverse side of the existing gym flats for the wide cutaways.
  * The compiler normally culls the unmarked room behind the double doors.
  */
@@ -24,13 +26,22 @@ export function gymContinuity({scene,world}) {
   corridor.repeat = [1,corridor.size[1]/depth];
   world.sky.shelter.push([back,z-depth/2,x,z+depth/2]);
   const wall = (id,pos,size) => ({id,type:"wall_box",pos,size,tex:"concreteWall",color:0xa4b6b4});
+  // From an oblique angle the cut exposes the lawn beside the door. Return
+  // the corridor wall along the apron without extending its collision shell.
+  const host=world.prefabs.find(p=>p.id==="wall_corridor_left");
+  const [thickness,height,length]=host.size;
+  const [wx,wy,wz]=host.pos;
+  const join=wz+length/2;
+  const flat={type:"wall_box",tex:host.tex,collider:false,cut:"keep"};
   world.prefabs.push(
+    {...flat,id:"corridor_return",pos:[wx,wy,join+apron/2],size:[thickness,height,apron],repeat:[apron/length,1]},
+    {...flat,id:"corridor_cap",pos:[wx,wy+height/2+1,wz+apron/2],size:[thickness,2,length+apron]},
     {id:"gym_floor",type:"floor_plane",pos:[(edge+back)/2,0,z+apron/2],size:[edge-back,depth+apron],tex:"woodFloor",repeat:[1,(depth+apron)/depth]},
     {id:"gym_ceiling",type:"ceiling_plane",pos:[middle,3.23,z],size:[width,depth],tex:"plaster"},
     wall("gym_header",[middle,4.2,z-depth/2-.1],[width,2,.2]),
     wall("corridor_header",[0,4.215,z-depth/2-.11],[14,2,.22]),
     wall("gym_back",[middle,1.6,z-depth/2-.1],[width,3.2,.2]),
-    wall("gym_front",[middle,1.6,z+depth/2+.1],[width,3.2,.2]),
+    wall("gym_front",[middle-thickness/4,1.6,z+depth/2+.1],[width-thickness/2,3.2,.2]),
     wall("gym_end",[back-.1,1.6,z],[.2,3.2,depth]),
     {id:"gym_strip",type:"fluorescent_strip",pos:[middle,3.17,z]},
   );
@@ -41,9 +52,9 @@ export function gymContinuity({scene,world}) {
     world.city.clear.push([cx,cz,Math.hypot(...p.size)/2+.4]);
   }
   world.lights.push({type:"point",pos:[middle,3,z],color:"#b9d9ee",intensity:1.25,distance:10,decay:1.5});
-  for (const shot of scene.camera.shots) (shot.cut.hide ??= []).push("gym_front");
-  const call = scene.camera.shots.find(s => s.t0 === 19.72);
-  Object.assign(call.frame,{from:102,size:2.42});
-  const stair = scene.camera.shots.find(s => s.t0 === 42.632);
-  stair.frame.from = 8;
+  // The automatic stretcher occupies both the return route and Kit's mark.
+  const stretcher=world.prefabs.find(p=>p.id==="auto_corridor_stretcher");
+  if (stretcher) stretcher.pos=[3.6,0,-.61];
+  stageGym(scene,door,group);
+  scene.camera=gymCoverage(world,scene.duration);
 }

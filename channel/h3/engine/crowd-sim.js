@@ -2227,6 +2227,21 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       z = zArr[i0] + (zArr[i1] - zArr[i0]) * k;
       yaw = lerpAngle(yawArr[i0], yawArr[i1], k);
     }
+    // End guidance on the incoming track's tangent. The entrance is
+    // sampled in absolute time so a seek does not need a previous frame.
+    const left=m.promoteAt-t;
+    if (m.promoteAt!=null && left>=0 && left<.35 && actorPosFn) {
+      const a=actorPosFn(m.promoteActor,m.promoteAt);
+      const b=actorPosFn(m.promoteActor,m.promoteAt+1/30) ?? a;
+      if (a && Math.hypot(a.x-x,a.z-z)<1.4) {
+        const u=1-left/.35, w=u*u*(3-2*u);
+        const tx=a.x-(b.x-a.x)*30*left, tz=a.z-(b.z-a.z)*30*left;
+        if (!segmentHitsSolid(x,z,tx,tz,wallSolids,.18)) {
+          x+=(tx-x)*w; z+=(tz-z)*w;
+          if (Number.isFinite(a.yaw)) yaw=lerpAngle(yaw,a.yaw,w);
+        }
+      }
+    }
     const nearby = k > 0 && interpolationWalls.get(i0);
     if (nearby) {
       const point = { x, z, prevX:xArr[i0], prevZ:zArr[i0] };

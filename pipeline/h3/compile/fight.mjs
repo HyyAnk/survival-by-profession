@@ -17,6 +17,7 @@
 // Summary lines ("Five shots, five down") only kill what is still missing. What it could not place goes to `notes`
 // (→ the todo + gaps): the agent / owner reads them; nothing here blocks.
 
+import { arrivalQuota, doorLane, resumeSearch } from "./crowd-intent.mjs";
 import { limitFor } from "../../../channel/h3/engine/combat-levels.js";
 import { VEH_RAM_RE, VEH_SHOVE_RE } from "./lexicon.mjs";
 import { vehicleAt, vehiclePoint, TWO_WHEEL } from "../../../channel/h3/engine/motion-vehicle.js";
@@ -178,7 +179,9 @@ export function generateFight(C, f) {
     const from = posZ(z, t0), tp = posL(target.id, t0);
     const v0 = [from[0] - tp[0], from[1] - tp[1]], len = Math.hypot(v0[0], v0[1]) || 1, v = [v0[0] / len, v0[1] / len], perp = [-v[1], v[0]];
     const lat = (k - (n - 1) / 2) * 0.55, back = 0.75 + Math.floor(k / 3) * 0.1;
-    const to = [r3(tp[0] + v[0] * back + perp[0] * lat), r3(tp[1] + v[1] * back + perp[1] * lat)];
+    const barrier=z.behind && doorOf(z.behind);
+    const to = barrier?.type==="gym_double_doors" && n>3 ? doorLane(barrier,from,k,n) :
+      [r3(tp[0] + v[0] * back + perp[0] * lat), r3(tp[1] + v[1] * back + perp[1] * lat)];
     // it sets off so that it gets there as the next blow / round of the narration comes (never to stand in front of the
     // fighter and wait — owner 2026-12-09), but not after its own line is over
     const travel = Math.max(0.6, dist(from, to) / ZS);
@@ -945,7 +948,7 @@ export function generateFight(C, f) {
     if (!actors.length) actors = subj && !subj.zombie ? [subj] : armed.length ? armed : living.filter((p) => p.id === "you");
 
     // 1. arrivals (including crowd > 12 handoffs & doorway flood integration)
-    const nA = arrivalCount(text);
+    const nA = arrivalQuota(arrivalCount(text),killCount(L[i].text,false),out.arrivals,text);
     if (nA) {
       const fromWhom = namedLiving(text.replace(/^.*?\bfrom\b/i, "")) && /\bfrom\b/i.test(text) ? namedLiving(text.replace(/^.*?\bfrom\b/i, "")) : null;
       const mk = findMark(text);
@@ -1265,6 +1268,14 @@ export function generateFight(C, f) {
     out.pressure.push(`${z.id}: closes in on ${tg.id} from ${dist(p0, c0).toFixed(1)} m in a ${(theta * 180 / Math.PI).toFixed(0)}° spiral, ${tA.toFixed(1)}–${tB.toFixed(1)} s, still coming ${Rend.toFixed(1)} m off at the end`);
     return true;
   };
+  for (const z of zombies) {
+    const c=charge.get(z.id);
+    if (!c || z.down || z.biting || held(z) || z.vehAction || z.turned) continue;
+    const end=resumeSearch({motion:tr.get(z.id),charge:c,until:nextT0,
+      people:living.map(p=>p.id),position:(id,t)=>riderAt(id,t)?null:posL(id,t),
+      clear:(a,b)=>inSetPt(b,.25) && !pathSolid(a,b)});
+    if (end) at.set(z.id,end);
+  }
   const loose = zombies.filter((z) => !z.down && !z.behind && !z.turned && !z.vehAction && !held(z) && !/z_reach_through|z_pinned/.test(z.base || "") &&
     !charge.has(z.id) && !z.biting && !(z.pressed && z.pressed.t1 >= nextT0));
   loose.forEach((z, k) => {
