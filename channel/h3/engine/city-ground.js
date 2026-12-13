@@ -322,7 +322,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   for (const lot of layout.lots) fillPoly(lot.poly, OFF.lot, colors.lot(lot.ground), heightAt, true);
   // streets (W6 pass 3, city-streets.js): carriageway + kerbed pavements (KERB over the road), rounded junction corners,
   // markings, crossings, surface texture — instead of the pass-1 ribbons
-  KB?.finishMarks();   // the kit paints lane markings where no street stretch lies on a piece
+  KB?.finishMarks(layout.bridgeApproach);   // the kit paints lane markings where no street stretch lies on a piece
   const ST = buildStreets({ layout, colors, landAt: (x, z) => deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z), roadY, toon, seed: terr?.seed ?? 7, bridges: KB ? KB.stretches : [], tunnels: KT.stretches, onDeck: (x, z) => deckAt(x, z) != null, disaster });
   group.add(ST.group); stats.tris += ST.stats.tris; stats.streets = ST.stats;
   const walkUp = (x, z) => (deckAt(x, z) == null && pierAt(x, z) == null && KB?.walkAt(x, z) == null && tunnelWalkAt(x, z) == null && ST.onWalk(x, z) ? ST.walkHeight(x,z) : 0);   // the pavement step (none on a deck or a pier)

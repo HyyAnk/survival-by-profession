@@ -102,6 +102,11 @@ integration('Industrial and waterfront section widths taper back into W5 on both
 
 function checkApproach(city, l) {
   assert.deepEqual(l.bridgeApproach.join, [200, 856]);
+  const decks = [...city.tiles.values()]
+    .flatMap((t) => t.items)
+    .filter((p) => p.bridge && p.len && p.p.named === 'narrows');
+  const first = decks.find((p) => Math.abs(p.at[1] - p.len / 2 - l.bridgeApproach.join[1]) < 0.01);
+  assert.equal(first?.p.marks, true, 'first named span must continue the approach markings');
   assert.equal(city.walkAt(200, 600), null);
   assert.ok(city.walkAt(200, 900) > 0);
   assert.ok(Math.abs(city.walkAt(200, 856.01) - city.walkAt(200, 855.99)) < 0.02);

@@ -472,12 +472,15 @@ export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7, colli
 
   // lane markings: the model paints its own where no street stretch lies on the piece (the streets paint theirs on stretches:
   // painting both would stack two layers 4 mm apart). Call once every stretch is known, before city.js builds the pieces.
-  function finishMarks() {
+  function finishMarks(approach) {
     let n = 0;
     for (const pc of place) {
       if (!pc.len) { pc.p = { ...pc.p, marks: false }; continue; }
       const px = -pc.dir[1], pz = pc.dir[0];
       const covered = stretches.some((st) => {
+        // A feeder ends flush with the first named deck. Its endpoint falls inside
+        // the 2 m overlap tolerance but its painted surface stops at the joint.
+        if (approach && st.road === approach.road && pc.p.named === NAMED_ID[approach.bridge]) return false;
         const pts = st.line?.length >= 2 ? st.line : [st.from, st.to];
         for (let seg = 0; seg < pts.length - 1; seg++) {
           const a = pts[seg], b = pts[seg + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(L / 4));
