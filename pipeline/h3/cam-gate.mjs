@@ -28,6 +28,7 @@
 //   [CAM_FAR_LOW]  (world.city, 2026-12-11) the camera flies lower than 80 m over the FAR city (outside the layout's box, over
 //                  far lots): there the blocks are simple massing (city-far.js) — put a layout under that part of the
 //                  flight (world.city.layout / origin), or fly higher
+//   [CAM_LEAP]     (motion.md) camera + subject easing combine into a sudden multi-pixel jump in screen space within a shot
 //
 // Limits: positions come from path / motion track / track `pos` (a body = feet + a head 1.5 m above them — a body on
 // the floor is judged as if standing; the director itself frames from the posed figures); doors and furniture are not
@@ -133,9 +134,50 @@ function project(cam, p) {
   const z = dot(d, f);
   if (z < 0.1) return null;
   const tv = Math.tan((cam.fov * Math.PI) / 360);
-  return { x: dot(d, r) / (z * tv * (16 / 9)), y: dot(d, u) / (z * tv), kx: 1 / (z * tv * (16 / 9)), ky: 1 / (z * tv) };
+  return { x: dot(d, r) / (z * tv * (16 / 9)), y: dot(d, u) / (z * tv), kx: 1 / (z * tv * (16 / 9)), ky: 1 / (z * tv), z };
 }
 const SPEAKER_MIN = 0.15;   // a speaker under 15 % of the frame height: the mouth does not read
+const LEAP_PX = 35;         // 1080p screen-space jump threshold per 30fps step
+
+/** Detect sudden screen-space leaps of a shot's subjects at 30fps (camera ease + actor ease compounding). */
+function checkScreenLeaps({ shot, name, subjects, camAt, at, warnings }) {
+  if (!(shot.t1 - shot.t0 > 0.25) || !subjects.length) return [];
+  const leaps = [];
+  const dt = 1 / 30;
+  for (const id of subjects) {
+    const pts = [];
+    for (let t = shot.t0; t <= shot.t1 - 1e-6; t += dt) {
+      const cam = camAt(t);
+      const p = at(id, t);
+      if (!cam || !p) { pts.push(null); continue; }
+      const pr = project(cam, [p.hx, p.hy, p.hz]);
+      pts.push(pr && pr.z >= 0.4 && Math.abs(pr.x) <= 1.15 && Math.abs(pr.y) <= 1.15 ? { t, x: pr.x * 960, y: pr.y * 540 } : null);
+    }
+    const steps = [];
+    for (let i = 1; i < pts.length; i++) {
+      steps.push(pts[i] && pts[i - 1] ? { t: pts[i].t, d: Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) } : null);
+    }
+    let worst = null;
+    for (let i = 1; i + 1 < steps.length; i++) {
+      if (!steps[i]) continue;
+      const win = [];
+      for (let j = Math.max(0, i - 3); j <= Math.min(steps.length - 1, i + 3); j++) {
+        if (j !== i && steps[j]) win.push(steps[j].d);
+      }
+      if (win.length < 3) continue;
+      win.sort((a, b) => a - b);
+      const around = win[Math.floor(win.length / 2)];
+      if (steps[i].d > LEAP_PX && steps[i].d > around * 2.5 + 15) {
+        if (!worst || steps[i].d > worst.d) worst = { id, t: steps[i].t, d: steps[i].d, around };
+      }
+    }
+    if (worst) {
+      leaps.push({ id: worst.id, t: +worst.t.toFixed(2), px: +worst.d.toFixed(1), around: +worst.around.toFixed(1) });
+      warnings.push(`[CAM_LEAP] ${name}: "${worst.id}" jumps ${worst.d.toFixed(0)} px in one frame at ${worst.t.toFixed(2)}s (around ${worst.around.toFixed(0)} px/frame) — check camera + subject easing`);
+    }
+  }
+  return leaps;
+}
 
 const label = (sp, i) => sp.id || `${sp.type}#${i}`;
 
@@ -351,6 +393,7 @@ export async function camGate({ world, cast, scene }) {
       if (blockedN / inN >= 0.5) warnings.push(`[SPEAKER_HIDDEN] ${name}: "${sp.actor}" speaks (${when}) behind structure for ${Math.round((blockedN / inN) * 100)} % of the line`);
     }
 
+    const leaps = checkScreenLeaps({ shot, name, subjects, camAt, at, warnings });
     const kind = kit.shotKind(shot, at, defaultFov, vehiclesMap);
     kinds.push({ ...kind, si, dur: shot.t1 - shot.t0, name, beat: shot.beat, axis: kit.kitAxis(shot), cam: camAt((shot.t0 + shot.t1) / 2), tMid: (shot.t0 + shot.t1) / 2 });
     const c0 = camAt(shot.t0);
@@ -362,6 +405,7 @@ export async function camGate({ world, cast, scene }) {
           : `${shot.frame.ots ? "ots" : shot.frame.two ? "two" : "on"} ${kit.kitSubjects(shot).join("+")} ${shot.frame.size ?? (shot.frame.ots ? "" : "full")}`.trim()
         : null,
       pos: c0.pos.map((v) => +v.toFixed(2)), hidden: [...cut.hidden].map((i) => label(prefabs[i], i)), subjects, seen,
+      ...(leaps.length ? { leaps } : {}),
       // the camera at the start, middle and end of the shot (set dressing, docs/h3-hero-sets.md: near detail goes where it looks)
       views: [shot.t0, (shot.t0 + shot.t1) / 2, shot.t1].map((t) => camAt(t)).filter((c) => c?.pos && c?.look)
         .map((c) => ({ pos: c.pos.map((v) => +v.toFixed(2)), look: c.look.map((v) => +v.toFixed(2)), fov: +(c.fov || defaultFov).toFixed(1) })),

@@ -24,7 +24,11 @@ import { acquireGpu } from "../lib/gpu-guard.mjs";
 import { measureLoudness, loudnormArgs } from "../lib/loudness.mjs";
 import { segmentEnv } from "../lib/segments.mjs";
 import { mixProjectAudio } from "../lib/ffmpeg-audio.mjs";
-import { loadModel, planBlocks, blockSig, blockHtml, useHashCache, saveHashCache, hashFile } from "./blocks.mjs";
+import { loadModel, planBlocks, blockSig, useHashCache, saveHashCache, hashFile } from "./blocks.mjs";
+import { MAX_RENDER_WORKERS, renderWorkers } from "../lib/render-workers.mjs";
+import { captureBlocks, groupBlocks, measuredStats } from "./block-capture.mjs";
+import { resolveFastMode } from "./fast-render.mjs";
+import { verifyOutputMp4 } from "./verify-render.mjs";
 
 const args = parseArgs();
 const dir = episodeDir(args._[0]);
@@ -36,7 +40,9 @@ const OUT = ensureDir(path.join(dir, "renders"));
 const CACHE = ensureDir(path.join(OUT, ".h3blocks"));
 const MAN = path.join(CACHE, "manifest.json");
 const FINAL = path.join(OUT, `${EP}_final.mp4`);
-const WORKERS = Math.min(4, Math.max(1, Number(args.workers) || 4)); // owner 2026-10-24: 4 workers at most
+const WORKERS = renderWorkers(args.workers);
+const fastMode = resolveFastMode({ noFast: Boolean(args["no-fast"]), fast: args.fast });
+const FAST = fastMode.enabled;
 const ENV = { ...process.env, HF_SEGMENTED_CAPTURE: "true", FFMPEG_PROCESS_TIMEOUT_MS: process.env.FFMPEG_PROCESS_TIMEOUT_MS || "3600000" }; // owner 2026-11-01: segmented only
 const DRY = Boolean(args["dry-run"]);
 const stop = (code, msg) => { console.error(`STOP: ${msg}`); process.exit(code); };
@@ -144,7 +150,8 @@ const secs = todo.reduce((a, b) => a + (b.f1 - b.f0) / fps, 0);
 // render speed: measured on this machine by earlier block renders (manifest.stats), else the E046 slice's 2.1 × real time
 const st = man?.stats || {};
 const rate = st.rate || 2.1, per = st.per_block ?? 25;
-const estMin = (s, n) => (s * rate + n * per + 60) / 60;
+const mounts = (blocks) => FAST ? groupBlocks(blocks).length : blocks.length;
+const estMin = (s, blocks) => (s * rate + mounts(blocks) * per + 60) / 60;
 
 console.log(`\n${EP} — H3 block render cache: ${chunks.length} episode file(s), ${allBlocks.length} blocks, ${mmss(total / fps)} (${total} frames)`);
 for (const [i, b] of allBlocks.entries()) {
@@ -157,17 +164,19 @@ const audioKey = hashOf(chunks.map((c) => `${c.id} ${c.M.audioSig}`).join("\n") 
 const AUDIO = path.join(CACHE, `audio_${audioKey}.m4a`);
 const audioCached = fs.existsSync(AUDIO);
 console.log(`  sound: ${audioCached ? "cached" : "re-mix (FFmpeg, every episode file) + one −14 LUFS pass"}`);
-console.log(`  to render: ${secs.toFixed(1)} s of ${(total / fps).toFixed(1)} s (${((100 * secs) / (total / fps)).toFixed(1)} %) in ${todo.length} block(s) ≈ ${todo.length ? estMin(secs, todo.length).toFixed(0) : 0} min${st.rate ? "" : " (speed not measured here yet: 2.1 × real time + 25 s a block)"}\n`);
+console.log(`  workers: maximum ${WORKERS} (hard limit ${MAX_RENDER_WORKERS})`);
+console.log(`  renderer: ${FAST ? `fast WebCodecs GPU (${fastMode.forced ? "forced" : "default"})` : `HyperFrames (${fastMode.reason})`}`);
+console.log(`  to render: ${secs.toFixed(1)} s of ${(total / fps).toFixed(1)} s (${((100 * secs) / (total / fps)).toFixed(1)} %) in ${todo.length} block(s) ≈ ${todo.length ? estMin(secs, todo).toFixed(0) : 0} min${st.rate ? "" : " (speed not measured here yet: 2.1 × real time + 25 s a block)"}\n`);
 
 
 // ---------------------------------------------------------------- honest refusals (patch)
 if (cmd === "patch") {
-  if (!man) stop(3, `${EP} has no H3 block render yet (${MAN}) — the first render seeds the cache: node pipeline/run.mjs render ${EP} (≈ ${estMin(total / fps, allBlocks.length).toFixed(0)} min)`);
+  if (!man) stop(3, `${EP} has no H3 block render yet (${MAN}) — the first render seeds the cache: node pipeline/run.mjs render ${EP} (≈ ${estMin(total / fps, allBlocks).toFixed(0)} min)`);
   const gl = chunks.filter((c) => c.globalChanged && !args["ignore-global"]);
   if (gl.length && todo.length === allBlocks.length && !args["adopt-global"]) {
     const files = [...new Set(gl.flatMap((c) => { const was = c.prev.globalFiles || {}, now = c.M.globalFiles; return [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((f) => was[f] !== now[f]); }))];
     stop(4, `an engine / template change touches every block (${files.slice(0, 8).join(", ")}${files.length > 8 ? ` +${files.length - 8}` : ""}) — a patch would re-render the whole video.\n` +
-      `  Full render: node pipeline/run.mjs render ${EP}  (≈ ${estMin(total / fps, allBlocks.length).toFixed(0)} min)\n` +
+      `  Full render: node pipeline/run.mjs render ${EP}  (≈ ${estMin(total / fps, allBlocks).toFixed(0)} min)\n` +
       `  Or, ONLY if this edit cannot change this episode's pixels (read the diff first): node pipeline/run.mjs patch ${EP} --ignore-global [--force <blocks / places that do use it>]`);
   }
   if (!todo.length && audioCached && fs.existsSync(FINAL) && man.final && fs.statSync(FINAL).size === man.final.size) { console.log(`nothing changed — ${FINAL} shows this build`); process.exit(0); }
@@ -180,25 +189,33 @@ for (const b of allBlocks) if (b.adopted) {
 }
 
 // ---------------------------------------------------------------- render the missing blocks
-const t0 = Date.now();
 if (todo.length) await acquireGpu(`H3 ${cmd} ${EP} (${todo.length} block${todo.length > 1 ? "s" : ""})`); // owner 2026-11-05: wait, never stop
+const t0 = Date.now();
 const timings = [];
-for (const [k, b] of todo.entries()) {
-  const c = chunks.find((x) => x.id === b.chunk);
-  const name = `_blk_${k}.html`, comp = path.join(c.videoDir, name), tmp = path.join(CACHE, `_${b.hash}.mp4`);
-  fs.writeFileSync(comp, blockHtml(c.M, b.f0, b.f1, b.mount));
-  const n = b.f1 - b.f0;
-  // every worker mounts the block's places (a city place: tens of seconds): a short block gets fewer workers (one per ~15 s)
-  const workers = Math.min(WORKERS, Math.max(1, Math.ceil(n / fps / 15)));
-  log(`block ${k + 1}/${todo.length}: ${b.chunk} ${mmss(b.gf0 / fps)} – ${mmss((b.gf0 + n) / fps)} (${n} frames, ${b.places.join("+") || "no place"}; mounts ${b.mount.join(", ") || "none"}; ${workers} worker${workers > 1 ? "s" : ""})`);
-  const tb = Date.now();
-  run("npx", ["--yes", HF_RENDER, "render", `"${c.videoDir}"`, "--composition", name, "-o", `"${tmp}"`, "--workers", String(workers), "--browser-gpu", "--gpu"], segmentEnv(ENV, n, workers));
-  fs.rmSync(comp, { force: true });
-  const got = nframes(tmp);
-  if (got !== n) stop(6, `block ${b.chunk} ${mmss(b.gf0 / fps)} rendered ${got} frames, expected ${n} (${tmp} kept)`);
-  fs.renameSync(tmp, fileOf(b.hash));
-  fs.writeFileSync(path.join(CACHE, `${b.hash}.json`), JSON.stringify({ chunk: b.chunk, f0: b.f0, f1: b.f1, places: b.places, sig: b.lines }, null, 1));
-  timings.push({ s: n / fps, ms: Date.now() - tb });
+let completed = 0;
+for (const { id, M, videoDir } of chunks) {
+  const pending = todo.filter((b) => b.chunk === id);
+  if (!pending.length) continue;
+  await captureBlocks({
+    model: M, blocks: pending, workers: WORKERS, mode: fastMode,
+    destination: (b) => path.join(CACHE, `_${b.hash}.mp4`),
+    onStart(b, workers) {
+      log(`[STEP] block ${completed + 1}/${todo.length}: ${id} ${mmss(b.gf0 / fps)} – ${mmss((b.gf0 + b.f1 - b.f0) / fps)} (${b.f1 - b.f0} frames, ${b.places.join("+") || "no place"}; mounts ${b.mount.join(", ") || "none"}; ${workers} worker(s))`);
+    },
+    fallback(name, file, frames, workers) {
+      const args = ["--yes", HF_RENDER, "render", `"${videoDir}"`, "--composition", name, "-o", `"${file}"`, "--workers", String(workers), "--browser-gpu", "--gpu"];
+      const r = spawnSync("npx", args, { stdio: "inherit", shell: process.platform === "win32", env: segmentEnv(ENV, frames, workers) });
+      if (r.status !== 0) throw r.error || new Error(`HyperFrames failed (exit ${r.status})`);
+    },
+    onDone(b, tmp, ms, result) {
+      const n = b.f1 - b.f0, got = nframes(tmp);
+      if (got !== n) throw new Error(`Block ${id} ${mmss(b.gf0 / fps)} rendered ${got} frames, expected ${n} (${tmp} kept)`);
+      fs.renameSync(tmp, fileOf(b.hash));
+      fs.writeFileSync(path.join(CACHE, `${b.hash}.json`), JSON.stringify({ chunk: id, f0: b.f0, f1: b.f1, places: b.places, sig: b.lines }, null, 1));
+      timings.push({ s: n / fps, ms, mount: result && Math.max(...result.workers.map((w) => w.reused ? 0 : w.mount_s)) });
+      completed++;
+    },
+  });
 }
 
 // ---------------------------------------------------------------- the sound: one mix of every episode file, one loudness pass
@@ -251,6 +268,11 @@ for (const b of allBlocks.slice(1)) {
 }
 const adur = Number(probe(["-select_streams", "a:0", "-show_entries", "stream=duration", "-of", "csv=p=0", next]).trim());
 if (!(Math.abs(adur - total / fps) < 0.05)) stop(6, `the sound is ${adur} s, the picture ${(total / fps).toFixed(3)} s (${next} kept)`);
+try {
+  verifyOutputMp4(next, { fps, frames: total, expectAudio: true, maxAudioDeltaS: 0.05 });
+} catch (e) {
+  stop(6, `${e.message} — ${path.basename(FINAL)} left as it was (${next} kept)`);
+}
 const prevF = path.join(OUT, `${EP}_final.prev.mp4`);
 if (fs.existsSync(FINAL)) { fs.rmSync(prevF, { force: true }); try { fs.renameSync(FINAL, prevF); } catch (e) { stop(6, `cannot move ${path.basename(FINAL)} (${e.code}) — the new video is ${next}`); } }
 fs.renameSync(next, FINAL);
@@ -258,8 +280,7 @@ if (!args["keep-old"]) fs.rmSync(prevF, { force: true });
 
 // ---------------------------------------------------------------- manifest + cache cleanup (keep this set and the one before)
 const rendered = timings.reduce((a, t) => a + t.s, 0), took = timings.reduce((a, t) => a + t.ms, 0) / 1000;
-const stats = timings.length ? { rate: +(((took - timings.length * per) / Math.max(1, rendered))).toFixed(2), per_block: per, measured: new Date().toISOString(), last: { blocks: timings.length, video_s: +rendered.toFixed(1), took_s: +took.toFixed(0) } } : st;
-if (stats.rate != null && !(stats.rate > 0.3)) stats.rate = st.rate || 2.1;
+const stats = timings.length ? measuredStats(timings, rendered, took, per) : st;
 const fst = fs.statSync(FINAL);
 const newMan = {
   version: 1, ep: EP, fps, frames: total, updated: new Date().toISOString(), audio: audioKey,

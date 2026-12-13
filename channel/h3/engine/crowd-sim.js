@@ -18,12 +18,12 @@ import { vehicleAt, vehicleBox, TWO_WHEEL, addVehicleBumps } from "./motion-vehi
  */
 
 export const CROWD_SIM_HZ = 10;
-const AGENT_RADIUS = 0.23;
+export const AGENT_RADIUS = 0.23;
 // how far a body reaches past its centre toward a wall it faces: the dead lean in with the head and both arms
 // forward, the living a little (owner 2026-12-11: "các zombie tuyệt đối không được xuyên thấu qua các vùng tường
 // kín") — a wall keeps a body this much further off its FACE; at a wall's end (a door jamb) the plain radius stays,
 // so a doorway is still passable
-const WALL_REACH_DEAD = 0.36;
+export const WALL_REACH_DEAD = 0.36;
 const WALL_REACH_LIVING = 0.14;
 const CELL_SIZE = 0.85;
 const ZOMBIE_PACES = new Set(["z_wander", "z_shamble", "z_chase", "z_run", "wander", "shamble", "chase", "run"]);
@@ -216,7 +216,7 @@ function speedForPace(pace, height = 1, living = false) {
 }
 
 /** Extract solid AABBs, doorway openings, and interactive door descriptors from world.prefabs + city colliders. */
-function extractObstacles(world) {
+export function extractObstacles(world) {
   const solids = [];
   const doors = new Map();
   const openings = [];

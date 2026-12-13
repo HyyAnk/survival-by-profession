@@ -15,10 +15,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { hash32 } from "../../../channel/atlas/kit/kit.mjs";
+import { venues, venueSignature } from "../venue/registry.mjs";
 
 export const PLAN_VERSION = 1;
-const WALL_T = 0.22; // compile/set.mjs
 const r2 = (v) => Math.round(v * 100) / 100;
 
 function rng(seed) {
@@ -32,50 +31,7 @@ function rng(seed) {
   };
 }
 
-// ---------- programs (one per building type; add a type = add an entry) ----------
-// row "front" = along the facade (lobby centred on the entrance), "back" = across the corridor, "rear" = behind a
-// back-row room (`behind`). w = nominal width along the corridor (m); the rows are stretched to the shell.
-// marks: [id, kind, u, v, extra] with u, v = 0..1 across the room (u along x, v from the room's corridor side).
-const PROGRAMS = {
-  police_station: {
-    front: { depth: [9.5, 11] },
-    corridor: { width: [3.4, 3.8] },
-    back: { depth: [11, 13] },
-    rooms: [
-      { id: "lobby", row: "front", w: 14, kind: "lobby", name: "public lobby", words: ["lobby", "front desk", "reception", "foyer", "front counter", "front office"],
-        marks: [["front_desk", "desk", 0.5, 0.42, { name: "front desk counter" }], ["lobby_bench", "bench", 0.16, 0.82]] },
-      { id: "duty_office", row: "front", side: 1, w: 8, kind: "office", name: "duty office", words: ["duty office", "sergeant's office", "duty sergeant"] },
-      { id: "kit_store", row: "front", side: 1, w: 6, kind: "storage", name: "kit store", words: ["kit store", "armoury", "armory", "evidence", "property store"] },
-      { id: "canteen", row: "front", side: 1, w: 10, kind: "kitchen", name: "canteen", words: ["canteen", "kitchen", "mess", "break room"] },
-      { id: "briefing", row: "front", side: -1, w: 11, kind: "office", name: "briefing room", words: ["briefing", "parade room", "briefing room"] },
-      { id: "cid_office", row: "front", side: -1, w: 10, kind: "office", name: "CID office", words: ["cid", "squad room", "detectives", "open plan office", "office"] },
-      { id: "interview", row: "front", side: -1, w: 6, kind: "office", name: "interview room", words: ["interview", "interrogation"] },
-      { id: "corridor", row: "spine", kind: "corridor", name: "main corridor", words: ["corridor", "hallway", "main corridor", "hall"],
-        marks: [] },
-      { id: "gym", row: "back", w: 16, kind: "hall", name: "gym hall", furnish: false, words: ["gym", "gymnasium", "training hall"], door: { id: "gym_doors", kind: "double", at: 0.84, state: "closed" } },
-      { id: "stair", row: "back", w: 6, kind: "stair_core", name: "stair core", furnish: false, words: ["stair", "stairs", "stairwell", "staircase"], door: { id: "stair_door", at: 0.5, state: "open" },
-        marks: [["main_stair", "stair", 0.5, 0.3, { facing: 0 }]] },
-      { id: "lockers", row: "back", w: 9, kind: "locker_room", name: "locker room", words: ["locker", "lockers", "changing room", "locker room"], door: { id: "locker_door", at: 0.14, state: "open" },
-        marks: [["locker_bench", "bench", 0.55, 0.55]] },
-      { id: "control", row: "back", w: 11, kind: "control", name: "control room", words: ["control room", "control", "dispatch", "radio room", "comms"], door: { id: "control_door", at: 0.12, state: "open" },
-        marks: [["screen_wall", "screen_wall", 0.62, 0.0], ["radio_desk", "workstation", 0.6, 0.32]] },
-      { id: "custody", row: "back", w: 13, kind: "custody", name: "custody suite", words: ["custody", "custody suite", "booking", "charge room", "van dock"], door: { id: "custody_door", kind: "hinged", at: 0.2, state: "closed" },
-        marks: [["booking_desk", "desk", 0.52, 0.5, { name: "booking desk" }], ["bench", "bench", 0.12, 0.84]] },
-      { id: "cells", row: "back", w: 12, kind: "cells", name: "cell corridor", words: ["cell", "cells", "cell block", "cell corridor", "holding"], noCorridor: true,
-        marks: [["cell_1", "cell", 0.2, 1, { wall: "front" }], ["cell_2", "cell", 0.4, 1, { wall: "front" }], ["cell_3", "cell", 0.6, 1, { wall: "front" }], ["cell_4", "cell", 0.8, 1, { wall: "front" }], ["cell_hatches", "point", 0.5, 0.62]] },
-      { id: "sally_port", row: "rear", behind: "custody", d: 9, kind: "garage", name: "van dock", words: ["sally port", "van dock", "vehicle bay", "garage", "van bay"] },
-    ],
-    links: [
-      { id: "cell_gate", between: ["custody", "cells"], kind: "hinged", state: "open" },
-      { id: "dock_shutter", between: ["custody", "sally_port"], kind: "roller", state: "ajar" },
-      { id: "yard_gate", between: ["sally_port", "outside"], kind: "roller", state: "closed", wall: "front" },
-    ],
-    entrance: { id: "front_doors", room: "lobby", kind: "double", state: "closed", glass: true },
-    inner: { id: "lobby_doors", room: "lobby", kind: "double", state: "open", glass: true },
-    window: { every: 3.4, w: 1.8, h: 1.35 },
-  },
-};
-export const PLAN_CATEGORIES = Object.keys(PROGRAMS);
+export const PLAN_CATEGORIES = venues.categories;
 
 // ---------- shell: the footprint in the plan frame ----------
 function inPoly(poly, x, z) {
@@ -112,9 +68,17 @@ function facadeReach(poly, z = 1) {
   return [lo, hi];
 }
 
+function doorSize(spec) {
+  return {
+    ...(spec.width != null ? { width: spec.width } : {}),
+    ...(spec.height != null ? { height: spec.height } : {}),
+  };
+}
+
 // ---------- 1. make a plan ----------
-export function makePlan({ category, shell = null, seed = 1, site = null }) {
-  const P = PROGRAMS[category];
+export function makePlan({ category, shell = null, seed = 1, site = null, venueId = null }) {
+  const venue = venues.resolve({ category, site, venueId });
+  const P = venue?.program;
   if (!P) return null;
   const R = rng(seed);
   const pick = ([a, b]) => a + R() * (b - a);
@@ -163,10 +127,10 @@ export function makePlan({ category, shell = null, seed = 1, site = null }) {
     const dd = r.id === lobby.id ? P.inner : r.door || {};
     const f = dd.at ?? 0.5;
     const at = r2(r.rect[0] + Math.max(1.0, Math.min(r.rect[2] - r.rect[0] - 1.0, (r.rect[2] - r.rect[0]) * f)));
-    doors.push({ id: dd.id || `${r.id}_door`, between: [r.id, corridor.id], kind: dd.kind || "hinged", state: dd.state || "closed", at, ...(dd.glass != null ? { glass: dd.glass } : {}) });
+    doors.push({ id: dd.id || `${r.id}_door`, between: [r.id, corridor.id], kind: dd.kind || "hinged", state: dd.state || "closed", at, ...doorSize(dd), ...(dd.glass != null ? { glass: dd.glass } : {}) });
   }
   for (const l of P.links || []) doors.push({ ...l });
-  doors.push({ id: P.entrance.id, between: [P.entrance.room, "outside"], kind: P.entrance.kind, state: P.entrance.state, glass: P.entrance.glass, wall: "back", at: 0 });
+  doors.push({ id: P.entrance.id, between: [P.entrance.room, "outside"], kind: P.entrance.kind, state: P.entrance.state, glass: P.entrance.glass, wall: "back", at: 0, ...doorSize(P.entrance) });
   // windows: facade rooms, one every P.window.every m, clear of the entrance
   const windows = [];
   for (const r of out.filter((x) => x.row === "front")) {
@@ -186,6 +150,7 @@ export function makePlan({ category, shell = null, seed = 1, site = null }) {
   return {
     category,
     site,
+    ...(venueSignature(venue) ? { venueId: venue.meta.id } : {}),
     floors: [{ level: 0, rooms: out.map((r) => ({ id: r.id, kind: r.kind, name: r.name, row: r.row, rect: r.rect, words: r.words, ...(r.furnish === false ? { furnish: false } : {}), marks: r.marks || [] })) }],
     doors,
     windows,
@@ -200,11 +165,13 @@ function shellSig(category, shell) {
 }
 
 /** The canon plan of a site: reuse the saved one, else make it (an old one is kept as .vN.json). */
-export function loadOrMakePlan({ file, category, shell, seed, site }) {
-  const sig = shellSig(category, shell);
+export function loadOrMakePlan({ file, category, shell, seed, site, venueId = null }) {
+  const venue = venues.resolve({ category, site, venueId });
+  if (!venue) return null;
+  const sig = shellSig(category, shell) + venueSignature(venue);
   const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
   if (old && old.signature === sig) return { plan: old.plan, reused: true, file };
-  const plan = makePlan({ category, shell, seed, site });
+  const plan = makePlan({ category, shell, seed, site, venueId });
   if (!plan) return null;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   if (old) {
@@ -238,11 +205,11 @@ export function matchRoom(plan, { place = "", bar = "", look = "" } = {}) {
 }
 
 // ---------- 3. the scene's layout (compile/set.mjs format) ----------
-export function planLayout(plan, { place = "", bar = "", look = "", reach = 9 } = {}) {
+export function planLayout(plan, { place = "", bar = "", look = "", reach = 9, roomId = null } = {}) {
   const rooms = plan.floors[0].rooms;
   const byId = new Map(rooms.map((r) => [r.id, r]));
-  const hit = matchRoom(plan, { place, bar, look });
-  if (!hit) return null;
+  const hit = roomId ? { room: byId.get(roomId), at: null } : matchRoom(plan, { place, bar, look });
+  if (!hit?.room) return null;
   const focus = hit.room;
   if (focus.row === "spine" && !hit.at) hit.at = { room: null, door: null, x: 0 }; // "the corridor": its middle
   const keep = new Set([focus.id]);
@@ -277,12 +244,12 @@ export function planLayout(plan, { place = "", bar = "", look = "", reach = 9 } 
     const [a, b] = d.between;
     const ina = keep.has(a), inb = keep.has(b) || b === "outside";
     if (!ina && !keep.has(b)) continue;
-    if (ina && inb) doors.push({ id: d.id, between: [a, b], kind: d.kind, state: d.state, at: d.at, ...(d.wall ? { wall: d.wall } : {}), ...(d.glass != null ? { glass: d.glass } : {}) });
+    if (ina && inb) doors.push({ id: d.id, between: [a, b], kind: d.kind, state: d.state, at: d.at, ...doorSize(d), ...(d.wall ? { wall: d.wall } : {}), ...(d.glass != null ? { glass: d.glass } : {}) });
     else {
       // a room left out of this scene: its door stays shut in the wall of the room that is in
       const host = ina ? a : b, gone = ina ? b : a;
       const side = sideToward(byId.get(host), byId.get(gone));
-      if (side) doors.push({ id: d.id, between: [host, `plan:${gone}`], kind: d.kind, state: "closed", wall: side, at: d.at ?? null, ghost: true });
+      if (side) doors.push({ id: d.id, between: [host, `plan:${gone}`], kind: d.kind, state: "closed", wall: side, at: d.at ?? null, ...doorSize(d), ghost: true });
     }
   }
   const marks = [];
@@ -313,6 +280,7 @@ export function planLayout(plan, { place = "", bar = "", look = "", reach = 9 } 
   }
   return {
     category: plan.category,
+    ...(plan.venueId ? { venueId: plan.venueId } : {}),
     outdoor: false,
     plan: true,
     synthetic: false,

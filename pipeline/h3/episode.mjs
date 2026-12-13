@@ -354,7 +354,7 @@ ${ov.js ? ov.js.replace(/^/gm, "        ") : ""}
             shown = p && p.id;
           }
           if (p) directors[p.id].renderAt(Math.max(0, Math.min(p.duration, clamped - p.start)));
-          updateShowOverlays(showCanvas, SHOWS, clamped);
+          if (SHOWS.length) updateShowOverlays(showCanvas, SHOWS, clamped);
           updateOverlays(clamped, p);
         }
 

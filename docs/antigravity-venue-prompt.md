@@ -40,7 +40,7 @@ report to the owner in Vietnamese, and write code, docs and comments in English.
 1. **P0a: start ONE platform subagent** with the prompt "Platform subagent" below, filled in with P0a. Wait for its
    report. Report the branch to the owner and STOP: the owner's session merges it and sets `platform.P0a.state` to
    `done`.
-2. When P0a is merged, `node pipeline/h3/venue-board.mjs --next` gives free units (wave 1 units with no platform need
+2. When P0a is merged, `node pipeline/h3/venue-board.mjs --next` gives free units (wave 1 units with no additional platform need
    come first: pharmacy, café, restaurant, bakery, barbershop, gun store, clinic, dental clinic, bank branch, …).
    - Start unit subagents with the prompt "Unit subagent" below, one unit each, at most 3 at a time.
    - At the same time you may start the P0b platform subagent: it takes one of the 3 slots.
@@ -53,7 +53,7 @@ report to the owner in Vietnamese, and write code, docs and comments in English.
    - weak spots (room · snapshot time · cause · suggested fix);
    - requests (platform needs, reusable items, list changes).
    The owner approves (`approved`) or sends the unit back (`changes` + notes). A unit sent back goes to a NEW subagent
-   with the notes, never one that is building something else.
+   with the notes and explicit reassignment of the existing file, never one that is building something else.
 5. Once a day, paste the board summary: `node pipeline/h3/venue-board.mjs | tail -3`.
 
 ## Prompt: Platform subagent (one per pass)
@@ -77,7 +77,7 @@ report to the owner in Vietnamese, and write code, docs and comments in English.
 > `F:\1a Cursor Project\Survival by Profession`.
 > - Follow `pipeline/h3/VENUE_BRIEF.md` step by step. It tells you what to read first, how to claim the unit (create
 >   `pipeline/h3/compile/venues/<UNIT_ID>.mjs` with `status: "wip"` and `author: "antigravity-<n>"` before anything else;
->   stop if it exists), how to research, program, dress, add states and marks, and check with
+>   stop if it exists except for an explicitly assigned changes round per the brief), how to research, program, dress, add states and marks, and check with
 >   `node pipeline/h3/venue-check.mjs <UNIT_ID>`.
 > - What the unit must contain: `node pipeline/h3/venue-board.mjs --unit <UNIT_ID>`. The must-have rooms are a minimum;
 >   a real building of this kind has more, so research it.
