@@ -10,6 +10,7 @@
 import * as THREE from "../vendor/three.module.js";
 import { buildModel, meshBySlotN, resolvePalette, hash32 } from "../../atlas/kit/kit.mjs";
 import { station, widthAt, walkProfile } from "./street-section.js";
+import { applyFrontage, entranceBoxes } from "./city-frontage.js";
 import { createGround } from "./city-ground.js";
 import { createFarCity } from "./city-far.js";
 import { createLayoutLamps, isWindowWall } from "./city-layout-lights.js";
@@ -251,7 +252,10 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   };
   if (traces && LIB.shopfront_walkup) {
     const sites = shardSites(layout.place, traces, origin, clear, isOmittedPlace, buildingDamage, pl => {
-      try { return buildModel(LIB.shopfront_walkup, { ...pl.p, city: CITY }, 0, LIB); }
+      try {
+        const r = buildModel(LIB.shopfront_walkup, { ...pl.p, city: CITY }, 0, LIB);
+        return pl.frontage ? applyFrontage(r, pl) : r;
+      }
       catch { stats.missing["shopfront (shards)"] = (stats.missing["shopfront (shards)"] || 0) + 1; return null; }
     });
     traceMats.pavement(streetSurfaces(ground).pavement?.material, sites);
@@ -338,6 +342,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
       const dmgLevel = buildingDamage.get(pl.idx) || 0;
       if (dmgLevel > 0) p.damage = { level: dmgLevel, seed: hash32(`bd:${pl.idx}:${D.seed}`) };
       let r; try { r = buildModel(mod, p, lod, LIB); } catch (e) { stats.missing[pl.m + " (error)"] = (stats.missing[pl.m + " (error)"] || 0) + 1; continue; }
+      if (pl.frontage && !dmgLevel) applyFrontage(r, pl);
       if (r.joints?.length) bakeJointRest(r);
       const th = (pl.rot * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th), col = resolvePalette(palette, CITY, p.seed ?? 1);
       if (dmgLevel >= 1) {
@@ -396,11 +401,14 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
           }
         } else if ((!pl.prop || pl.solid) && !pl.bridge && r.bbox) {
           const B = r.bbox, cx = (B.min[0] + B.max[0]) / 2, cz = (B.min[2] + B.max[2]) / 2, [wx, wz] = rotXZ(cx, cz, c, s);
-          colliders.push({ id: `${pl.lot || "dis"}:${pl.idx}`, model: pl.m, center: [+(wx + pl.at[0]).toFixed(2), +(wz + pl.at[1]).toFixed(2)], half: [(B.max[0] - B.min[0]) / 2, (B.max[2] - B.min[2]) / 2], rot: th, h: B.max[1], y0: +y0.toFixed(2) });
+          const box = { id: `${pl.lot || "dis"}:${pl.idx}`, model: pl.m, center: [+(wx + pl.at[0]).toFixed(2), +(wz + pl.at[1]).toFixed(2)], half: [(B.max[0] - B.min[0]) / 2, (B.max[2] - B.min[2]) / 2], rot: th, h: B.max[1], y0: +y0.toFixed(2) };
+          if (pl.frontage && !dmgLevel) colliders.push(...entranceBoxes(pl, box));
+          else colliders.push(box);
         }
         for (const a of r.anchors || []) {
           if (a.kind === "grip" || a.kind === "point") continue;
           const [ax, az] = rotXZ(a.pos[0], a.pos[2], c, s);
+          if (pl.frontage && !dmgLevel && a.name === "entrance") a.pos[1] = surfaceAt(ax + pl.at[0], az + pl.at[1]) - y0;
           anchors.push({ name: a.name, lot: pl.lot, model: pl.m, placeIdx: pl.idx, at: pl.at, rot: pl.rot, ...(pl.name ? { sign: pl.name } : {}), pos: [+(ax + pl.at[0]).toFixed(2), +(a.pos[1] + y0).toFixed(2), +(az + pl.at[1]).toFixed(2)], facing: ((a.facing || 0) + pl.rot + 360) % 360, ...(a.door ? { door: a.door } : {}) });
         }
       }
@@ -551,7 +559,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   }
   function signPlane(sg, pl, c, s, y0 = 0) {
     const n = { "+z": [0, 0, 1], "-z": [0, 0, -1], "+x": [1, 0, 0], "-x": [-1, 0, 0] }[sg.face];
-    const pm = new THREE.Mesh(new THREE.PlaneGeometry(sg.size[0], sg.size[1]), new THREE.MeshBasicMaterial({ map: signText(pl.name, sg.size[0], sg.size[1]), transparent: true }));
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(sg.size[0], sg.size[1]), new THREE.MeshBasicMaterial({ map: signText(pl.frontage?.use === "landmark" ? pl.name.split(" (")[0] : pl.name, sg.size[0], sg.size[1]), transparent: true }));
     const lx = sg.center[0] + n[0] * (sg.proud / 2 + 0.015), lz = sg.center[2] + n[2] * (sg.proud / 2 + 0.015), [wx, wz] = rotXZ(lx, lz, c, s);
     pm.position.set(wx + pl.at[0], sg.center[1] + y0, wz + pl.at[1]);
     pm.rotation.y = Math.atan2(n[0], n[2]) + (pl.rot * Math.PI) / 180;

@@ -6,7 +6,7 @@ Detailed rules live in the pages it points to; this page holds no rules of its o
 
 Status as of **2026-12-09**. The atlas owner session updates the table in §2 whenever a phase opens, closes or changes owner.
 
-**Bellhaven downtown · 2026-12-13** — [W11 B2 and W12](world-w12-langwick.md) are approved and integrated on main. Ship subsequent approved city updates to the shared checkout and rebuild the standard area there as part of delivery. Use the viewer’s version family (`BEL_downtown_w12` for W12) so ordinary links and open views follow the latest build. Keep review-only variants out of the shared layout list. Preserve frozen Atlas versions and explicit historical scene references.
+**Bellhaven downtown · 2026-12-13** — [W11 B2 and W12](world-w12-langwick.md) are integrated with [W13 street architecture](world-w13-frontages.md). Ship subsequent city updates to the shared checkout and run `node pipeline/atlas/downtown-build.mjs` there as part of delivery. Use the viewer’s version family (`BEL_downtown_w13` for W13) so ordinary links and open views follow the latest build. Keep review-only variants out of the shared layout list. Preserve frozen Atlas versions and explicit historical scene references.
 
 ## 1. Start here (5 steps for a new agent)
 
