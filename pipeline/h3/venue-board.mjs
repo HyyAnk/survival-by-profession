@@ -17,9 +17,7 @@ const ATLAS = JSON.parse(fs.readFileSync(path.join(ROOT, "channel/atlas/atlas.js
 const VENUES = JSON.parse(fs.readFileSync(path.join(ROOT, "channel/atlas/venues.json"), "utf8"));
 const CLAIM_DIR = path.join(ROOT, "pipeline/h3/compile/venues");
 
-// which platform pass gives a need
-const NEED_PASS = { floors: "P0b", hall: "P0b", atrium: "P0b", wings: "P0b", yard: "P0b", site: "P0c", vessel: "P0c", underground: "P0c" };
-
+import { createCatalog, validateUnit, dependencies, CLAIM_STATES } from "./venue/catalog.mjs";
 const args = process.argv.slice(2);
 const arg = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 
@@ -32,14 +30,7 @@ function claimOf(id) {
   return { status, author, file: path.relative(ROOT, f).replace(/\\/g, "/") };
 }
 
-// sites: explicit ones, else every landmark / POI of the unit's types not taken by a bespoke unit
-const bespoke = new Set(SETS.units.flatMap((u) => u.sites || []));
-const places = [...ATLAS.landmarks.map((l) => ({ id: l.id, type: l.type, name: l.name })), ...(ATLAS.pois || []).map((p) => ({ id: p.id, type: p.type, name: p.name }))];
-function sitesOf(u) {
-  if (u.sites?.length) return u.sites;
-  const t = new Set(u.types || []);
-  return places.filter((p) => t.has(p.type) && !bespoke.has(p.id)).map((p) => p.id);
-}
+const { places, sitesOf, defaultSite } = createCatalog(SETS.units, ATLAS);
 const coreTypes = new Set(ATLAS.core_program.sites.flatMap((s) => s.types));
 const fillerTypes = new Set(Object.values(ATLAS.fillers).flatMap((z) => Object.values(z).flatMap((l) => l.map(([t]) => t))));
 function autoNote(u) {
@@ -51,12 +42,11 @@ function autoNote(u) {
 }
 
 function blockedBy(u) {
-  const passes = new Set(["P0a", ...(u.needs || []).map((n) => NEED_PASS[n]).filter(Boolean)]);
-  return [...passes].filter((p) => SETS.platform[p]?.state !== "done").sort();
+  return dependencies(u).filter(p => SETS.platform[p]?.state !== "done");
 }
 function statusOf(u) {
   const c = claimOf(u.id);
-  if (c) return { s: c.status, who: c.author, c };
+  if (c) return { s: c.status, who: [c.author, ...blockedBy(u)].join("+"), c };
   const b = blockedBy(u);
   return { s: b.length ? "blocked" : "free", who: b.join("+") };
 }
@@ -65,6 +55,9 @@ const venueName = Object.fromEntries(VENUES.venues.map((v) => [v[0], v[1]]));
 const problems = [];
 const ids = new Set();
 for (const u of SETS.units) {
+  problems.push(...validateUnit(u));
+  const claim = claimOf(u.id);
+  if (claim && !CLAIM_STATES.includes(claim.status)) problems.push(u.id + ": invalid status " + claim.status);
   if (ids.has(u.id)) problems.push(`duplicate id ${u.id}`);
   ids.add(u.id);
   for (const s of u.sites || []) if (!places.some((p) => p.id === s) && !/^F-/.test(s)) problems.push(`${u.id}: site ${s} is not on the atlas`);
@@ -75,12 +68,17 @@ for (const v of VENUES.venues) if (!covered.has(v[0])) problems.push(`tracker ve
 const claimedFiles = fs.existsSync(CLAIM_DIR) ? fs.readdirSync(CLAIM_DIR).filter((f) => f.endsWith(".mjs") && !f.startsWith("_")) : [];
 for (const f of claimedFiles) if (!ids.has(f.replace(/\.mjs$/, ""))) problems.push(`venues/${f} is not a unit of venue_sets.json`);
 
+if (problems.length) {
+  console.error("PROBLEMS:\n  " + problems.join("\n  "));
+  process.exit(1);
+}
 if (args.includes("--unit")) {
   const u = SETS.units.find((x) => x.id === arg("--unit"));
   if (!u) { console.error(`no unit ${arg("--unit")}`); process.exit(1); }
   const st = statusOf(u);
   console.log(`${u.id} — ${u.name}  [wave ${u.wave}, ${u.kind}, ${st.s}${st.who ? " " + st.who : ""}]`);
-  console.log(`sites: ${sitesOf(u).join(", ") || "-"} ${autoNote(u)}`);
+  console.log(`sites: ${sitesOf(u).join(", ") || defaultSite(u).id + " (test only)"} ${autoNote(u)}`);
+  console.log("test: " + JSON.stringify(defaultSite(u)));
   if (u.venues?.length) console.log(`tracker: ${u.venues.map((v) => `${v} ${venueName[v]}`).join(" · ")}`);
   console.log(`floors: ${u.floors ?? 1} · needs: ${(u.needs || []).join(", ") || "-"} · jobs: ${(u.jobs || []).join(", ") || "-"}`);
   console.log("must:\n  - " + u.must.join("\n  - "));
@@ -110,7 +108,7 @@ if (args.includes("--md")) {
     L.push("| # | Unit | Kind | Sites | Floors | Must have | Set pieces | Status |", "|---|---|---|---|---|---|---|---|");
     list.forEach((u, i) => {
       const st = statusOf(u);
-      const sites = (sitesOf(u).join(", ") || "-") + (autoNote(u) ? ` ${autoNote(u)}` : "");
+      const sites = (sitesOf(u).join(", ") || defaultSite(u).id + " (test only)") + (autoNote(u) ? ` ${autoNote(u)}` : "");
       const tr = u.venues?.length ? `<br>${u.venues.join(", ")}` : "";
       L.push(`| ${i + 1} | **${u.id}**<br>${u.name}${tr} | ${u.kind} | ${sites} | ${u.floors ?? 1} | ${u.must.join("; ")} | ${(u.pieces || []).join("; ") || "-"} | ${st.s}${st.who ? " (" + st.who + ")" : ""} |`);
     });
@@ -119,8 +117,7 @@ if (args.includes("--md")) {
   const out = path.join(ROOT, "docs/h3-venue-list.md");
   fs.writeFileSync(out, L.join("\n") + "\n");
   console.log(`wrote ${out} (${SETS.units.length} units)`);
-  if (problems.length) console.log("PROBLEMS:\n  " + problems.join("\n  "));
-  process.exit(problems.length ? 1 : 0);
+  process.exit(0);
 }
 
 // the board
@@ -133,4 +130,3 @@ for (const u of SETS.units) {
   console.log(`${String(u.wave).padEnd(2)} ${u.id.padEnd(26)} ${st.s.padEnd(8)} ${(st.who || "").padEnd(14)} ${u.name}`);
 }
 console.log(`\n${Object.entries(count).map(([k, n]) => `${k} ${n}`).join(" · ")} · platform ${Object.entries(SETS.platform).map(([k, p]) => `${k} ${p.state}`).join(", ")}`);
-if (problems.length) { console.log("PROBLEMS:\n  " + problems.join("\n  ")); process.exit(1); }

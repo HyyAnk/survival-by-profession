@@ -56,6 +56,34 @@ const hanging = (pf, long) => faceLine(pf) + (long(pf) - faceLine(pf)) * smooth(
 // length of hang as an angle: `y` = where the tip ends (× R, head centre = 0) for a shell leaving the head at `dep`
 const tipAt = (y, r, dep) => dep + ((r * Math.cos(dep * DEG) - y) / r) / DEG;
 
+// Broad masses under the existing fringe and curls. Follow the comb direction around the head,
+// then straighten down the lengths. Integer harmonics close the seam at the nape. Tapering at
+// the pole keeps every meridian at the same crown point and avoids pinched highlights.
+function lockRelief(name, phi, theta, drop = 0) {
+  const crown = smooth(0.08, 0.72, theta);
+  const sweep = name === "swept_crop" || name === "side_part" ? 0.52 : 0.23;
+  const a = phi + sweep * Math.cos(theta) + 0.10 * Math.sin(2 * phi + theta) + 0.05 * Math.sin(drop * 2);
+  const mass = 0.62 * Math.cos(7 * a) + 0.38 * Math.cos(10 * a + 0.85);
+  const scale = name === "buzz" ? 0.004 : name.startsWith("curly") || name === "messy_zombie" ? 0.014 : 0.029;
+  return scale * crown * (0.24 + mass) * (1 - 0.46 * smooth(0, 1.2, drop));
+}
+
+/** The older short hair caps in rig3 use radians and a fractional radius offset. */
+export function filmHairCap(style, name) {
+  return {
+    ...style,
+    bump: (phi, theta) => (style.bump?.(phi, theta) ?? 0) + lockRelief(name, phi, theta),
+  };
+}
+
+function filmHairShell(spec, name) {
+  return {
+    ...spec,
+    exactPose: true,
+    ridge: (phi, u, h) => (spec.ridge?.(phi, u, h) ?? 0) + lockRelief(name, phi, u * DEG, h),
+  };
+}
+
 /**
  * Shell spec (angles in degrees from the crown, lengths in head radii):
  *   r(pf, u)        outer radius where the hair lies on the head
@@ -298,7 +326,7 @@ const _I = new THREE.Quaternion();
 const _down = new THREE.Vector3(0, -1, 0);
 
 /** a shell whose hanging share follows `h` (a hangOn group at the head centre): per-vertex turn by its weight */
-function bendShell(mesh, h, levels = 20) {
+function bendShell(mesh, h, exactPose, levels = 20) {
   const g = mesh.geometry;
   const W = g.userData.hangW;
   const P0 = g.attributes.position.array.slice();
@@ -319,7 +347,8 @@ function bendShell(mesh, h, levels = 20) {
   h.updateMatrix = function () {
     orig();
     const q = this.quaternion;
-    if (Math.abs(last.dot(q)) > 0.9999995) return;
+    // A tolerance would make a tiny change depend on which neighbouring frame was drawn last.
+    if (exactPose ? last.equals(q) : Math.abs(last.dot(q)) > 0.9999995) return;
     last.copy(q);
     for (let l = 0; l < levels; l++) {
       qq.identity().slerp(q, l / (levels - 1));
@@ -363,7 +392,7 @@ function bendShell(mesh, h, levels = 20) {
  * the end), and no point comes nearer the head centre than `keep` (× R, plus its own radius) unless it lay
  * nearer at rest
  */
-function bendTail(mesh, h, skull, rest, R, { kRoot = 0.3, kTip = 1, keep = 1.08 } = {}) {
+function bendTail(mesh, h, skull, rest, R, { kRoot = 0.3, kTip = 1, keep = 1.08, exactPose = false } = {}) {
   const g = mesh.geometry;
   const ring = g.userData.ring;
   const local = g.userData.local;
@@ -398,7 +427,7 @@ function bendTail(mesh, h, skull, rest, R, { kRoot = 0.3, kTip = 1, keep = 1.08 
     const Qf = this.quaternion;
     skull.matrixWorld.decompose(wp, ws, wsc);
     gl.copy(_down).applyQuaternion(ws.invert());
-    if (Math.abs(last.dot(Qf)) > 0.9999995 && gl.distanceToSquared(lastG) < 1e-10) return;
+    if (exactPose ? last.equals(Qf) && gl.equals(lastG) : Math.abs(last.dot(Qf)) > 0.9999995 && gl.distanceToSquared(lastG) < 1e-10) return;
     last.copy(Qf);
     lastG.copy(gl);
     dr.copy(_down).applyQuaternion(Qf);
@@ -635,14 +664,16 @@ export const hasHair3 = (name) => !!HAIR_STYLES[name];
  * Build a style on the skull. `toon(hex, extra)` makes the material, `hangOn(pivot, follow, gravity, away)` the
  * group that follows the chest and the real down (rig3.js).
  */
-export function buildHair3(skull, cfg, R, toon, hangOn) {
+export function buildHair3(skull, cfg, R, toon, hangOn, cinematic = false) {
   const style = HAIR_STYLES[cfg.hair];
   if (!style) return false;
   // (a buzz cut lets the scalp show through: its colour is mixed a little toward the skin)
   const hex = style.tint ? "#" + new THREE.Color(cfg.hairColor || "#1c1c1e").lerp(new THREE.Color(0xdcdad5), style.tint).getHexString() : cfg.hairColor || "#1c1c1e";
   const mat = toon(hex, { side: THREE.DoubleSide });
   const under = !!cfg.hat;
-  addShell(skull, R, style.shell, `${cfg.hair}${under ? "_u" : ""}`, mat, hangOn, style.hang, style.segs, style.rings, under);
+  const shell = cinematic ? filmHairShell(style.shell, cfg.hair) : style.shell;
+  const key = `${cfg.hair}${under ? "_u" : ""}${cinematic ? "_film" : ""}`;
+  addShell(skull, R, shell, key, mat, hangOn, style.hang, style.segs, style.rings, under);
   if (style.bun) {
     const b = new THREE.Mesh(bunGeometry(R, style.bun.r), mat);
     b.position.set(style.bun.at[0] * R, style.bun.at[1] * R, style.bun.at[2] * R);
@@ -664,7 +695,7 @@ export function buildHair3(skull, cfg, R, toon, hangOn) {
     m.castShadow = true;
     m.frustumCulled = false;
     skull.add(m);
-    bendTail(m, hangOn(new THREE.Vector3(), t.follow, 0), skull, rest, R, { kRoot: t.kRoot, kTip: t.kTip });
+    bendTail(m, hangOn(new THREE.Vector3(), t.follow, 0), skull, rest, R, { kRoot: t.kRoot, kTip: t.kTip, exactPose: cinematic });
   });
   return true;
 }
@@ -686,7 +717,7 @@ function addShell(skull, R, spec, key, mat, hangOn, hang = [0.6, 0.4], segs = 72
   skull.add(m);
   if (rest.userData.hangs) {
     m.frustumCulled = false;
-    bendShell(m, hangOn(new THREE.Vector3(), hang[0], hang[1]));
+    bendShell(m, hangOn(new THREE.Vector3(), hang[0], hang[1]), spec.exactPose);
   }
   return m;
 }

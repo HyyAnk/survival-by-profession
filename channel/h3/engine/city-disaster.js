@@ -5,6 +5,7 @@
  *       overrun checkpoints, looted storefronts, street debris, downed poles, burnt trees, and clean remains.
  */
 import { hash32, mulberry32 } from "../../atlas/kit/kit.mjs";
+import { traceErrors } from "./city-trace-state.js";
 
 const VALID_WORLDS = new Set(["W01"]) // zombie world only (owner 2026-12-10);
 const VALID_HOTSPOTS = new Set(["pileup", "checkpoint", "burn", "looting", "evac"]);
@@ -51,6 +52,10 @@ export function resolveDisaster(spec) {
     world,
     day,
     seed,
+    // Cosmetic only. Never feed this switch into D2 damage, D4 placement or the FX stream.
+    aging: spec.aging !== false,
+    traces: spec.traces !== false,
+    surfaceEvents: Array.isArray(spec.surfaceEvents) ? spec.surfaceEvents : [],
     decay,
     weeds,
     blackout,
@@ -67,6 +72,10 @@ export function validateDisasterSpec(spec, where = "world.city.disaster") {
   if (spec == null) return { errors, warnings };
   if (typeof spec !== "object" || Array.isArray(spec)) {
     return { errors: [`${where} must be an object`], warnings };
+  }
+  errors.push(...traceErrors(spec, where));
+  if (spec.aging !== undefined && typeof spec.aging !== "boolean") {
+    errors.push(`${where}.aging must be boolean`);
   }
   if (spec.world != null && !VALID_WORLDS.has(spec.world)) {
     warnings.push(`${where}.world "${spec.world}" is not a standard world (${[...VALID_WORLDS].join(", ")})`);

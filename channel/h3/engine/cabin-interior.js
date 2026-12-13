@@ -106,7 +106,7 @@ export const CABIN_PREFABS = {
     };
 
     // 1. Floor deck & aisle carpet runner
-    addBox(g, cfg.cabW + 0.16, 0.12, totalLen, mats.floor, 0, -0.06, zMid, { cast: false, receive: true });
+    if (!sp.seatsOnly) addBox(g, cfg.cabW + 0.16, 0.12, totalLen, mats.floor, 0, -0.06, zMid, { cast: false, receive: true });
     if (layout === "widebody") {
       for (const ax of [-1.15, 1.15]) {
         addBox(g, 0.56, 0.015, passengerLen + galleyLen, mats.carpet, ax, 0.008, (zStart + zGalleyEnd) * 0.5, { cast: false, receive: true });
@@ -159,7 +159,7 @@ export const CABIN_PREFABS = {
     }
 
     // 4. Aft pressure bulkhead
-    addBox(g, cfg.cabW, cfg.wallH, 0.14, mats.bulkhead, 0, cfg.wallH * 0.5, zStart - 0.07);
+    if (!sp.seatsOnly) addBox(g, cfg.cabW, cfg.wallH, 0.14, mats.bulkhead, 0, cfg.wallH * 0.5, zStart - 0.07);
 
     // 5. Passenger seats
     for (let r = 0; r < rows; r++) {

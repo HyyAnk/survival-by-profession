@@ -615,9 +615,10 @@ const handOver = {
   handover: { gap: HO_GAP, at: 0.52 }, prop: [[0, "can:R"], [0.52, null]], hands: [[0, "grip"], [0.54, "open"]], events: [{ u: 0.52, name: "release" }],
   keys: [
     { u: 0, pose: { ...STAND, ...STAND_ARMS } },
-    { u: 0.3, ease: "inOut", pose: offer(1) },
+    { u: 0.26, ease: "inOut", pose: { ...offer(0.85), headRot: [0.1, 0, 0] } },
+    { u: 0.32, ease: "inOut", pose: offer(1) },
     { u: 0.52, pose: offer(1, HO_P[2] + 0.005) },
-    { u: 0.6, pose: offer(0.8, HO_P[2] - 0.04) },
+    { u: 0.57, pose: { ...offer(0.9, HO_P[2] - 0.025), wristR: [0, 0, 0.16] } },
     { u: 0.9, ease: "inOut", pose: { ...STAND, ...STAND_ARMS } },
   ],
 };
@@ -626,11 +627,13 @@ const takeFrom = {
   handover: { gap: HO_GAP, at: 0.52 }, prop: [[0, null], [0.52, "can:R"]], hands: [[0, "open"], [0.5, "grip"]], events: [{ u: 0.5, name: "take" }],
   keys: [
     { u: 0, pose: { ...STAND, ...STAND_ARMS } },
-    { u: 0.22, pose: { ...offerBody(0.3), ...STAND_ARMS } },
+    { u: 0.22, pose: { ...offerBody(0.3), ...STAND_ARMS, headRot: [0.06, 0, 0] } },
     { u: 0.48, ease: "inOut", pose: offer(1, HO_P[2] + 0.02) },
-    { u: 0.54, pose: offer(1, HO_P[2] + 0.01) },
-    // the thing comes back to the chest, a look at it, then down to the side
-    { u: 0.74, ease: "inOut", pose: (() => { const b = offerBody(0.5); return { ...b, ...STAND_ARMS, ...armTo("R", [-0.08, -0.1, 0.24], [-1, -0.7, -0.2]), wristR: [0, 0, 0.3], headRot: [0.3, 0, 0] }; })() },
+    // weight transfers at u 0.52: the receiving wrist yields slightly downward before pulling back
+    { u: 0.55, pose: (() => { const b = offerBody(1); return { ...b, ...STAND_ARMS, ...armAt(b, "R", [HO_P[0], HO_P[1] - 0.016, HO_P[2] + 0.01], [-1, -0.8, -0.3]), wristR: [0.08, 0, 0.36] }; })() },
+    // gaze dips to the item ahead of the arm settling, then down to the side
+    { u: 0.68, pose: { headRot: [0.28, 0, 0] } },
+    { u: 0.76, ease: "inOut", pose: (() => { const b = offerBody(0.5); return { ...b, ...STAND_ARMS, ...armTo("R", [-0.08, -0.1, 0.24], [-1, -0.7, -0.2]), wristR: [0, 0, 0.3], headRot: [0.24, 0, 0] }; })() },
     { u: 1, ease: "inOut", pose: { ...STAND, ...STAND_ARMS } },
   ],
 };
