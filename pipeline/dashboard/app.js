@@ -85,14 +85,21 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 let loadVersion = 0;
 async function load(fresh = false) {
   const version = ++loadVersion;
-  const r = await fetch(`/api/episodes${fresh ? "?fresh=1" : ""}`, { cache: "no-store" });
-  if (!r.ok) throw new Error("HTTP " + r.status);
-  const next = await r.json();
-  if (version !== loadVersion) return;
+  let next;
+  try {
+    const r = await fetch(`/api/episodes${fresh ? "?fresh=1" : ""}`, { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    next = await r.json();
+  } catch (error) {
+    if (version !== loadVersion) return false;
+    throw error;
+  }
+  if (version !== loadVersion) return false;
   DATA = next;
   DATA.stale = false;
   lsSet(SNAP_KEY, DATA);
-  await loadYt();
+  await loadYt(version);
+  return version === loadVersion;
 }
 
 // ── home ─────────────────────────────────────────────────────────────────
@@ -589,12 +596,15 @@ const ytConnected = () => !!YT.status?.connected;
 const jobFor = (ep, target) => [...YT.jobs].reverse().find((j) => j.ep === ep.id && String(j.target) === String(target));
 const jobActive = (j) => j && (j.state === "queued" || j.state === "running");
 
-async function loadYt() {
+async function loadYt(version) {
   try {
     const [s, j] = await Promise.all([fetch("/api/yt/status", { cache: "no-store" }), fetch("/api/yt/jobs", { cache: "no-store" })]);
-    YT.status = await s.json();
-    YT.jobs = await j.json();
+    const [status, jobs] = await Promise.all([s.json(), j.json()]);
+    if (version !== loadVersion) return;
+    YT.status = status;
+    YT.jobs = jobs;
   } catch {
+    if (version !== loadVersion) return;
     YT.status = null;
   }
   renderYtChip();
@@ -734,7 +744,7 @@ async function pollJobs() {
 /** Re-read the episodes and redraw the open page where it was (after an upload / status change). */
 async function rerender() {
   const y = window.scrollY;
-  await load();
+  if (!(await load())) return;
   delete app.dataset.ep;
   route();
   window.scrollTo(0, y);
@@ -883,7 +893,7 @@ refresh.addEventListener("click", async () => {
   refresh.disabled = true;
   refresh.querySelector("span").textContent = "Đang đọc…";
   try {
-    await load(true);
+    if (!(await load(true))) return;
     delete app.dataset.ep;
     route();
     toast("Đã đọc lại các tập");
@@ -901,7 +911,8 @@ if (snap?.episodes) {
   DATA = { ...snap, stale: true };
   route();
 }
-load().then(() => {
+load().then((current) => {
+  if (!current) return;
   // redraw with the live data, keeping the scroll and an open video page's player untouched when nothing changed
   if (snap?.episodes && JSON.stringify(snap.episodes) === JSON.stringify(DATA.episodes)) {
     const info = app.querySelector(".scaninfo");
