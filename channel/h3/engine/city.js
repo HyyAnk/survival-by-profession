@@ -12,6 +12,7 @@ import { buildModel, meshBySlotN, resolvePalette, hash32 } from "../../atlas/kit
 import { station, widthAt, walkProfile } from "./street-section.js";
 import { createGround } from "./city-ground.js";
 import { createFarCity } from "./city-far.js";
+import { createLayoutLamps, isWindowWall } from "./city-layout-lights.js";
 import { createPaint, createTufts } from "./city-paint.js";
 import { resolveDisaster, generateDisasterPlacements } from "./city-disaster.js";
 import { patchWeathering, weatheringSlot } from "./city-weathering.js";
@@ -51,6 +52,7 @@ const Y = { base: -0.08, lot: -0.04, walk: 0.0, road: 0.02, line: 0.035 };   // 
  * @param {number} [o.tile=150]       tile size (m)
  * @param {number[]} [o.lodDist=[230, 650]]  near → mid → far switch distances (m, camera to the tile's nearest point)
  * @param {boolean} [o.signs=true]    print the name boards (canvas text, near level only)
+ * @param {boolean} [o.massGlow=false] sky-driven windows and distant lamp sprites in the main layout
  * @param {Array} [o.noInk]           planes the outline pass must skip (the composer's excludeFromOutline list)
  * @param {Array} [o.clear]           [[x, z, r]] layout metres: street pieces inside these circles are left out
  * @param {Array} [o.paving]          Stage slabs in layout metres. Only suppress ground tufts.
@@ -64,6 +66,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   const traceMats = traces ? traceMaterials(D.seed) : null;
   const weathering = D?.aging && D.day > 0 && (D.decay > 0 || D.weeds > 0);
   const blackout = D?.blackout === true;
+  const nightFacades = massGlow && !blackout;
   const group = new THREE.Group(); group.name = `city:${CITY}`;
   const mats = new Map();
   const glow = new Map();   // material key (hex) -> "glass" | "glass_shop" | "lamp_glow": windows and lamps sky.js lights at night
@@ -280,6 +283,8 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     }
     for (const poly of polys) { const c = centroid(poly); getTile(tileOf(c[0], c[1])).mass.push({ ...ms, poly, idx }); }
   });
+  const lamps = nightFacades && D?.blackout !== "partial" && LIB.street_kit ? createLayoutLamps(tiles, surfaceAt) : null;
+  if (lamps) { group.add(lamps.group); noInk.push(lamps.group); }
   const offRoad = new Map();   // placement idx -> its footprint is on a carriageway (decided once, at the first LOD built)
   const placeOnRoad = (pl, r, c, s) => {
     if (pl.prop || pl.bridge || pl.disaster || !r.bbox) return false;
@@ -315,7 +320,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   function buildLevel(t, lod) {
     const buf = new Map(); // hex → { pos: [], nrm: [], loc? }
     const push = (hex, pos, nrm, pl, c, s, loc = false, stamps = null) => {
-      if (!buf.has(hex)) buf.set(hex, { pos: [], nrm: [], loc: loc ? [] : null, height: hex.endsWith("~weather") ? [] : null });
+      if (!buf.has(hex)) buf.set(hex, { pos: [], nrm: [], loc: loc ? [] : null, height: /~weather$|~windows|~mass/.test(hex) ? [] : null });
       const B = buf.get(hex), lu = pl.at[0] * c - pl.at[1] * s, lv = pl.at[0] * s + pl.at[1] * c;   // painted: the model's axes, one grid across placements that share a rotation
       if (stamps) (B.stamps ??= []).push(stamps);
       for (let i = 0; i < pos.length; i += 3) {
@@ -354,7 +359,16 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
       if (crown) for (const it of crown.items) push(it.key, it.pos, it.nrm, at, c, s, it.uv || false);
       const face = traces && lod < 2 && mod.meta.group !== "prop"
         ? facadeTraces(r.parts, traces(pl, p.damage?.level ?? 0)) : null;
-      for (const [slot, { pos, nrm }] of Object.entries(meshBySlotN(r))) {
+      const slots = meshBySlotN(r);
+      const bare = nightFacades && lod === 2 && !pl.prop && !pl.bridge && !pl.disaster &&
+        !slots.glass && !slots.glass_shop && mod.meta.group !== "prop";
+      for (const [slot, { pos, nrm }] of Object.entries(slots)) {
+        if (bare && col[slot] && isWindowWall(slot, pl.m)) {
+          const key = col[slot] + "~windows" + (weathering && weatheringSlot(slot) ? "~weather" : "");
+          glow.set(key, "facade");
+          push(key, pos, nrm, at, c, s);
+          continue;
+        }
         if (crown?.skip.has(slot)) continue;
         const stamps = face?.get(slot);
         if (stamps && col[slot]) {
@@ -399,7 +413,11 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
       if (paint && lod < 2 && /~p:leaf/.test(hex)) paint.crownDisplace(P);   // painted crowns: lumpy, broken edges
       geo.setAttribute("position", new THREE.BufferAttribute(P, 3));
       if (loc) geo.setAttribute(/~p:card/.test(hex) ? "uv" : "paintLoc", new THREE.Float32BufferAttribute(loc, 2));
-      if (height) geo.setAttribute("weatherHeight", new THREE.Float32BufferAttribute(height, 1));
+      if (height) {
+        const attr = new THREE.Float32BufferAttribute(height, 1);
+        if (hex.endsWith("~weather")) geo.setAttribute("weatherHeight", attr);
+        if (hex.includes("~windows") || hex.endsWith("~mass")) geo.setAttribute("facadeHeight", attr);
+      }
       if (stamps) attachTraces(geo, stamps);
       geo.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
       geo.computeBoundingSphere();
@@ -437,7 +455,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
       const quadV = (a, b, ya, yb, nn) => { tri.push(a[0], ya, a[1], b[0], ya, b[1], b[0], yb, b[1], a[0], ya, a[1], b[0], yb, b[1], a[0], yb, a[1]); for (let q = 0; q < 6; q++) nrm.push(nn[0], 0, nn[1]); };
       for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; quadV(b, a, y0, eave, [dz / l, -dx / l]); }
       const tierWall = msBurnTop && k === nT - 1 ? "#" + new THREE.Color(wall).lerp(new THREE.Color(sootCol), 0.35).getHexString() : wall;
-      push(massGlow ? `${tierWall}~mass` : tierWall, fixWind(tri, nrm), nrm, id, 1, 0); n += tri.length / 9;   // massGlow (a sky scene): its own material, sky.js draws lit windows on it at night
+      push(nightFacades ? `${tierWall}~mass` : tierWall, fixWind(tri, nrm), nrm, id, 1, 0); n += tri.length / 9;
       if (msScorch && lod < 2 && eave - Math.max(0, y0) > 8) {
         const st = [], sn = [], step = ms.kind === "@tower" || ms.kind === "@landmark" ? 3.4 : 3.1;
         for (let i = 0; i < P.length; i++) {
@@ -605,6 +623,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   /** Leave these placements out (idx list; e.g. trees in the camera's way): their tiles are rebuilt without them. */
   function dropItems(idxs) {
     const gone = new Set(idxs); let n = 0;
+    lamps?.drop(gone);
     for (const t of tiles.values()) {
       const keep = t.items.filter((pl) => !gone.has(pl.idx));
       if (keep.length === t.items.length) continue;
@@ -649,7 +668,8 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   const tufts = paint ? createTufts({ root: group, paint, grassHex: base.grass, noInk, toonGrad, weeds: D?.weeds ?? 0, field: weedField(D, CITY), clear, paving }) : null;
   const paintApi = paint ? { look, tufts, setDownwash: (list) => tufts.setDownwash(list), update: (camera, t, renderer, o) => tufts.update(camera, t, renderer, surfaceAt, { ...o, version: o?.version ?? tilesVersion }), stats: () => ({ ...paint.stats, tufts: { ...tufts.stats, count: tufts.count, visible: tufts.mesh.visible } }) } : null;
   if (G.tunnels?.length && !blackout) glow.set(base.lamp_glow || "#f6e8b0", "lamp_glow");
-  return { group, ground, far, update, prepare, treesNear, dropItems, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, quays: G.quays, piers: G.piers, stageY: G.stageY, bridges: G.bridges, tunnels: G.tunnels, tunnelAt: G.tunnelAt, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: (t) => { G.setTime(t); far?.setTime(t); }, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade , waterReflect: G.reflect};
+  const setNight = (k) => { lamps?.setNight(k); far?.setNight(k); };
+  return { group, ground, far, setNight, update, prepare, treesNear, dropItems, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, quays: G.quays, piers: G.piers, stageY: G.stageY, bridges: G.bridges, tunnels: G.tunnels, tunnelAt: G.tunnelAt, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: (t) => { G.setTime(t); far?.setTime(t); }, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade , waterReflect: G.reflect};
 }
 
 /** City atmosphere: sky colour, fog that hides the edge of the built area, a far plane that fits it. */

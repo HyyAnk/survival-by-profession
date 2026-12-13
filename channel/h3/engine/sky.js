@@ -512,13 +512,19 @@ const PUDDLE_REFL_FRAG = /* glsl */ `
 function glowGlsl(glow) {
   if (glow === "lamp_glow") return "float lit = 1.0;";
   if (glow === "far") return "float lit = farLit;";   // the far city (city-far.js): its facade shader picks the lit windows
-  if (glow === "facade") return `   // a massing stand-in: a grid of windows on its walls, about 4 in 10 lit, none on the ground floor
+  if (glow === "facade") return `   // simplified walls: use height above the building's foot even on sloping ground
           vec3 nH = normalize(vec3(vSbpWN.x, 0.0, vSbpWN.z) + vec3(1e-5));
           float vert = 1.0 - smoothstep(0.15, 0.35, abs(vSbpWN.y));
-          vec2 c = vec2(dot(vSbpWPos.xz, vec2(-nH.z, nH.x)) / 3.0, vSbpWPos.y / 3.25);
+          vec2 c = vec2(dot(vSbpWPos.xz, vec2(-nH.z, nH.x)) / 3.0, vFacadeHeight / 3.25);
           vec2 f = fract(c), id = floor(c);
           float win = step(0.22, f.x) * step(f.x, 0.78) * step(0.32, f.y) * step(f.y, 0.78);
-          float lit = step(0.6, sbpHash(id + floor(nH.xz * 3.0 + 3.0) * 17.0)) * vert * win * step(1.0, id.y);`;
+          vec2 seed = floor(nH.xz * 3.0 + 3.0) * 17.0;
+          float on = step(0.6, sbpHash(id + seed));
+          // Keep patches of lit rooms as individual windows shrink below a pixel.
+          vec2 footprint = fwidth(c);
+          float fade = smoothstep(0.3, 0.85, max(footprint.x, footprint.y));
+          float patchLit = step(0.55, sbpHash(floor(c / vec2(3.0, 2.0)) + seed));
+          float lit = mix(win * on, 0.11 * patchLit, fade) * vert * step(0.0, id.y);`;
   return `
           vec3 cell = floor(vSbpWPos / vec3(2.6, 3.1, 2.6) + 0.001);
           float lit = step(${glow === "glass_shop" ? "0.3" : "0.5"}, sbpHash(cell.xz + cell.y * 7.31));`;
@@ -534,6 +540,11 @@ function patchMaterial(mat, U, glow, figure = false) {
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r);
     Object.assign(sh.uniforms, U, glowU || {});
+    if (glow === "facade") {
+      sh.vertexShader = "attribute float facadeHeight; varying float vFacadeHeight;\n" +
+        sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvFacadeHeight = facadeHeight;");
+      sh.fragmentShader = "varying float vFacadeHeight;\n" + sh.fragmentShader;
+    }
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vSbpWPos; varying vec3 vSbpWN;")
       .replace("#include <project_vertex>", `{
@@ -796,11 +807,12 @@ export function createSky({ scene, camera, renderer, spec, excludeFromOutline, c
     G.uSbpSky.value.copy(fogC).lerp(L.zen, 0.35).multiplyScalar(0.85);
     G.uSbpSnowCol.value.set("#eef3f8");
     const glowK = clamp01(night * 1.0 + (1 - day) * 0.4 + dim * 0.25 * (1 - day * 0.5));
+    const nightStrength = sstep(0.25, 0.85, glowK);
     for (const m of glowMats) {
       const g = m.userData.sbpGlow;
-      g.u.uSbpGlow.value = (g.kind === "lamp_glow" ? 1.6 : g.kind === "glass_shop" ? 0.85 : g.kind === "facade" ? 0.75 : g.kind === "far" ? 0.7 : 0.6) * sstep(0.25, 0.85, glowK);
+      g.u.uSbpGlow.value = (g.kind === "lamp_glow" ? 1.6 : g.kind === "glass_shop" ? 0.85 : g.kind === "facade" ? 0.75 : g.kind === "far" ? 0.7 : 0.6) * nightStrength;
     }
-    city?.far?.setNight?.(sstep(0.25, 0.85, glowK));   // the far city's street lamps + car lights (city-far-lights.js)
+    city?.setNight?.(nightStrength);
     if (puddleRefl) {
       G.uSbpTime.value = t;
       G.uSbpRain.value = s.rain;
