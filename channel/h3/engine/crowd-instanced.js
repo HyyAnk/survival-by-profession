@@ -279,6 +279,7 @@ export function createInstancedCrowd({ scene, kind, max: total, shared, variants
   return {
     variantCount: variants.length,
     baseScale: (vi) => variants[vi].baseScale,
+    posedFigure: vi => variants[vi].fig,
     begin() {
       contact.begin();
       for (const V of active) V.n = 0;

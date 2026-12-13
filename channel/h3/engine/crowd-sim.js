@@ -2,6 +2,7 @@ import { memberLook, separateLooks } from "./crowd-wardrobe.js";
 import { dressMember } from "./wardrobe-context.js";
 import { bearingAt, zombieManner } from "./zombie-acting.js";
 import { constrainWalls, touchesWall, wallSide } from "./crowd-walls.js";
+import { crowdReactions } from "./crowd-reaction.js";
 import { variantIndex } from "./crowd-identity.js";
 import { STREET_CUTS, zombieLook, ZOMBIE_SHIRTS } from "./zombie-looks.js";
 import { BLAST_TYPES } from "./blast-types.js";
@@ -1059,6 +1060,9 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
   // steering snapshot (see step 2) + its grid
   const SCELL = 1.3;
   const sgrid = new Map();
+  const impacts = [];
+  const reactions = crowdReactions(members, st, sgrid, SCELL, cellKey,
+    (a,b) => segmentHitsSolid(a.x,a.z,b.x,b.z,wallSolids,.035));
   const snapX = new Float32Array(N), snapZ = new Float32Array(N), snapY = new Float32Array(N);
   const snapVX = new Float32Array(N), snapVZ = new Float32Array(N), snapOn = new Uint8Array(N);
   const forNear = (i, fn) => {
@@ -1275,6 +1279,12 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
           const s = st[i];
           s.killAt = t;
           s.fallKind = ck.fall || "back";
+          if (!members[i].living && (ck.zone || ck.shotT != null || ck.cause === "shot")) {
+            s.marked = true;
+            s.killAt = kt;
+            impacts.push({ i, t: kt, shotT: ck.shotT, crowdId: members[i].crowdId,
+              zone: ck.zone ?? "torso", actor: ck.actor, primary: k === 0 });
+          }
           s.fallYaw = fromPt ? Math.atan2(fromPt[0] - s.x, fromPt[1] - s.z) : Math.atan2(-dx, -dz);
         }
       }
@@ -1477,6 +1487,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       if (!b) { b = []; sgrid.set(k, b); }
       b.push(i);
     }
+    reactions.bake(t);
     for (let i = 0; i < N; i++) {
       const s = st[i], m = members[i];
       const mf = m.moundIdx >= 0 ? mounds[m.moundIdx] : null;
@@ -1787,7 +1798,10 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       const flowOn = !resTgt.pt && Array.isArray(m.crowdSpec.flow) && s.wpIdx < m.crowdSpec.flow.length - 1;
       if (!flowOn) stepSpeed = Math.min(stepSpeed, Math.sqrt(2 * K.brake * Math.max(0, distRaw - 0.35)) + 0.05);
       s.desiredStep = stepSpeed * dt;
-      const [dvx, dvz] = steerVel(i, vx, vz, stepSpeed, K);
+      const cue = reactions.active[i];
+      const slip = cue?.kind === "step" ? cue.side * cue.weight * .66 : 0;
+      const brake = cue?.kind === "stumble" ? 1 - .67*cue.weight : 1;
+      const [dvx, dvz] = steerVel(i, vx + vz*slip, vz - vx*slip, stepSpeed * brake / Math.hypot(1,slip), K);
       integrate(s, dvx, dvz, K, vx, vz);
     }
 
@@ -2251,7 +2265,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     }
     const y = yArr[i0] + (yArr[i1] - yArr[i0]) * k;
     const slopePitch = pitchArr[i0] + (pitchArr[i1] - pitchArr[i0]) * k;
-    const state = stateArr[i0];
+    const state = s.marked && t >= s.killAt ? CS_DEAD : stateArr[i0];
     const phase = phaseArr[i0] + (phaseArr[i1] - phaseArr[i0]) * k;
     // the state before this one and how long ago it changed (crowd.js blends the two poses over a moment)
     const prevState = prevStateArr[i0];
@@ -2289,6 +2303,8 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       charAmt,
       emberAmt,
       alive: killAge < 0,
+      reaction: killAge < 0 && fallAge < 0 ? reactions.sample(i,t) : null,
+      marked: killAge >= 0 && !!s.marked,
       attention: bearingAt(s.stirCue, t, yaw),
       visible,
     };
@@ -2388,6 +2404,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     doors,
     mounds,
     vehicleHits,
+    impacts,
     evalMember,
     handoffPose,
     doorState,

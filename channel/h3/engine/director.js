@@ -32,6 +32,7 @@ import { isKitShot, resolveKitCamera, cameraSamples, tableAt, cityBlocker, avoid
 import { createFxSystem } from "./fx.js";
 import { shotCues, bindSetContact, bindShotContact, sampleRelease } from "./shot-contact.js";
 import { createImpactMarks } from "./impact-marks.js";
+import { linkCrowdEvents } from "./crowd-marks.js";
 import { createFxScene } from "./fx-scene.js";
 import { createLookController, warpStageTime } from "./looks.js";
 import {
@@ -600,6 +601,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   const heroFx = heroFig ? createHeroHighlight(renderer, scene, camera, heroFig, world.hero, excludeFromOutline) : null;
 
   const shotEvents = shotCues(sceneSpec);
+  linkCrowdEvents(crowdSim, shotEvents);
 
   const boomInst = world.fx?.boomSource ? prefabsById.get(world.fx.boomSource) : null;
   const boomSpot = world.fx?.boomSpot ? new THREE.Vector3(...world.fx.boomSpot) : null;
@@ -1185,7 +1187,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   }
 
   for (const ev of shotEvents) {
-    if (!ev.muzzle) continue;
+    if (!ev.muzzle || ev.crowdId) continue;
     for (const inst of prefabInstances) inst.update?.(ev.impactT);
     if (!ev.on) {
       bindSetContact(ev, prefabInstances, world.prefabs || []);
@@ -1406,16 +1408,6 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
 
     const activeCam = updateCamera(t);
     applyImpactMarks(t);
-    fx.update(t, {
-      camera,
-      shotEvents,
-      activeMuzzle,
-      shedActorPos,
-      shedWindow: world.fx?.shedWindow || null,
-      boomHits: boomInst ? (world.prefabs.find((p) => p.id === world.fx.boomSource)?.booms || []) : [],
-      boomSpot,
-      floorImpacts,
-    });
     fxScene?.apply(t);
 
     if (lives.size) finishPortraits(figures, camera);
@@ -1445,6 +1437,12 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     }
     if (!otherView) crowdRenderer?.apply(t, camera.position, camera, renderer.domElement.height, {
       lights: renderer.shadowMap.enabled ? contactLights : [],
+    });
+    fx.update(t, {
+      camera, shotEvents, activeMuzzle, shedActorPos,
+      shedWindow: world.fx?.shedWindow || null,
+      boomHits: boomInst ? (world.prefabs.find((p) => p.id === world.fx.boomSource)?.booms || []) : [],
+      boomSpot, floorImpacts,
     });
     cityFx?.update(t, camera, sky?.stateAt?.(t)?.wind || null);   // ambient disaster smoke, ash/paper motes, dying beacons & cable sparks (seekable)
     composer.prepareDepth?.();

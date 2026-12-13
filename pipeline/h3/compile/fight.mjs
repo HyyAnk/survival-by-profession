@@ -1053,7 +1053,12 @@ export function generateFight(C, f) {
             let tLast = r3(Math.max(tm, (lastShot.get(by.id) ?? -9) + spacing));
             for (let si = 0; si < shotsN; si++) {
               const tS = r3(tLast + si * spacing);
-              out.shots.push({ t: tS, actor: by.id, target: [r3(aimPt[0]), AIM_Y[zone], r3(aimPt[1])] });
+              out.shots.push({ t: tS, actor: by.id, crowdId: cr.id, zone, target: [r3(aimPt[0]), AIM_Y[zone], r3(aimPt[1])] });
+              crowdCtx.crowdKills.push({
+                t: r3(tS + .04), shotT: tS, actor: by.id, zone, at: aimPt.map(r3),
+                r: rem > 3 ? 3.2 : 1.8, count: si === shotsN - 1 ? rem - si : 1,
+                fall: zone === "leg" ? "crumple" : "back", from: bp.map(r3), crowdId: cr.id,
+              });
               lastShot.set(by.id, tS);
               out.rounds++;
             }
@@ -1064,15 +1069,6 @@ export function generateFight(C, f) {
               tr.get(by.id).upper.push({ t0: r3(tLast - 0.5), clip: "pistol_aim", fade: 0.15 });
               busy.get(by.id).push([tLast - 0.5, D]);
             }
-            crowdCtx.crowdKills.push({
-              t: r3(tLast + 0.04),
-              at: aimPt.map(r3),
-              r: rem > 3 ? 3.2 : 1.8,
-              count: rem,
-              fall: zone === "leg" ? "crumple" : "back",
-              from: bp.map(r3),
-              crowdId: cr.id,
-            });
             cr._avail -= rem;
             out.kills += rem;
             out.crowdKills += rem;

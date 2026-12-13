@@ -2,6 +2,8 @@ import * as THREE from "../vendor/three.module.js";
 import { dimsForRig } from "./motion-ik.js";
 import { applyPoseState } from "./rig.js";
 import { createCrowdLod } from "./crowd-lod.js";
+import { createCrowdMarks } from "./crowd-marks.js";
+import { crowdGesture } from "./crowd-reaction.js";
 import { createSilhouettes } from "./crowd-silhouette.js";
 import { uploadInstances } from "./crowd-batches.js";
 import { createStrideSampler } from "./crowd-stride.js";
@@ -221,7 +223,7 @@ export function evalCrowdPose(ev, m, t, cinematic = false) {
 
   if (ev.state === CS_DEAD || ev.state === CS_FALL) {
     const age = ev.state === CS_DEAD ? ev.killAge : ev.fallAge;
-    const u = smooth(age / 0.55);
+    const u = smooth(age / (ev.marked ? .49 + .13*s : .55));
     if (ev.fallKind === "thrown") {
       const arc = age < 0.65 ? Math.sin(clamp(age / 0.65, 0, 1) * Math.PI) * 0.78 : 0;
       pelvisY = 0.835 * (1 - u) + 0.13 * u + arc;
@@ -575,6 +577,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
   const coatMat = coats && farTailoring(makeInstancedCharMat({cinematic}));
 
   const dims = dimsForRig(cinematic ? "d" : null);
+  const marks = createCrowdMarks(scene, crowdSim, dims);
   const leg = dims.legLen, hipY = cinematic ? 0 : -.02;
   const shin = () => cinematic ? makePivotCapsule(.046,.034,leg,8) : farShin();
   const shoe = () => new THREE.SphereGeometry(1,8,5).scale(.058,.04,.123).translate(0,.006,.052);
@@ -674,14 +677,15 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
   function rigPose(ev, member, t, tier = 0) {
     const pose = crowdPose(ev, member, t, cinematic);
     if (tier && cinematic && !member.living && (ev.stateAge == null || ev.stateAge >= POSE_BLEND) &&
-        (ev.state === CS_CHASE || ev.state === CS_SHAMBLE)) return support(pose, ev);
+        (ev.state === CS_CHASE || ev.state === CS_SHAMBLE)) return crowdGesture(support(pose, ev), ev.reaction);
     if ([CS_IDLE, CS_SHAMBLE, CS_CHASE, CS_WALK, CS_PANIC_RUN, CS_FLEE, CS_COWER].includes(ev.state)) plantCrowdFeet(pose);
-    return pose;
+    return crowdGesture(pose, ev.reaction);
   }
 
   const lights = [];
   scene.traverse(o => { if (o.isLight) lights.push(o); });
   function apply(t, camPos, camera, pixels, views = { lights }) {
+    marks?.begin(t);
     for (let i = 0; i < N; i++) evals[i] = crowdSim.evalMember(i, t);
     lod.select(evals, camPos, cinematic ? camera : null, pixels, views);
     pool.reset();
@@ -719,6 +723,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       });
       fig.applyWardrobe(t);
       fig.setExpr(crowdExpression(ev, m, cinematic));
+      marks?.rig(idx, fig, lod.size[idx]);
 
       for (const cm of charMats) {
         if (cm.userData.role === "shirt") cm.color.set(m.shirt);
@@ -750,7 +755,10 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
         S_inst.set(k * crushXZ, k * crushY, k * crushXZ);
         M_inst.compose(P, Q, S_inst);
         const expr = crowdExpression(ev, m, cinematic);
-        if (inst.add(vi, M_inst, pose, expr, m.shirt, m.trousers, ev.charAmt || 0, ev.emberAmt || 0)) continue;
+        if (inst.add(vi, M_inst, pose, expr, m.shirt, m.trousers, ev.charAmt || 0, ev.emberAmt || 0)) {
+          marks?.rig(i, inst.posedFigure(vi), lod.size[i], M_inst);
+          continue;
+        }
       }
 
       const pose = rigPose(ev, m, t, tier);
@@ -835,6 +843,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       setLocalM(M_tmp, 0, -leg, 0, pose.kneeL, 0, 0);
       M_kn.multiplyMatrices(M_hip, M_tmp);
       instMeshes.legLU.setMatrixAt(instIdx, M_hip);
+      marks?.far(i, M_head, M_chest, M_hip, lod.size[i]);
       instMeshes.legLF.setMatrixAt(instIdx, M_kn);
       if (cinematic) {
         setLocalM(M_tmp, 0, -leg, 0, pose.ankleL ?? 0, 0, pose.ankleRollL ?? 0);
@@ -876,6 +885,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       instIdx++;
     }
 
+    marks?.end();
     if (coats) uploadInstances(coats, instIdx);
     uploadInstances(charAttr, instIdx);
     const flush = (mesh, count) => {

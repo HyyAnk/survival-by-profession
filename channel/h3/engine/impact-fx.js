@@ -28,7 +28,7 @@ export function createImpactFx(scene, excludeFromOutline) {
       if (!ev.target || age < 0 || age >= style.life) continue;
       const group = pool[used++] ?? makeBurst();
       group.visible = true;
-      group.position.copy(ev.surface?.point ?? ev.target);
+      group.position.copy(ev.surface?.point ?? ev.crowdPoint ?? ev.target);
       // Crossfade to the independently sampled release pose. No dependence
       // on the previous frame or on the order in which a worker seeks.
       group.position.lerp(ev.release ?? ev.target, MathUtils.smoothstep(age, .021, .044));

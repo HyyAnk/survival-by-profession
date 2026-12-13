@@ -30,7 +30,7 @@ export function createStreaks(scene, noInk) {
   return (t, events, fallback, camera) => {
     let used = 0;
     for (const ev of events) {
-      const start = ev.muzzle ?? fallback, end = ev.surface?.point ?? ev.target;
+      const start = ev.muzzle ?? fallback, end = ev.surface?.point ?? ev.crowdPoint ?? ev.target;
       const age = t - ev.t, impact = (ev.impactT ?? ev.t) - ev.t;
       if (!start || !end || age < 0 || age >= impact + .038) continue;
       const len = dir.subVectors(end, start).length();

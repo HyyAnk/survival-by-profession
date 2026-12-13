@@ -15,7 +15,7 @@ export function shotCues({ shots = [], contacts = [] }) {
       ? candidate : null;
     return {
       t: s.t, actor: s.actor || "you", item: s.item, on: s.on ?? c?.actor,
-      material: s.impactMaterial,
+      material: s.impactMaterial, crowdId: s.crowdId,
       zone: c?.zone ?? s.zone, side: c?.side ?? s.side, impactT: c?.t ?? s.t,
       target: new Vector3(...s.target), muzzle: s.muzzle ? new Vector3(...s.muzzle) : null,
       ejectRight: s.ejectRight || [.75, 0, .55],
