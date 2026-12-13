@@ -34,6 +34,12 @@ export function gymContinuity({scene,world}) {
     wall("gym_end",[back-.1,1.6,z],[.2,3.2,depth]),
     {id:"gym_strip",type:"fluorescent_strip",pos:[middle,3.17,z]},
   );
+  // Paint uses the city terrain under the stage. Clear the full floor,
+  // including the part exposed when a wall is removed for the camera.
+  for (const p of [corridor,world.prefabs.find(p => p.id === "gym_floor")]) {
+    const [cx,,cz] = p.pos;
+    world.city.clear.push([cx,cz,Math.hypot(...p.size)/2+.4]);
+  }
   world.lights.push({type:"point",pos:[middle,3,z],color:"#b9d9ee",intensity:1.25,distance:10,decay:1.5});
   for (const shot of scene.camera.shots) (shot.cut.hide ??= []).push("gym_front");
   const call = scene.camera.shots.find(s => s.t0 === 19.72);
