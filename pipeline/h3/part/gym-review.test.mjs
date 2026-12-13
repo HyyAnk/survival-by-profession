@@ -26,6 +26,9 @@ function gym() {
 test("the protected door stays framed through the pressure beat",local,t=>{
   const {scene,world,frames}=gym();
   const shots=scene.camera.shots;
+  assert.deepEqual(world.prefabs.find(p=>p.id==="gym_doors").booms,[11.4]);
+  const shield=scene.items.find(i=>i.name==="long_shield").attach.at(-1);
+  assert.ok(shield.mode==="world" && shield.t+shield.blend<=shots.at(-1).t0);
   assert.equal(frames,1652);
   const host=world.prefabs.find(p=>p.id==="wall_corridor_left");
   const extension=world.prefabs.find(p=>p.id==="corridor_return");
@@ -39,6 +42,8 @@ test("the protected door stays framed through the pressure beat",local,t=>{
     const cut=resolveCut(world,s);
     assert.deepEqual(cut.errors,[]);
     assert.ok(!cut.hidden.has(world.prefabs.indexOf(extension)));
+    const farWall=world.prefabs.findIndex(p=>p.id==="gym_front");
+    assert.ok(farWall>=0 && !cut.hidden.has(farWall));
     for(const id of ["gym_doors","wall_corridor_left"]) {
       assert.ok(s.cut.anchors.includes(id));
       assert.ok(!cut.hidden.has(world.prefabs.findIndex(p=>p.id===id)));

@@ -30,6 +30,13 @@ function corridor(scene) {
   pruitt.motion.items=[{t:45.05,act:"take",item:chain.id,hand:"L",from:chain.at,hang:true}];
   const transfer=you.motion.items.find(i=>i.item===chain.id && i.act==="take");
   Object.assign(transfer,{t:48.83,from:{actor:"pruitt",hand:"L"}});
+  // Let the wrapping clip own the torso after the pass. The chain rests
+  // on the corridor face of the bars, clear of the tilted panels.
+  const shield=scene.items.find(i=>i.name==="long_shield");
+  shield.attach.push({t:49.12,mode:"world",pos:[-6.24,.61,1.44],rot:[.12,0,0],blend:.65});
+  you.motion.upper.push({t0:49.662,clip:null,fade:.12});
+  const release=you.motion.items.find(i=>i.item===chain.id && i.act==="put");
+  release.to.world=[-6.88,1.04,0,1.571];
   const belt=scene.items.find(i=>i.name==="you_baton_stow");
   belt.attach= belt.attach.slice(0,1);
 }

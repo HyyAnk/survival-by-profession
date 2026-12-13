@@ -118,6 +118,14 @@ test("mixed doorway framing keeps the visible group and the threshold, even when
   assert.deepEqual(draft.subjects,["inside","outside"]);
 });
 
+import {isDoorImpact} from "../compile/attention.mjs";
+test("sustained pressure never adds a second impact at the chain handoff",()=>{
+  assert.ok(isDoorImpact("The double doors bow outward."));
+  assert.ok(isDoorImpact("They push on the doors again."));
+  assert.ok(!isDoorImpact("They push on the doors all night."));
+  assert.ok(!isDoorImpact("They push on the doors for two hours."));
+});
+
 import {changedPixels} from "../part/frame-review.mjs";
 test("a one-frame reversal is flagged separately from a persistent change",()=>{
   const a=Uint8Array.from([64,64,64]), b=Uint8Array.from([95,94,67]);

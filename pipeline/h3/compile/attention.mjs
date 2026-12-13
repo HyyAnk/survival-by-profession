@@ -1,6 +1,14 @@
 // A director supplies causes and possible witnesses. Resolve the performance
 // against the original blocking, independently of the current camera or playback.
 const round = n => +n.toFixed(3);
+
+// Sustained pressure is already supplied by the crowd. A duration in the
+// narration must not add an instantaneous recoil, sound and startled look.
+export function isDoorImpact(text) {
+  if (/\b(booms?|bows?|bangs?|shudder|shake)\b/i.test(text)) return true;
+  return /\bpush on\b/i.test(text) &&
+    !/\b(all (?:night|day)|for (?:\w+ )?(?:hours|minutes)|until (?:dawn|morning))\b/i.test(text);
+}
 export function resolveAttention(scene, events, position, latency = {}) {
   const ids = new Set(), available = new Map(), decisions = [];
   for (const e of [...events].sort((a,b) => a.time - b.time)) {

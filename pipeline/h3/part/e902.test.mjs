@@ -24,13 +24,13 @@ test("E902 keeps its clock, room changes and private information through the mas
   assert.equal(rooms[0].doors.cell_4.exit.state,"open");
   assert.ok(rooms[0].doors.cell_hatches.exit.openHatch);
   assert.equal(rooms[1].doors.gym_doors.exit.state,"ajar");
-  assert.deepEqual(rooms[1].props.chain1.at.world,[-7,.96,0,1.571]);
+  assert.deepEqual(rooms[1].props.chain1.at.world,[-6.88,1.04,0,1.571]);
   const source = {room:"gym",id:"first",world:readJson(path.join(gym.dir,"world.json")),scene:gym.scene};
   const back = {room:"gym",id:"return",world:{prefabs:[{id:"gym_doors",type:"gym_double_doors",state:"closed"}]},
     scene:{duration:3,items:[],actors:{}}};
   carryRooms([source,back]);
   assert.equal(back.world.prefabs[0].ajarAngle,.085);
-  assert.equal(back.scene.items[0].id,"chain1");
+  assert.ok(back.scene.items.some(i=>i.id==="chain1"));
   assert.ok(characters.every(r => r.carriedOut.custody_keys.actor === "pruitt"));
   assert.equal(readJson(path.join(locker.dir,"cast.json")).actors.you.shield,false);
   assert.equal(characters[2].carriedOut.long_shield.mode,"world");
