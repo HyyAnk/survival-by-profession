@@ -130,6 +130,13 @@ node pipeline/run.mjs patch H3-E047                    # render them, splice, on
   starts a fresh encoder with a keyframe and its own timestamps. The capture offset also applies to overlay scheduling.
   A gap, card, changed place or multi-place block starts a fresh page. Idle workers release their pages.
   Each block is checked and cached independently. The manifest records mount times separately from capture speed.
+- **Situation Bar**. H3 WebCodecs draws a lone standard bar on a separate transparent canvas and composites it on the GPU.
+  The built HTML supplies the layout, colors, font, wipe and per-character GSAP state. Preview and HyperFrames still use HTML.
+  Fades to black, active looks, concurrent overlays and unsupported bar layouts keep the screenshot path. Worker logs show
+  `barFrames` (a subset of GPU frames) and `domFrames` (screenshots). To compare or revert just this optimization, set
+  `$env:SBP_H3_CANVAS_BAR = "0"` in the rendering PowerShell session. Restore the default with
+  `Remove-Item Env:SBP_H3_CANVAS_BAR`. Only blocks containing a Situation Bar include the canvas renderer hash.
+  Switching modes can re-render those blocks while preserving the audio and all unrelated blocks.
 - **Recovery**. On a fast-render error the session closes before HyperFrames retries the affected block with its own
   `__T0`, segmented capture and the same worker limit. Use `--no-fast` for HyperFrames or `--fast` to surface errors
   without retrying. Both paths omit audio during picture capture and check the frame count before caching a block.

@@ -104,7 +104,8 @@ async def render_block(pool, root, origin, composition, outMp4, frames, workers,
     elapsed = time.perf_counter() - start
     for r in results:
         log("INFO", f"T:{r['worker']}", f"{r['frames']} frames, mount={r['mount_s']}s "
-            f"reuse={r['reused']} gpu={r['gpu_s']}s domShot={r['dom_shot_s']}s domEnc={r['dom_enc_s']}s")
+            f"reuse={r['reused']} gpu={r['gpu_s']}s barFrames={r['bar']} domFrames={r['dom']} "
+            f"domShot={r['dom_shot_s']}s domEnc={r['dom_enc_s']}s")
     log("OK", "block", f"{frames} frames, {len(parts)} worker(s) in {elapsed:.2f}s ({frames/elapsed:.2f} fps)")
     return {"workers": results, "elapsed": elapsed, "frames": frames}
 

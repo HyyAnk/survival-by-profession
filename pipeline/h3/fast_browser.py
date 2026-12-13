@@ -8,8 +8,10 @@ from pathlib import Path
 from typing import BinaryIO
 
 from playwright.async_api import Browser, BrowserContext, BrowserType, Error, Page
+from fast_ranges import canvas_bars_enabled
 
 ENCODER = Path(__file__).with_name("fast-encoder.js").read_text(encoding="utf-8").strip().rstrip(";")
+SITBAR = Path(__file__).with_name("fast-sitbar.js").read_text(encoding="utf-8").strip().rstrip(";")
 VIEWPORT = {"width": 1920, "height": 1080}
 GPU_ARGS = ["--sbp-h3-render-worker", "--use-gl=angle", "--enable-webgl", "--ignore-gpu-blocklist",
             "--enable-accelerated-video-encode", "--disable-gpu-vsync"]
@@ -64,7 +66,12 @@ class BrowserWorker:
             await page.wait_for_function("() => window.__hf?.buildReady?.h3 === true", timeout=120_000)
         except Error as exc:
             raise RuntimeError(f"Worker {self.worker_id} mount failed: {self.errors[:3] or exc}") from exc
-        await page.evaluate(ENCODER, VIEWPORT)
+        draw_bar = await page.evaluate_handle(SITBAR, VIEWPORT) if canvas_bars_enabled() else None
+        try:
+            await page.evaluate(ENCODER, {**VIEWPORT, "drawBar": draw_bar})
+        finally:
+            if draw_bar is not None:
+                await draw_bar.dispose()
         return page
 
     async def capture(self, url: str, part: tuple[int, int, str], fps: int, bitrate: int):
@@ -84,7 +91,7 @@ class BrowserWorker:
         if self.errors:
             raise RuntimeError(f"Worker {self.worker_id}: {self.errors[0]}")
         return dict(worker=self.worker_id, frames=f1-f0, gpu=stats["gpuFrames"], dom=stats["domFrames"],
-                    reused=reused, mount_s=round(mounted, 3), gpu_s=stats["gpuMs"] / 1000,
+                    bar=stats["barFrames"], reused=reused, mount_s=round(mounted, 3), gpu_s=stats["gpuMs"] / 1000,
                     dom_shot_s=round(shots, 3), dom_enc_s=stats["domEncMs"] / 1000,
                     sec=round(time.perf_counter() - start, 3))
 

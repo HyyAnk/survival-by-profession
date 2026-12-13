@@ -212,10 +212,11 @@ export async function stageModels(stageDirs, assetsDir) {
   for (const dir of stageDirs) {
     const cast = readCast(dir);
     const entries = castEntries(cast);
-    if (!entries.length) continue;   // every figure is rig3 D (2026-12-10)
     const sceneFile = path.join(dir, "scene.json");
+    const spec = fs.existsSync(sceneFile) ? readJson(sceneFile) : null;
+    if (!entries.length && !spec?.crowds?.length) continue;
     const { rigAssetsFor } = await import(pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "assets.js")).href);
-    for (const name of rigAssetsFor(entries, fs.existsSync(sceneFile) ? readJson(sceneFile) : null)) {
+    for (const name of rigAssetsFor(entries, spec)) {
       const src = path.join(ROOT, "channel", "h3", "models", `${name}.glb`);
       if (fs.existsSync(src)) fs.copyFileSync(src, path.join(modelsDir, `${name}.glb`));
     }

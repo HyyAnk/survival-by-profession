@@ -1,5 +1,5 @@
 // Evaluated once per mounted scene. Only the encoder and frame counters reset at a block boundary.
-({ width, height }) => {
+({ width, height, drawBar }) => {
   const W = width || 1920, H = height || 1080;
   const PW = W >> 2, PH = (H * 3) >> 1; // 480x1620 RGBA = I420 planar buffer (1.5 bytes/px)
   document.addEventListener("webglcontextlost", () => { throw new Error("H3 scene context lost"); }, true);
@@ -203,9 +203,14 @@
       for (const lk of looks) {
         if (lk.style.display !== "none") return { full: true };
       }
+      const visible = domOverlayEls.filter((el) => el.style.visibility === "visible");
+      if (!visible.length) return null;
+      if (drawBar && visible.length === 1 && !showCanvas?._h3ShowDirty && !currentBlack(t) && activeWebglCanvas()) {
+        const bar = drawBar(visible[0]);
+        if (bar) return { bar };
+      }
       let minX = W, minY = H, maxX = 0, maxY = 0, any = false;
-      for (const el of domOverlayEls) {
-        if (el.style.visibility !== "visible") continue;
+      for (const el of visible) {
         let target = el;
         const er = el.getBoundingClientRect();
         if (er.width >= W - 2 && er.height >= H - 2 && el.firstElementChild) {
@@ -249,6 +254,7 @@
     let queued = false;
     let queuedFrame = -1;
     let domFrames = 0;
+    let barFrames = 0;
     let gpuFrames = 0;
     let gpuMs = 0;
     let domEncMs = 0;
@@ -277,17 +283,20 @@
       await flushToHost(false);
     };
 
-    const packSource = (src0, hasShow, black, flipY, frameIdx) => {
+    const packSource = (src0, overlay, black, flipY, frameIdx) => {
       gl.viewport(0, 0, PW, PH);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tex0);
       if (src0) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src0);
-      if (hasShow && showCanvas) {
+      if (overlay) {
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, tex1);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, showCanvas);
+        // Preserve the existing show canvas upload. Only the isolated bar needs premultiplication.
+        if (overlay !== showCanvas) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, overlay);
+        if (overlay !== showCanvas) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       }
-      gl.uniform1i(uHasShowLoc, hasShow ? 1 : 0);
+      gl.uniform1i(uHasShowLoc, overlay ? 1 : 0);
       gl.uniform1f(uBlackLoc, src0 ? black : 1.0);
       gl.uniform1f(uFlipYLoc, flipY ? 1.0 : 0.0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -305,7 +314,7 @@
         const t = i / fps;
         window.dispatchEvent(new CustomEvent("hf-seek", { detail: { time: t } }));
         const dom = domOverlayMode(t);
-        if (dom) {
+        if (dom && !dom.bar) {
           await encodePbo();
           domFrames++;
           gpuMs += performance.now() - tb;
@@ -313,9 +322,10 @@
         }
         const cv = activeWebglCanvas();
         const black = cv ? currentBlack(t) : 1.0;
-        const hasShow = Boolean(showCanvas && showCanvas._h3ShowDirty);
+        const overlay = dom?.bar ?? (showCanvas?._h3ShowDirty ? showCanvas : null);
+        if (dom?.bar) barFrames++;
         await encodePbo();
-        packSource(cv, hasShow, black, false, i);
+        packSource(cv, overlay, black, false, i);
         gpuFrames++;
       }
       gpuMs += performance.now() - tb;
@@ -347,7 +357,7 @@
         queued = true;
         queuedFrame = frameIdx;
       } else {
-        packSource(bmp, false, 0.0, false, frameIdx);
+        packSource(bmp, null, 0.0, false, frameIdx);
       }
       bmp.close();
       domEncMs += performance.now() - td;
@@ -358,7 +368,7 @@
       await enc.flush();
       await flushToHost(true);
       enc.close();
-      return { gpuFrames, domFrames, gpuMs: Math.round(gpuMs), domEncMs: Math.round(domEncMs) };
+      return { gpuFrames, domFrames, barFrames, gpuMs: Math.round(gpuMs), domEncMs: Math.round(domEncMs) };
     };
   };
 };

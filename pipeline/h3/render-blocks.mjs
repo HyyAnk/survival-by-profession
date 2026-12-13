@@ -62,6 +62,8 @@ const chunkIds = fs.existsSync(H) ? fs.readdirSync(H).filter((d) => fs.existsSyn
 if (!chunkIds.length) stop(2, `no compiled episode file in ${H} — run: node pipeline/run.mjs compile ${EP}`);
 for (const c of chunkIds) if (!fs.existsSync(path.join(H, c, "video", "index.html"))) stop(2, `${c} is not built — run: node pipeline/run.mjs build ${EP}`);
 useHashCache(path.join(CACHE, "filehash.json"));
+const barRenderer = FAST && process.env.SBP_H3_CANVAS_BAR !== "0"
+  ? hashFile(new URL("./fast-sitbar.js", import.meta.url)) : null;
 const man = fs.existsSync(MAN) ? readJson(MAN) : null;
 const forced = new Set(String(args.force || "").split(",").map((x) => x.trim()).filter(Boolean));
 
@@ -80,7 +82,11 @@ for (const id of chunkIds) {
   // (linked under their new hash): for a change that provably moves no pixel (a hash-definition change, an engine edit checked
   // frame by frame). Unlike --ignore-global the manifest then records the current global.
   const adopt = Boolean(args["adopt-global"] && prev?.global && prev.global !== M.globalHash);
-  const blocks = planBlocks(M).map((b) => ({ ...b, ...blockSig(M, b.f0, b.f1, { global }), ...(adopt ? { alt: blockSig(M, b.f0, b.f1, { global: prev.global }).hash } : {}), chunk: id, gf0: offF + b.f0 }));
+  const blocks = planBlocks(M).map((b) => ({
+    ...b, ...blockSig(M, b.f0, b.f1, { global, barRenderer }),
+    ...(adopt ? { alt: blockSig(M, b.f0, b.f1, { global: prev.global, barRenderer }).hash } : {}),
+    chunk: id, gf0: offF + b.f0,
+  }));
   // under --ignore-global the cached blocks still show the OLD engine: the manifest keeps the old global (as H2 does), so the
   // next patch reports the engine change again instead of taking it as rendered
   const kept = global !== M.globalHash;
@@ -122,6 +128,7 @@ function reason(c, b) {
       const t = l.split(" "), o = old.sig.find((x) => x.startsWith(`el ${t[1]} `))?.split(" ");
       why.push(o && o[4] === t[4] && o[5] === t[5] ? `overlay ${t[1]} timing` : `overlay ${t[1]}`);
     } else if (k === "tw") why.push(`overlay ${(l.match(/"#([\w-]+)/) || [])[1]}`);
+    else if (k === "sitbar") why.push("Situation Bar renderer");
     else if (k === "frame") why.push("block length");
     else if (k === "cap") why.push(`card photo of ${(l.split(" ").find((x) => x.includes("@")) || "?").split("@")[0]}`);
     else why.push(k);
@@ -129,7 +136,8 @@ function reason(c, b) {
   const B = new Set(b.lines);
   for (const l of old.sig.filter((x) => !B.has(x))) {
     const k = l.split(" ")[0];
-    if (k === "el") why.push(`overlay ${l.split(" ")[1]} no longer in the block`);
+    if (k === "sitbar") why.push("Situation Bar renderer");
+    else if (k === "el") why.push(`overlay ${l.split(" ")[1]} no longer in the block`);
     else if (k === "cap" && old.sig.filter((x) => x.startsWith("cap ")).length > b.lines.filter((x) => x.startsWith("cap ")).length) why.push("fewer places mounted for card photos");
     else if (k === "place" && !b.lines.some((x) => x.startsWith(`place ${l.split(" ")[1]} `))) why.push(`place ${l.split(" ")[1]} no longer in the block`);
   }

@@ -220,7 +220,7 @@ export function planBlocks(M, { min = 8, max = 150, target = 90 } = {}) {
 const inWin = (s, e, T0, T1) => s < T1 - 1e-9 && e > T0 + 1e-9;
 
 /** The block's signature lines + hash, and the places its composition mounts. `global` overrides M.globalHash (--ignore-global). */
-export function blockSig(M, f0, f1, { global = M.globalHash } = {}) {
+export function blockSig(M, f0, f1, { global = M.globalHash, barRenderer } = {}) {
   const fps = M.fps, T0 = f0 / fps, T1 = f1 / fps;
   const r = (t) => ((t - T0) * fps).toFixed(3); // time → frames from the block's first frame
   const span = (s, e) => `${s <= T0 + 1e-9 ? "<" : r(s)}..${e >= T1 - 1e-9 ? ">" : r(e)}`;
@@ -252,6 +252,9 @@ export function blockSig(M, f0, f1, { global = M.globalHash } = {}) {
     const imgs = M.refs(e.html).map((x) => `${x}:${M.imgHash(x)}`).join(",");
     lines.push(`el ${e.id} ${span(e.s, e.s + e.d)} win=${e.win ? `${span(e.win.start, e.win.end)}${e.win.opaque ? "!" : ""}` : "-"} ${sha(canon)} img=${imgs || "-"}`);
     for (const t of M.tweens) if (t.root === e.id) lines.push(`tw ${t.pre}@${r(t.pos)}${t.post}`);
+  }
+  if (barRenderer && [...roots].some((id) => /^h3-bar-\d+$/.test(id))) {
+    lines.push(`sitbar ${barRenderer}`);
   }
   for (const c of M.C.CAPTURE_BINDINGS.value) {
     const root = M.elems.find((e) => e.ids.includes((c.selector.match(/#([\w-]+)/) || [])[1]));

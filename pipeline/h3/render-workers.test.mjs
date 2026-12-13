@@ -3,10 +3,30 @@ import test from "node:test";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { loadModel } from "./blocks.mjs";
+import { blockSig, loadModel } from "./blocks.mjs";
 import { blockWorkers, renderWorkers } from "../lib/render-workers.mjs";
 import { captureBlocks, groupBlocks, measuredStats } from "./block-capture.mjs";
 import { resolveFastMode } from "./fast-render.mjs";
+
+test("only blocks with visible Situation Bar frames depend on its renderer", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "h3-bar-hash-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const constants = { DURATION: 3, PLACES: [], SHOWS: [], CAPTURE_BINDINGS: [],
+    OVERLAY_WINDOWS: [{ id: "h3-bar-0", start: 1, end: 2 }], MASTER_FADE_IN: 0, MASTER_FADE_OUT: 0 };
+  fs.writeFileSync(path.join(dir, "index.html"), [
+    '<div data-composition-id="main" data-duration="3">',
+    '<div id="h3-bar-0" data-start="1" data-duration="1"></div>',
+    '<div id="h3-day-0" data-start="2" data-duration="1"></div></div>',
+    ...Object.entries(constants).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`),
+  ].join("\n"));
+  const model = await loadModel(dir);
+  const key = (f, barRenderer) => blockSig(model, f, f + 30, { barRenderer }).hash;
+  assert.equal(key(0), key(0, "v1"));
+  assert.notEqual(key(30), key(30, "v1"));
+  assert.notEqual(key(30, "v1"), key(30, "v2"));
+  assert.equal(key(30), key(30, null));
+  assert.equal(key(60), key(60, "v1"));
+});
 
 test("all renderer options resolve to a whole count between 1 and 4", () => {
   for (const [value, expected] of [[undefined, 4], [999, 4], ["8", 4], [0, 1], [-7, 1],
