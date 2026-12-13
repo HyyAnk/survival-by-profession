@@ -686,7 +686,7 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
           const tall = h >= 5.5, H = tall ? 5.6 : 3.4;
           if ((main && cross) || localNode(j)) {
             posts.push({ id: "signal:" + jIdx + ":" + r.id + ":" + A.dir, model: "traffic_signal", center: c, half: [0.11, 0.11], rot: 0, h: H, y0 });
-            if (main && cross) junctionPlates(group, c, y0, main, cross);
+            if (main && cross) junctionPlates(group, c, y0, main, cross, { shaded: !!layout.streetFinish });
           }
           add(solid, POLE, cyl3([c[0], y0, c[1]], 0.07, H, 8));
           const heads = [[0, tall ? 2.9 : H - 0.5]];

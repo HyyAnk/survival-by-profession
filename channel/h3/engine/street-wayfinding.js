@@ -22,7 +22,7 @@ function box(group, at, yaw, size, material) {
   group.add(mesh);
 }
 
-function plate(group, at, yaw, width, height, label, bg, transit = false) {
+function plate(group, at, yaw, width, height, label, bg, { transit = false, shaded = false } = {}) {
   const canvas =
     typeof OffscreenCanvas !== 'undefined'
       ? new OffscreenCanvas(768, 192)
@@ -64,14 +64,14 @@ function plate(group, at, yaw, width, height, label, bg, transit = false) {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  const face = new THREE.MeshBasicMaterial({ map });
+  const face = shaded ? new THREE.MeshToonMaterial({ map }) : new THREE.MeshBasicMaterial({ map });
   box(group, at, yaw, size, face);
 }
 
-export function junctionPlates(group, at, y, main, cross) {
+export function junctionPlates(group, at, y, main, cross, options) {
   for (const [i, road] of [main, cross].entries()) {
     const [x, z] = road.section.axis;
-    plate(group, [at[0], y + 3.92 + i * 0.5, at[1]], -Math.atan2(z, x), 2.48, 0.41, road.name, i ? teal : ink);
+    plate(group, [at[0], y + 3.92 + i * 0.5, at[1]], -Math.atan2(z, x), 2.48, 0.41, road.name, i ? teal : ink, options);
   }
 }
 
@@ -83,13 +83,14 @@ export function pickupSign(group, pl, y) {
     y + h,
     z - dx * Math.sin(angle) + dz * Math.cos(angle),
   ];
+  const options = { shaded: pl.lightSite != null };
   if (pl.pickup === 'taxi') {
     box(group, at(pl.taxiPost, 1.18), angle, [0.12, 2.36, 0.12], new THREE.MeshToonMaterial({ color: steel }));
-    plate(group, at(pl.taxiPost, 2.57), angle, 1.22, 0.44, 'TAXI', gold);
+    plate(group, at(pl.taxiPost, 2.57), angle, 1.22, 0.44, 'TAXI', gold, options);
   } else {
     box(group, at(0, 2.49), angle, [3.86, 0.16, 1.74], new THREE.MeshToonMaterial({ color: teal }));
-    plate(group, at(0, 2.79), angle, 3.68, 0.51, 'Langwick Blvd', ink, true);
-    plate(group, at(1.91, 1.72), angle + Math.PI / 2, 1.29, 0.47, 'BUS', teal);
+    plate(group, at(0, 2.79), angle, 3.68, 0.51, 'Langwick Blvd', ink, { ...options, transit: true });
+    plate(group, at(1.91, 1.72), angle + Math.PI / 2, 1.29, 0.47, 'BUS', teal, options);
   }
 }
 
