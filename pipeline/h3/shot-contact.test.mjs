@@ -78,7 +78,7 @@ test("scuffs accumulate, follow deformed cloth, hide with it and rewind", () => 
   apply(1.02);
   fx.update(1.02, { shotEvents: events });
   assert.ok(scene.getObjectByName("contact flecks").position.equals(marks[0].position));
-  const streak = scene.children.find(m => m.visible && m.geometry?.type === "CylinderGeometry" && m.scale.y > .1);
+  const streak = scene.getObjectByName("contact streak");
   assert.ok(streak.localToWorld(new Vector3(0, .5, 0)).distanceTo(marks[0].position) < 1e-5);
   apply(.4);
   assert.equal(events[0].surface.point, null);

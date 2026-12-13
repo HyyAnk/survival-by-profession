@@ -59,6 +59,16 @@ function attach(ev, root, hit, dir) {
   ev.surface = { root, mesh: hit.object, face: hit.face, weights: hit.barycoord, flip };
 }
 
+export function sampleRelease(surface) {
+  const { root, mesh, face, weights } = surface;
+  root.updateMatrixWorld(true);
+  const point = new Vector3(), vertex = new Vector3();
+  point.addScaledVector(mesh.getVertexPosition(face.a, vertex), weights.x);
+  point.addScaledVector(mesh.getVertexPosition(face.b, vertex), weights.y);
+  point.addScaledVector(mesh.getVertexPosition(face.c, vertex), weights.z);
+  return point.applyMatrix4(mesh.matrixWorld);
+}
+
 // An authored environment point may be inside a thin wall. Only inspect a
 // small neighbourhood of that endpoint, never redirect a miss to an actor.
 export function bindSetContact(ev, instances, specs) {

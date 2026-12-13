@@ -1,4 +1,5 @@
-import { Group, Mesh, MeshBasicMaterial, OctahedronGeometry } from "../vendor/three.module.js";
+import { Group, MathUtils, Mesh, MeshBasicMaterial, OctahedronGeometry } from "../vendor/three.module.js";
+import { screenScale } from "./impact-streak.js";
 
 import { impactStyle } from "./impact-material.js";
 
@@ -19,7 +20,7 @@ export function createImpactFx(scene, excludeFromOutline) {
     return group;
   }
 
-  return function draw(t, events) {
+  return function draw(t, events, camera) {
     let used = 0;
     for (const ev of events) {
       const age = t - (ev.impactT ?? ev.t);
@@ -28,20 +29,25 @@ export function createImpactFx(scene, excludeFromOutline) {
       const group = pool[used++] ?? makeBurst();
       group.visible = true;
       group.position.copy(ev.surface?.point ?? ev.target);
+      // Crossfade to the independently sampled release pose. No dependence
+      // on the previous frame or on the order in which a worker seeks.
+      group.position.lerp(ev.release ?? ev.target, MathUtils.smoothstep(age, .021, .044));
+      const scale = screenScale(camera, group.position);
       const k = age / style.life;
       group.children.forEach((m, i) => {
         m.visible = i < style.count;
         if (!m.visible) return;
         const a = i * 2.4 + ev.t * 31;
-        const r = (.045 + .013 * i) * (.12 + .88 * k) * style.spread;
-        m.position.set(Math.cos(a) * r, Math.sin(a) * r + .035 * k - .06 * k * k, Math.cos(a * 3) * r);
+        const r = (.045 + .013 * i) * (.08 + .92 * k) * style.spread;
+        const dt = Math.max(0, age - .021);
+        m.position.set(Math.cos(a) * r, Math.sin(a) * r * .62 + .46 * dt - 4.9 * dt * dt, Math.cos(a * 3) * r);
         if (ev.material === "dirt") m.position.y = Math.abs(m.position.y) + .045 * k;
         m.rotation.set(a + k * 3, a * 2, a + k * 4);
-        m.scale.set(style.width, style.length, style.width * .8).multiplyScalar((1 - .55 * k) * (1 + .16 * (i % 3)));
+        m.scale.set(style.width, style.length, style.width * .8).multiplyScalar(scale * (1 - .55 * k) * (1 + .16 * (i % 3)));
         m.material.color.setHex(style.colors[i % 2]);
         const tint = ev.surface?.mesh.material?.color;
         if (ev.material === "cloth" && tint) m.material.color.lerp(tint, .43);
-        m.material.opacity = .88 * (1 - k * k);
+        m.material.opacity = .9 * MathUtils.smoothstep(k, 0, .09) * (1 - MathUtils.smoothstep(k, .3, 1));
       });
     }
     for (; used < pool.length; used++) pool[used].visible = false;

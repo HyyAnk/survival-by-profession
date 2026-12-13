@@ -5,6 +5,39 @@ import { createImpactFx } from "../../channel/h3/engine/impact-fx.js";
 import { createImpactMarks } from "../../channel/h3/engine/impact-marks.js";
 import { bindSetContact, shotCues } from "../../channel/h3/engine/shot-contact.js";
 import { actorSurface } from "../../channel/h3/engine/impact-material.js";
+import { createStreaks } from "../../channel/h3/engine/impact-streak.js";
+
+test("flecks leave the moving surface, fall and fade with no seek history", () => {
+  const scene = new Scene(), draw = createImpactFx(scene, []);
+  const ev = { t: 0, target: new Vector3(), release: new Vector3(.1,1,0), surface: { mesh: new Mesh(), point: new Vector3(.05,1,0) } };
+  draw(.02, [ev]);
+  const g = scene.children[0], m = g.children[0];
+  assert.equal(g.position.x, .05);
+  draw(.07, [ev]);
+  const y = m.position.y, alpha = m.material.opacity;
+  ev.surface.point.x = 2;
+  draw(.14, [ev]);
+  assert.ok(g.position.distanceTo(ev.release) < 1e-6);
+  assert.ok(m.position.y < y && m.material.opacity < alpha);
+  draw(.07, [ev]);
+  assert.equal(m.position.y, y);
+});
+
+test("two soft-ended streaks compensate for camera distance and expire separately", () => {
+  const scene = new Scene(), draw = createStreaks(scene, []);
+  const events = [0,.015].map(t => ({ t, target: new Vector3(0,1,t), muzzle: new Vector3(3,1,0) }));
+  const camera = { fov: 40, position: new Vector3(0,1,2) };
+  draw(.02, events, null, camera);
+  const [a,b] = scene.children;
+  const { color } = a.geometry.attributes, width = a.scale.x;
+  assert.ok(color.getW(0) < .001 && color.getW(color.count-1) < .001);
+  assert.ok(a.visible && b.visible);
+  camera.position.z = 15;
+  draw(.02, events, null, camera);
+  assert.ok(a.scale.x > width);
+  draw(.045, events, null, camera);
+  assert.ok(a.visible && !b.visible && a.position.z > 0);
+});
 
 test("overlapping impacts keep independent origins and reset on seek", () => {
   const scene = new Scene();

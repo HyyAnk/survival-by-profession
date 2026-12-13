@@ -1,6 +1,7 @@
 import * as THREE from "../vendor/three.module.js";
 import { makeRng } from "./materials.js";
 import { createImpactFx } from "./impact-fx.js";
+import { createStreaks } from "./impact-streak.js";
 
 /**
  * Deterministic FX manager for H3 scenes:
@@ -73,11 +74,7 @@ export function createFxSystem(scene, excludeFromOutline, fxSpec = {}) {
   scene.add(flashStar);
   excludeFromOutline.push(flashStar);
 
-  const tracerMat = new THREE.MeshBasicMaterial({ color: 0xfff0aa, transparent: true, opacity: 0.85 });
-  const tracerMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1, 6), tracerMat);
-  tracerMesh.visible = false;
-  scene.add(tracerMesh);
-  excludeFromOutline.push(tracerMesh);
+  const drawStreaks = createStreaks(scene, excludeFromOutline);
 
   const brassMat = new THREE.MeshBasicMaterial({ color: 0xe2b94c });
   const shells = [];
@@ -131,7 +128,7 @@ export function createFxSystem(scene, excludeFromOutline, fxSpec = {}) {
     }
   }
 
-  function update(t, { shotEvents = [], activeMuzzle = null, shedActorPos = null, shedWindow = null, boomHits = [], boomSpot = null, floorImpacts = [] } = {}) {
+  function update(t, { shotEvents = [], camera = null, activeMuzzle = null, shedActorPos = null, shedWindow = null, boomHits = [], boomSpot = null, floorImpacts = [] } = {}) {
     for (const r of rainDrops) {
       const y = 3.4 - ((r.y0 + t * r.spd) % 3.4);
       r.m.position.set(r.x - (3.4 - y) * 0.16, y, r.z);
@@ -150,7 +147,6 @@ export function createFxSystem(scene, excludeFromOutline, fxSpec = {}) {
     }
 
     let flashActive = false;
-    let tracerActive = false;
     let latestSmokeOrigin = null;
     let latestSmokeAge = 99;
 
@@ -168,18 +164,6 @@ export function createFxSystem(scene, excludeFromOutline, fxSpec = {}) {
         flashStar.rotation.y = t * 40;
         flashStar.scale.setScalar(0.30 + (1 - age / 0.085) * 0.26);
 
-        const flight = (ev.impactT ?? ev.t) - ev.t;
-        if (ev.target && age < flight + .034) {
-          tracerActive = true;
-          const dir = new THREE.Vector3().subVectors(ev.surface?.point ?? ev.target, mPos);
-          const len = dir.length();
-          const tip = flight > 0 ? Math.min(1, age / flight) : 1;
-          const tail = Math.max(0, tip - Math.min(.24, .32 / (len || 1)));
-          tracerMesh.position.copy(mPos).addScaledVector(dir, (tail + tip) / 2);
-          tracerMesh.scale.set(.45, len * (tip - tail), .45);
-          tracerMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-          tracerMesh.visible = true;
-        }
       }
       if (age >= 0.05 && age < .49 && ev.muzzle && age - .05 < latestSmokeAge) {
         latestSmokeOrigin = ev.muzzle;
@@ -218,7 +202,7 @@ export function createFxSystem(scene, excludeFromOutline, fxSpec = {}) {
     } else {
       flashStar.visible = true;
     }
-    if (!tracerActive) tracerMesh.visible = false;
+    drawStreaks(t, shotEvents, activeMuzzle, camera);
 
     if (latestSmokeOrigin) {
       for (let i = 0; i < smokeWisps.length; i++) {
@@ -242,7 +226,7 @@ export function createFxSystem(scene, excludeFromOutline, fxSpec = {}) {
       for (const w of smokeWisps) w.visible = false;
     }
 
-    drawImpacts(t, shotEvents);
+    drawImpacts(t, shotEvents, camera);
 
     let latestBoomAge = 99;
     for (const bt of boomHits) {

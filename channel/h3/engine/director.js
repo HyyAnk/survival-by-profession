@@ -30,7 +30,7 @@ import { createPrefabContext, buildWorldPrefabs } from "./prefabs.js";
 import { createCutter, shotFov } from "./cutaway.js";
 import { isKitShot, resolveKitCamera, cameraSamples, tableAt, cityBlocker, avoidCity, treesInView } from "./camera-kit.js";
 import { createFxSystem } from "./fx.js";
-import { shotCues, bindSetContact, bindShotContact } from "./shot-contact.js";
+import { shotCues, bindSetContact, bindShotContact, sampleRelease } from "./shot-contact.js";
 import { createImpactMarks } from "./impact-marks.js";
 import { createFxScene } from "./fx-scene.js";
 import { createLookController, warpStageTime } from "./looks.js";
@@ -1194,6 +1194,12 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     if (!figures.has(ev.on)) continue;
     evaluateAllActors(ev.impactT);
     bindShotContact(ev, figures.get(ev.on));
+    if (ev.surface) {
+      const releaseT = Math.min(ev.impactT + .024, sceneSpec.duration ?? Infinity);
+      for (const inst of prefabInstances) inst.update?.(releaseT);
+      evaluateAllActors(releaseT);
+      ev.release = sampleRelease(ev.surface);
+    }
   }
   const applyImpactMarks = createImpactMarks(scene, shotEvents, excludeFromOutline);
 
@@ -1398,8 +1404,10 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     const shedFig = world.fx?.shedActorId ? figures.get(world.fx.shedActorId) : null;
     const shedActorPos = shedFig ? shedFig.root.position : null;
 
+    const activeCam = updateCamera(t);
     applyImpactMarks(t);
     fx.update(t, {
+      camera,
       shotEvents,
       activeMuzzle,
       shedActorPos,
@@ -1410,7 +1418,6 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     });
     fxScene?.apply(t);
 
-    const activeCam = updateCamera(t);
     if (lives.size) finishPortraits(figures, camera);
     if (!contactLights) { contactLights = []; scene.traverse((o) => { if (o.isLight) contactLights.push(o); }); }
     // A wet scene can render its reflection or precipitation map inside sky.update.
