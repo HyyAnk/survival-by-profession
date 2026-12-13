@@ -3,23 +3,6 @@ import { getClip } from "../../../channel/h3/engine/clips/index.js";
 
 const fail = msg => { throw new Error("[LOOT] "+msg); };
 const stamp = (seg,u) => Math.round(1000*(seg.t0+getClip(seg.clip).dur*u))/1000;
-function weight(item) {
-  const n = item.fillWeight ?? .35;
-  if (!Number.isFinite(n) || n<=0) fail("Invalid fillWeight for "+item.id);
-  return n;
-}
-export function checkSpace(ctx, id, target) {
-  const thing = ctx.item(id);
-  const bag = target.item && ctx.item(target.item);
-  const limit = bag ? 1 : POCKETS[target.pocket]?.[2];
-  if (!limit || thing.kit.id === "bag") fail("Invalid destination for "+id);
-  if (thing.size && bag?.opening && thing.size > bag.opening) fail(id+" too large for "+bag.id);
-  let used = bag?.kit.params?.fill ?? 0;
-  for (const [key, state] of ctx.at) {
-    if (bag ? state?.item === bag.id : state?.pocket === target.pocket && state.actor === ctx.actor) used += weight(ctx.item(key));
-  }
-  if (used+weight(thing) > limit+1e-7) fail((bag?.id ?? target.pocket)+" full");
-}
 
 function pocket(ctx, cue) {
   const {item:id, pocket:slot, op} = cue;
@@ -30,7 +13,6 @@ function pocket(ctx, cue) {
     if (prev?.pocket !== slot || prev.actor !== ctx.actor) fail(id+" is not in "+slot);
     ctx.transfer("draw",id,ctx.play("pocket_draw_"+slot),{from:to});
   } else {
-    checkSpace(ctx,id,to);
     ctx.transfer("stow",id,ctx.play("pocket_stow_"+slot),{to});
   }
 }
@@ -100,8 +82,7 @@ export function storage(ctx, cue) {
     if (ctx.at.get(cue.item)?.item!==bag.id) fail(cue.item+" is not in "+bag.id);
     ctx.transfer("draw",cue.item,ctx.play("pack_draw"+suffix),{from:{item:bag.id}});
   } else if (cue.op==="stow") {
-    checkSpace(ctx,cue.item,{item:bag.id});
-    const size = weight(ctx.item(cue.item))>.35 ? "large":"small";
+    const size = ctx.item(cue.item).fillWeight > .35 ? "large":"small";
     ctx.transfer("stow",cue.item,ctx.play("pack_"+size+suffix),{to:{item:bag.id}});
   } else fail("Unknown storage operation "+cue.op);
 }

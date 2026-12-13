@@ -44,9 +44,11 @@ test("surface height, size and posture drive selection",async ()=>{
 });
 test("multiple pickups keep both IDs and a two-hand lift rejects a busy support hand",async ()=>{
   const p=plan();
+  p.items[0].massKg=9;
   p.items.push({id:"b",kit:{id:"bottle"},at:{world:[.22,0,0]}},{id:"bag",kit:{id:"bag",variant:"tote"},at:{actor:"you",hand:"L"}});
   p.cues=[{op:"pickup",items:["a","b"],bag:"bag"}];
-  const {props,result,frame}=await sampleLoot(p);
+  const {props,result,frame,spec}=await sampleLoot(p);
+  assert.equal(spec.actors.you.motion.segs[0].clip,"loot_pick_quick");
   frame(result.end);
   assert.equal(props.itemsById.get("bag").fill,.7);
   assert.equal(props.getStateAt("b",result.end).bag,"bag");

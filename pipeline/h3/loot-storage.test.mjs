@@ -35,18 +35,45 @@ test("backpack, zip, stow, retrieve and reseek in front and on floor",async ()=>
 test("each pocket is reversible across a scene boundary",async ()=>{
   for(const pocket of Object.keys(POCKETS)) {
     const source=sceneBase();
-    compileLoot(source,{items:[{...can(),fillWeight:.05}],cues:[step("stow",{pocket})]});
+    const first = {...can(),id:"first",at:{actor:"you",pocket}};
+    const {fillWeight,...ordinary} = can();
+    compileLoot(source,{items:[first,ordinary],cues:[step("stow",{pocket})]});
     const {props,frame,result} = await sampleLoot({items:source.lootInventory,cues:[step("draw",{pocket})]});
     frame(0);
     assert.equal(props.itemsById.get("a").wrapper.visible,false);
     frame(result.end);
     assert.equal(props.getStateAt("a",result.end).hand,"R");
+    assert.equal(props.getStateAt("first",result.end).pocket,pocket);
   }
 });
-test("capacity, wrong pocket, wrong bag, closed zipper and oversized objects stop the sequence",()=>{
-  for(const cues of [[step("stow")],[step("open"),step("draw")],[step("stow",{pocket:"chest"})],
-    [step("draw",{pocket:"cargo"})],[step("open"),step("stow")]]) {
-    assert.throws(()=>compileLoot(sceneBase(),{items:[pack(),{...can(),size:.3}],cues}),/LOOT/);
+test("a full silhouette still accepts props, preserves their IDs and shrinks on retrieval",async ()=>{
+  for (const worn of [true,false]) {
+    const bag = worn ? pack() : {id:"pack",kit:{id:"bag",variant:"tote"},at:{actor:"you",hand:"L"}};
+    const first = {...can(),id:"first",at:{item:"pack"},fillWeight:.8};
+    const items = [bag,first,{...can(),size:.5,fillWeight:1.05}];
+    const cues = worn ? [step("open"),step("stow")] : [step("stow")];
+    const {spec,props,frame,result} = await sampleLoot({items,cues});
+    frame(result.end);
+    assert.equal(props.itemsById.get("pack").fill,1);
+    assert.equal(props.itemsById.get("a").wrapper.visible,false);
+    frame(0);
+    assert.equal(props.itemsById.get("pack").fill,.8);
+    const next = await sampleLoot({items:spec.lootInventory,cues:[step("draw")]});
+    next.frame(0);
+    assert.equal(next.props.itemsById.get("pack").fill,1);
+    next.frame(next.result.end);
+    assert.equal(next.props.itemsById.get("pack").fill,.8);
+    assert.equal(next.props.getStateAt("a",next.result.end).hand,"R");
+    assert.equal(next.props.getStateAt("first",next.result.end).bag,"pack");
   }
-  assert.throws(()=>compileLoot(sceneBase(),{items:[pack(),{...can(),fillWeight:1.05}],cues:[step("open"),step("stow")]}),/full/);
+});
+test("wrong sources, unknown pockets, closed zippers and invalid visual hints still fail",()=>{
+  for(const cues of [[step("stow")],[step("open"),step("draw")],[step("stow",{pocket:"unknown"})],
+    [step("draw",{pocket:"cargo"})]]) {
+    assert.throws(()=>compileLoot(sceneBase(),{items:[pack(),can()],cues}),/LOOT/);
+  }
+  for (const fillWeight of [-1,NaN,Infinity]) {
+    assert.throws(()=>compileLoot(sceneBase(),{items:[pack(),{...can(),fillWeight}],cues:[]}),/Invalid fillWeight/);
+  }
+  assert.throws(()=>compileLoot(sceneBase(),{items:[{...can(),kit:{id:"bag"}}],cues:[step("stow",{pocket:"cargo"})]}),/Cannot nest/);
 });

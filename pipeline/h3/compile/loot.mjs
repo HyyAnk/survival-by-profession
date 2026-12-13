@@ -2,7 +2,7 @@
 // Build on copies so an invalid or overlapping cue never leaves half an action in the scene.
 import { REACTION_CLIPS } from "../../../channel/h3/engine/clips/loot-reactions.js";
 import { pickUp } from "./loot-pickup.mjs";
-import { storage, checkSpace } from "./loot-storage.mjs";
+import { storage } from "./loot-storage.mjs";
 import { getClip } from "../../../channel/h3/engine/clips/index.js";
 
 const round = x => Math.round(x * 1000) / 1000;
@@ -90,10 +90,12 @@ function createWindow(scene, cue, at, items, placed) {
     requireLoot(items.has(id), "Unknown item " + id);
     return items.get(id);
   };
+  const heldBy = hand => {
+    for (const [id, state] of at) if (state?.actor === actor && state.hand === hand) return id;
+  };
   const free = hand => {
-    for (const [id, state] of at) {
-      requireLoot(state?.actor !== actor || state.hand !== hand, actor + " " + hand + " holds " + id);
-    }
+    const id = heldBy(hand);
+    requireLoot(id === undefined, actor + " " + hand + " holds " + id);
   };
   function play(clip) {
     const c = getClip(clip);
@@ -104,7 +106,8 @@ function createWindow(scene, cue, at, items, placed) {
     return seg;
   }
   function transfer(act, id, seg, data, hand = "R") {
-    item(id);
+    const prop = item(id);
+    if (act === "stow") requireLoot(prop.kit.id !== "bag", "Cannot nest bag " + id);
     if (act === "take" || act === "draw") free(hand);
     else requireLoot(at.get(id)?.actor === actor && at.get(id)?.hand === hand, id + " not held by " + actor);
     events.push({ t:"clip", clip:seg.clip, clipStart:seg.t0, act, item:id, hand, contact:true, ...data });
@@ -113,7 +116,6 @@ function createWindow(scene, cue, at, items, placed) {
   function store(id, bag) {
     requireLoot(item(bag).kit.id === "bag" && at.get(bag)?.actor === actor && at.get(bag).hand === "L",
       "Hold " + bag + " in the left hand before packing");
-    checkSpace({ at, item, actor }, id, {item:bag});
     transfer("stow", id, play("stuff_bag"), {to:{item:bag}});
   }
   function joint(target, name, seg, hand, close = false) {
@@ -150,7 +152,7 @@ function createWindow(scene, cue, at, items, placed) {
     motion.items = [...(motion.items ?? []), ...events];
     return time;
   }
-  return { actor, at, item, placed, play, transfer, free, face, joint, store, finish };
+  return { actor, at, item, placed, play, transfer, heldBy, free, face, joint, store, finish };
 }
 
 export function compileLoot(source, plan) {
@@ -164,6 +166,8 @@ export function compileLoot(source, plan) {
   const occupied = new Set();
   for (const [id,state] of at) {
     requireLoot(state, "Missing initial position for "+id);
+    const {fillWeight} = items.get(id);
+    requireLoot(fillWeight == null || (Number.isFinite(fillWeight) && fillWeight >= 0), "Invalid fillWeight for "+id);
     if (state.item) requireLoot(items.get(state.item)?.kit.id === "bag" && state.item !== id,"Missing bag for "+id);
     if (!state.hand) continue;
     const key = state.actor+"/"+state.hand;

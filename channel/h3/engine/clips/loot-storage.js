@@ -1,12 +1,12 @@
 import { action } from "./loot-pose.js";
 
 export const POCKETS = {
-  front: ["túi quần trước",[-.143,.82,.129],.1],
-  rear: ["túi quần sau",[-.139,.847,-.139],.1],
-  cargo: ["túi hộp",[-.226,.674,.036],.24],
-  jacket: ["túi áo khoác",[-.173,.99,.152],.18],
-  chest: ["túi ngực",[-.103,1.265,.154],.09],
-  sling: ["túi đeo chéo",[-.222,.936,.187],.32],
+  front: ["túi quần trước",[-.143,.82,.129]],
+  rear: ["túi quần sau",[-.139,.847,-.139]],
+  cargo: ["túi hộp",[-.226,.674,.036]],
+  jacket: ["túi áo khoác",[-.173,.99,.152]],
+  chest: ["túi ngực",[-.103,1.265,.154]],
+  sling: ["túi đeo chéo",[-.222,.936,.187]],
 };
 function pocket([slot,[label,[x,y,z]]], draw) {
   const contact = { R:[x,y+.05,z], turn:z < 0 ? .32 : -.13, look:.27, roll:-.06 };

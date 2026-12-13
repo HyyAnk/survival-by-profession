@@ -11,7 +11,7 @@ export function supplyRun() {
     {id:"desk",kit:{id:"furniture",variant:"desk"},pos:[1.14,0,-.58]},
   ];
   const items = [
-    {id:"pack",kit:{id:"bag",params:{color:"#977043"}},at:{actor:"you",mount:"pack"},opening:.32},
+    {id:"pack",kit:{id:"bag",params:{color:"#977043"}},at:{actor:"you",mount:"pack"}},
     {id:"tin",kit:{id:"food_can",variant:"can"},at:{place:"cab",slot:"drawer_1",offset:[.065,.17,.097],rot:[0,0,Math.PI/2]},fillWeight:.19},
     {id:"water",kit:{id:"bottle",variant:"water"},at:{world:[1.43,0,.68]},fillWeight:.36},
     {id:"paper",kit:{id:"paperwork",variant:"notebook"},at:{place:"desk",slot:1}},

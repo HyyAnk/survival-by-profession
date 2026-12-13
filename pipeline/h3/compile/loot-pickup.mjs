@@ -1,9 +1,13 @@
 import { PICKUP_CLIPS } from "../../../channel/h3/engine/clips/loot-pickup.js";
 
-function pickStyle(item, cue, index) {
+function pickStyle(item, cue, index, ctx) {
   if (cue.style) return cue.style;
-  if (item.massKg >= 6) return "heavy";
-  if (item.size >= .6 || item.twoHand || item.kit.id === "plank") return "long";
+  // Physical estimates only suggest acting when the supporting hand is available.
+  if (ctx.heldBy("L") === undefined) {
+    if (item.massKg >= 6) return "heavy";
+    if (item.size >= .6) return "long";
+  }
+  if (item.twoHand || item.kit.id === "plank") return "long";
   if (cue.corner) return "corner";
   if (cue.moving) return "stride";
   if (cue.inspect) return "inspect";
@@ -21,7 +25,7 @@ export function pickUp(ctx, cue) {
     if (!Array.isArray(from?.world) || from.world.length < 3 || !from.world.every(Number.isFinite))
       throw new Error("[LOOT] Expected world position for "+id);
     const [x,y,z] = from.world;
-    const style = pickStyle(item,cue,i);
+    const style = pickStyle(item,cue,i,ctx);
     const both = style==="long" || style==="heavy";
     if (both) ctx.free("L");
     const clip = y > 1.4 ? "take_high" : y >= .85 ? "take_braced" : y>.35 ? "take_low" : "loot_pick_"+style;
