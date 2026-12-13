@@ -1,3 +1,4 @@
+import { tripodAim } from "./steady-pan.js";
 /**
  * H3 camera kit — film set-ups by NAME instead of hand-placed coordinates (2026-12-09, opt-in: a camera shot without
  * `frame` is the old pos0 / pos1 / look0 / look1 shot and renders as before).
@@ -219,11 +220,16 @@ export function resolveKitCamera(shot, t, at0, defaultFov = 52, vehicles = null)
 
   // composition: the subject sits `shift` off the centre -> look the other way by that much
   let look = aimL;
+  if (follow==="pan" && shot.cut?.anchors?.length && !shot.move) {
+    const last=ids.map(id=>body(id,shot.t1-.001,true));
+    const end=last.every(Boolean) ? groupAim(last,fr.size).p : aimA;
+    look=tripodAim(pos,aimA,end,shot.t1-shot.t0,k);
+  }
   if (fr.shift[0] || fr.shift[1]) {
-    const fx = aimL[0] - pos[0], fz = aimL[2] - pos[2];
+    const fx = look[0] - pos[0], fz = look[2] - pos[2];
     const L = Math.hypot(fx, fz) || 1;
     const halfH = spanA / 2, halfW = halfH * ASPECT;
-    look = [aimL[0] - (-fz / L) * fr.shift[0] * halfW, aimL[1] - fr.shift[1] * halfH, aimL[2] - (fx / L) * fr.shift[0] * halfW];
+    look = [look[0] - (-fz / L) * fr.shift[0] * halfW, look[1] - fr.shift[1] * halfH, look[2] - (fx / L) * fr.shift[0] * halfW];
   }
   return lift({ pos, look, fov });
 }

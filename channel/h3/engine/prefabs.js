@@ -624,7 +624,9 @@ const PREFAB_BUILDERS = {
         const b0 = a.baseAngle ?? baseA;
         const o0 = a.openAngle ?? 1.38;
         const r0 = a.restAngle ?? b0;
-        baseA = b0 + ok * (o0 - b0) + ck * (r0 - o0);
+        const surge = a.surge;
+        const extra = surge ? (surge.angle-o0)*easeInOut((t-surge.start)/surge.duration) : 0;
+        baseA = b0 + ok * (o0 - b0) + ck * (r0 - o0) + extra*(1-ck);
       }
       let la = -swingDir * baseA;
       let ra = swingDir * baseA;

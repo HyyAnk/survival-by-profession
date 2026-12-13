@@ -19,22 +19,27 @@ function releasedItems(scene) {
     if (last?.mode === "world") props.set(item.name,{ ...item,attach:[{...last,t:0}] });
     if (item.at?.world) props.set(item.id,item);
   }
+  const events=[];
   for (const {motion} of Object.values(scene.actors ?? {})) {
-    let start;
+    const starts=new Map();
     for (const e of motion?.items ?? []) {
-      if (e.act === "take" && Number.isFinite(e.t)) start = e.t;
+      if (e.act === "take" && Number.isFinite(e.t)) starts.set(e.item,e.t);
       let t = e.t;
       if (t === "clip" && e.act === "put") {
-        const seg = motion.segs.find(s => s.t0 >= start && getClip(s.clip)?.release);
+        const seg = motion.segs.find(s => s.t0 >= (starts.get(e.item) ?? 0) && getClip(s.clip)?.release);
         if (!seg) continue;
         const clip = getClip(seg.clip);
         t = seg.t0 + clip.dur * clip.release.u / (seg.rate ?? 1);
       }
-      if (!(t <= scene.duration)) continue;
-      const item = scene.items?.find(i => i.id === e.item);
-      if (item && e.act === "put" && e.to?.world) props.set(e.item,{ ...item,at:e.to });
-      if (e.act === "take") props.delete(e.item);
+      if (Number.isFinite(t) && t <= scene.duration) events.push({...e,t});
     }
+  }
+  // A second performer can take an item from the first. Actor iteration
+  // order must never undo a later placement in the same room.
+  for (const e of events.sort((a,b)=>a.t-b.t)) {
+    const item = scene.items?.find(i => i.id === e.item);
+    if (item && e.act === "put" && e.to?.world) props.set(e.item,{ ...item,at:e.to });
+    if (e.act === "take") props.delete(e.item);
   }
   return props;
 }

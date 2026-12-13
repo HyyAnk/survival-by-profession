@@ -44,6 +44,7 @@ import { compileSurvival } from "./compile/survival.mjs";
 import { resolveStageAmbience, planSceneMusicCues, planEpisodeMusicCues } from "./audio-score.mjs";
 import { planEmphasis } from "./compile/emphasis.mjs";
 import { paceSequence } from "./compile/pacing.mjs";
+import { anchorCut, frameThreshold, retryAnchor, storySet } from "./compile/story-anchor.mjs";
 import { directSequence } from "./compile/continuity.mjs";
 import { camGate } from "./cam-gate.mjs";
 import { hash32 } from "../../channel/atlas/kit/kit.mjs";
@@ -1576,7 +1577,7 @@ async function compileStage(scene, idx, keepOnly = false) {
   const doorIds = set.world.prefabs.filter((x) => x.type === "gym_double_doors").map((x) => x.id);
   // a building plan's scene at a door ("the gym doors"): that door AND the wall it stands in are the picture — a camera
   // on the corridor side keeps them, the dead behind it stay behind it (a camera that ends up behind that wall is still
-  // cut by the gate below: CAM_BLOCKED takes the wall out of keep, CAM_DOOR_FLOAT the door)
+  // inspected by the gate below, which can retry the sightline without losing the anchor)
   if (layout?.plan && layout.focusDoor) {
     const d = set.world.prefabs.find((x) => x.id === layout.focusDoor);
     const host = d && set.world.prefabs.find((x) => x.type === "wall_box" && (x.openings || []).length && x.size && x.pos
@@ -1598,14 +1599,17 @@ async function compileStage(scene, idx, keepOnly = false) {
       for (const k of ["on", "ots", "two"]) if (Array.isArray(sh.frame[k])) sh.frame[k] = sh.frame[k].filter((id) => keepS.includes(id));
     }
   }
+  const anchors = storySet(set.world,[...doorIds,...(entry?.storyAnchors ?? [])]);
   const cameraZones = [...set.zones.values()];
-  const camShots = directSequence(coverage, posAt, cameraZones).map(({ subjects, ...s }) => ({
+  const focusDoors=set.world.prefabs.filter(p=>p.type==="gym_double_doors");
+  const threshold=focusDoors.length===1 ? focusDoors[0] : null;
+  const camShots = directSequence(coverage, posAt, cameraZones).map(({ subjects, ...s }) => frameThreshold({
     ...s,
     t0: r3(s.t0),
     t1: r3(s.t1),
-    ...(s.frame?.vehicle ? {} : { cut: { room: roomsOf(subjects, s.t0, s.t1), ...(doorIds.length ? { keep: doorIds } : {}) } }),
+    ...(s.frame?.vehicle ? {} : { cut: anchorCut({ room: roomsOf(subjects, s.t0, s.t1) },anchors) }),
     subjects,
-  }));
+  },threshold,posAt));
   const accentS = camShots.filter((s) => s.move || s.beat).reduce((a, s) => a + s.t1 - s.t0, 0);
 
   // --- % SHOW motion graphics & live 3D screens ---
@@ -1777,6 +1781,7 @@ async function compileStage(scene, idx, keepOnly = false) {
         // a kept door whose wall this shot cuts: let it go with the wall (no frame floating in the room)
         const m = e.match(/camera shot (\d+) .*?door ([A-Za-z0-9_]+) is kept/);
         const sh = m && scenePlay.camera.shots[Number(m[1])];
+        if (sh && retryAnchor(sh,m[2],round)) { fixed++; continue; }
         if (sh?.cut?.keep?.includes(m[2])) {
           sh.cut.keep = sh.cut.keep.filter((k) => k !== m[2]);
           if (!sh.cut.keep.length) delete sh.cut.keep;
@@ -1789,6 +1794,7 @@ async function compileStage(scene, idx, keepOnly = false) {
         if (!m) continue;
         const sh = scenePlay.camera.shots[Number(m[1])];
         if (!sh) continue;
+        if (retryAnchor(sh,m[2],round)) { fixed++; continue; }
         sh.cut ||= {};
         if (Array.isArray(sh.cut.keep) && sh.cut.keep.includes(m[2])) {
           sh.cut.keep = sh.cut.keep.filter((k) => k !== m[2]);
