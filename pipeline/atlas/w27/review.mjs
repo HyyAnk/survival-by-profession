@@ -1,3 +1,4 @@
+import { settlements } from '../w32/settlements.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -84,7 +85,7 @@ export function writeReview(world, report) {
   const dir = path.join(BUILD_DIR, 'draft');
   fs.mkdirSync(dir, { recursive: true });
   for (const [name, data] of [
-    ['atlas-v3.draft', { ...world, status: 'draft', targetVersion: 3 }],
+    ['atlas-v3.draft', { ...world, settlements: settlements(world), status: 'draft', targetVersion: 3 }],
     ['review', report],
   ]) {
     const file = path.join(dir, name + '.json'),

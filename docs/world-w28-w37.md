@@ -11,3 +11,7 @@ Bản nháp tiếp nối [W19–W27](world-w19-w27.md). Giữ mã cảnh, gốc 
 ## W31 · Đầu đường
 
 Mỗi đầu đường trong năm cảnh được phân loại theo giao điểm thực trên đoạn thẳng, ranh giới cảnh và đích đến. Hai bãi quay xe ở Corrin và Wren có lề sỏi, đèn và hàng rào. Miller Lane mở vào sân nông trại, chừa lối giữa hai đoạn rào. Đường xuyên vùng có dải chuyển tiếp qua biên. Rãnh cỏ dọc lề là dải vật liệu, không mô phỏng dòng chảy.
+
+## W32 · Mạng dân cư
+
+Trường settlements của atlas-v3.draft.json lưu 23 nút tiếp cận gồm thị trấn, làng và xóm. Mỗi nút có tuyến đường, vai trò và đô thị cung ứng. Dùng mã V-westvale hoặc V-corrin với atlas-route.mjs và --mode car. Thử nghiệm kiểm tra đất khô tại tâm cùng bốn điểm cách 160 m, khoảng cách từ nút tới mạng xe và hành trình về đô thị. Nút quy hoạch chưa tương đương với một cảnh chi tiết.

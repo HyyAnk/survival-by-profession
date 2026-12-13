@@ -1,8 +1,10 @@
+import { settlements } from '../w32/settlements.mjs';
 import { place, route } from '../atlas-route.mjs';
 import { read } from '../draft/publish.mjs';
 import { loadAtlas } from '../lib.mjs';
 import { leg, distance } from './transit.mjs';
 const a = loadAtlas();
+const centres = new Map(settlements(a).map((p) => [p.id, p.at]));
 const gates = {
   P01: ['ALD_corrin_w23', 'P01-approach'],
   P15: ['BEL_westvale_w24', 'P15-lane'],
@@ -22,7 +24,7 @@ function access(id) {
     }
     return { at: line[0], line, road };
   }
-  const at = place(id)?.at ?? a.pois.find((p) => p.id === id)?.at;
+  const at = centres.get(id) ?? place(id)?.at ?? a.pois.find((p) => p.id === id)?.at;
   return at && { at, line: [at] };
 }
 const roads = new Map(a.roads.map((r) => [r.name, r.class]));
@@ -36,6 +38,11 @@ export function drive(from, to) {
   const a = access(from),
     b = access(to);
   if (!a || !b) throw Error('Unknown place ' + (!a ? from : to));
+  if (distance(a.at, b.at) < 1e-6 && (a.road || b.road))
+    return [
+      ...(a.road ? [leg('car', a.road, [...a.line].reverse(), 25)] : []),
+      ...(b.road ? [leg('car', b.road, b.line, 25)] : []),
+    ];
   const r = route(a.at.join(','), b.at.join(','), { withPath: true, withSegments: true });
   if (!r.path?.length || r.note) throw Error('No confirmed road access ' + from + ' / ' + to);
   const legs = [];
