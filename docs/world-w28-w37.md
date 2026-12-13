@@ -1,0 +1,9 @@
+# Greywater · Nông thôn và địa hình
+
+Bản nháp tiếp nối [W19–W27](world-w19-w27.md). Giữ mã cảnh, gốc tọa độ và địa danh cũ để các góc máy đã lưu mở đúng vị trí.
+
+## W28–W30 · Đất và rừng
+
+- W28 thay vùng cấm cây hình chữ nhật của cảnh nông thôn bằng kiểm tra theo đường, lô, ruộng, dải đất, công trình và nước. Bảng ô 64 m giới hạn số phép thử mỗi vị trí. Cảnh đô thị giữ cách loại trừ cũ.
+- W29 tính màu nền theo tọa độ Atlas cho lưới gần và cảnh xa, pha theo cao độ và sinh cảnh. Cỏ nền được thể hiện qua vật liệu.
+- W30 bổ sung cụm cây và bụi có khoảng trống, dùng vị trí cố định theo seed. Các ô gần tâm rộng 380 m. Bụi ngừng hiển thị từ khoảng 570 m, cây chuyển sang tán đơn giản từ khoảng 940 m tính theo tâm ô. Trong khung ban đầu trước khi bổ sung nhà và đường, Corrin có 24.710 cây và bụi, Westvale có 9.330. Đây là số vị trí đã lưu, không phải số cây thấy trong mỗi khung hình.

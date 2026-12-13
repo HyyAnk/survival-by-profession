@@ -30,6 +30,8 @@ const { bakeShade, packShade, shadeBoxes, shadeStamp } = await import(pathToFile
 const { bakeLandTrees, LAND_TREES_V } = await import(pathToFileURL(path.join(ROOT, 'channel/h3/engine/land-trees.js')));
 const { bakeLandRocks, LAND_ROCKS_V } = await import(pathToFileURL(path.join(ROOT, 'channel/h3/engine/land-rocks.js')));
 
+import {stands} from './countryside/stands.mjs';
+import {filterLand} from './countryside/clearance.mjs';
 const target = process.env.SBP_SHADE_STAGE || path.join(ROOT, 'channel/atlas/build');
 const LAYOUTS = path.join(target, 'layout'), OUT = path.join(target, 'terrain/shade');
 const args = process.argv.slice(2), all = args.includes('--all'), stale = args.includes('--stale');
@@ -53,8 +55,11 @@ for (const name of names) {
   const ero = erosionCrop(EROSION, [O[0] + fb[0] / 1000 - 0.2, O[1] + fb[1] / 1000 - 0.2, O[0] + fb[2] / 1000 + 0.2, O[1] + fb[3] / 1000 + 0.2]);
   const T = createTerrain(t.layers, { seed: t.seed, W: t.region_km?.[0], H: t.region_km?.[1], urban: t.urban, erosion: ero });
   const height = (x, z) => T.heightAt(O[0] + x / 1000, O[1] + z / 1000);
-  const B = { ...bakeShade({ height, ...boxes }), erosion: ero, trees: bakeLandTrees({ T, O, seed: t.seed, keepOut: [L.size_m[0] / 2 + 400, L.size_m[1] / 2 + 400], size: L.size_m }),
-    rocks: bakeLandRocks({ T, O, seed: t.seed, keepOut: [L.size_m[0] / 2 + 400, L.size_m[1] / 2 + 400], size: L.size_m }) };   // + crags / boulders (land-rocks.js)   // the layout + 400 m: the city's own trees   // + the countryside's trees (land-trees.js)
+  const options = { T, O, seed: t.seed, size: L.size_m, keepOut: L.countryside ? [0, 0] : L.size_m.map(v => v / 2 + 400) };
+  const trees = bakeLandTrees(options), rocks = bakeLandRocks(options);
+  const B = { ...bakeShade({ height, ...boxes }), erosion: ero,
+    trees: L.countryside ? stands(L,T,filterLand(L,T,trees,4)) : trees,
+    rocks: L.countryside ? filterLand(L,T,rocks,7) : rocks };
   const { meta, bytes } = packShade(B, { ...stamp, layout: name, baked: new Date().toISOString() });
   fs.writeFileSync(path.join(OUT, `${name}${NOERO ? '.noero' : ''}.bin`), bytes);
   fs.writeFileSync(metaFile, JSON.stringify(meta, null, 1));

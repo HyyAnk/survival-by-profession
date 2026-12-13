@@ -22,6 +22,8 @@ import { buildStreets } from "./city-streets.js";
 import { createBridgeKit, NAMED_ID } from "./city-bridge-kit.js";
 import { createTunnels } from "./city-tunnels.js";
 import { createTerrainShade, shadeBoxes, shadeStamp, unpackShade } from "./terrain-shade.js";
+import { woodland } from "./land-woodland.js";
+import { habitatMask, surveyTint } from "./land-regions.js";
 import { buildHorizon, FAR_CLASS, gridMesh } from "./land-horizon.js";
 import { groundInstances } from "./land-relief.js";
 import { buildLandTrees } from "./land-trees.js";
@@ -293,6 +295,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   {
     const step = 8, nx = Math.ceil((inner[2] - inner[0]) / step), nz = Math.ceil((inner[3] - inner[1]) / step);
     const pos = [], col = [], idx = [], c = new THREE.Color(), wetL = [];
+    const masks = new Uint8Array((nx+1)*(nz+1)*4), stands = layout.countryside && woodland(terr.seed);
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       const x = inner[0] + i * step, z = inner[1] + j * step, y = heightAt(x, z) + OFF.base;
       seen(y); pos.push(x, y, z);
@@ -301,6 +304,11 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
       // inside the layout: paving; in the margin: what the land is (more city, sand, grass) so it meets the horizon ring
       const inBox = !layout.countryside && Math.abs(x) <= W / 2 && Math.abs(z) <= D / 2, cl = T ? T.classAt(...km(x, z), y) : "urban";
       c.set(w && y - OFF.base < w.level - 0.05 ? colors.bed : cl === "beach" ? FAR_CLASS.beach : inBox || cl === "urban" ? colors.base : FAR_CLASS[cl] || colors.base);
+      if (stands && !w) {
+        const tint = surveyTint(cl, ...km(x,z), y-OFF.base, stands);
+        if (tint) c.setRGB(...tint);
+        masks.set(habitatMask(cl), (j*(nx+1)+i)*4);
+      }
       col.push(c.r, c.g, c.b);
     }
     // the sea takes no ink (its far edge against the sky): any edge under it would draw a line through the water, so the
@@ -320,7 +328,8 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
       }
     }
     const baseMesh = gridMesh(pos, col, idx, toon("#ffffff~land", true), "ground:base");
-    baseMesh.geometry.setAttribute("habitat", new THREE.BufferAttribute(new Uint8Array(pos.length / 3 * 4), 4));
+    baseMesh.geometry.setAttribute("habitat", new THREE.BufferAttribute(masks, 4));
+    if (stands) { baseMesh.userData.inkMask = "land"; noInk.push(baseMesh); }
     group.add(baseMesh);
   }
   for (const { line, width, color, lift } of layout.landStrips || []) ribbon(line, width / 2, lift, color, heightAt);
@@ -697,7 +706,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   if (terrainShade && T) {
     // the baked file when it matches this layout (tBaked, above); else the horizon is worked out now (~2 s) without the
     // far land's fine normals
-    shade = createTerrainShade({ origin: O, height: raw, city: [W, D], ...shadeBoxes(layout, horizon || {}), detail: null, baked: tBaked });
+    shade = createTerrainShade({ origin: O, height: raw, city: [W, D], countryside: layout.countryside, ...shadeBoxes(layout, horizon || {}), detail: null, baked: tBaked });
     shade.patch(toon("#ffffff~land", true), { rock: true });
     group.traverse((o) => { if (o.isMesh && /^ground:(base|horizon)/.test(o.name)) shade.track(o); });
     // the water takes the land's shadows too (a valley lake at dusk goes dark with the land round it; its sheen and
@@ -708,8 +717,8 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   }
   // the countryside's trees (land-trees.js, 2026-12-10): baked into the terrain file; instanced crowns, ink-free like the land
   if (landTrees && tBaked?.trees?.n) {
-    const LT = buildLandTrees({ trees: groundInstances(tBaked.trees, surface, 0.3), toon, habitat: { origin: O, field } });
-    group.add(LT.group); for (const m of LT.group.children) noInk.push(m);
+    const LT = buildLandTrees({ trees: groundInstances(tBaked.trees, surface, 0.3), toon, survey: !!layout.countryside, habitat: { origin: O, field } });
+    group.add(LT.group); LT.group.traverse(m => { if (m.isMesh) noInk.push(m); });
     stats.landTrees = LT.stats;
   }
   // crags on the steep faces, boulders up high, rock through the snow (land-rocks.js, 2026-12-10), from the same file

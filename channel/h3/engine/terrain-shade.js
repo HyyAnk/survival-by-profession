@@ -239,10 +239,15 @@ float tsFar = 0.0; vec3 tsNL = vec3(0.0, 1.0, 0.0);
   tsNL = normalize(mix(normalize(mat3(uTsL) * vTsN), tsFar > 0.0 ? tsDetailN(pl) : vec3(0.0, 1.0, 0.0), tsFar));
   tsNL = normalize(mix(tsNL, normalize(mat3(uTsL) * vTsN), 0.68 * smoothstep(620.0, 1400.0, pl.y)));
   vec2 inC = abs(pl.xz) - uTsCity.xy;                           // the layout box: never rock in town
-  float outC = smoothstep(0.0, uTsCity.z, max(inC.x, inC.y));
+  float outC = uTsCity.w > 0.5 ? 1.0 : smoothstep(0.0, uTsCity.z, max(inC.x, inC.y));
   ${GROUND_DETAIL}
   float steep = smoothstep(uTsSteep.x, uTsSteep.y, 1.0 - tsNL.y) * outC * uTsOn;
   float alpine = smoothstep(620.0, 1180.0, pl.y) * outC * uTsOn;
+  if (uTsCity.w > 0.5) {
+    float edge = tsNoise((pl.xz+uCloudOrigin)/56.0);
+    alpine = smoothstep(1010.0, 1490.0, pl.y+145.0*(edge-0.5))*uTsOn;
+    steep *= 0.42 + 0.42*edge;
+  }
   if (steep + alpine > 0.0) {
     vec3 stone = tsRock(pl, length(vViewPosition));
     vec2 alpineXZ = pl.xz + uCloudOrigin;
@@ -252,6 +257,7 @@ float tsFar = 0.0; vec3 tsNL = vec3(0.0, 1.0, 0.0);
     float face = clamp(dot(tsNL, normalize(vec3(-0.7, 0.5, 0.45))), -1.0, 1.0);
     vec3 scree = mix(vec3(0.105, 0.115, 0.14), vec3(0.315, 0.295, 0.26), stratum * 0.68 + ledge * 0.32);
     scree *= 0.73 + 0.53 * face + 0.12 * ledge;
+    if (uTsCity.w > 0.5) stone = mix(stone,scree,0.77);
     vec3 cap = mix(scree, vec3(0.83, 0.9, 0.98) * (0.77 + 0.28 * face), snow * smoothstep(0.60, 0.86, tsNL.y));
     diffuseColor.rgb = mix(mix(diffuseColor.rgb, stone, steep), cap, alpine);
   }
@@ -267,7 +273,7 @@ if (tsFar > 0.0) normal = normalize(mix(normal, normalize((viewMatrix * vec4(tsN
  * createTerrainShade({ height, near, far, city, reach }) → { uniforms, patch(mat, { rock }), track(mesh), stats }
  * height(x, z) = the bare land in layout metres (no stage levelling: a 160 m patch never shades a valley).
  */
-export function createTerrainShade({ origin, height, near = null, far, detail = null, baked = null, city = [0, 0], reach = 26000, soft = 0.035, ao = 0.55 }) {
+export function createTerrainShade({ origin, height, near = null, far, detail = null, baked = null, city = [0, 0], countryside = false, reach = 26000, soft = 0.035, ao = 0.55 }) {
   // a baked file (pipeline/atlas/terrain-shade-build.mjs) when there is one; else the horizon now (~2 s) and the fine
   // normals only when asked (`detail`, ~5-15 s: the far land's 50 m lattice is filled point by point)
   const B = baked || bakeShade({ height, near, far, detail, reach });
@@ -287,7 +293,7 @@ export function createTerrainShade({ origin, height, near = null, far, detail = 
     uTsEnc: { value: new THREE.Vector2(TS_ENC[0], TS_ENC[1]) },
     uTsL: { value: new THREE.Matrix4() }, uTsOn: { value: 1 }, uTsSoft: { value: soft }, uTsAO: { value: ao },
     uTsRockLo: { value: new THREE.Color("#6d655d") }, uTsRockHi: { value: new THREE.Color("#a39a8c") },
-    uTsCity: { value: new THREE.Vector4(city[0] / 2, city[1] / 2, 60, 0) }, uTsSteep: { value: new THREE.Vector2(0.15, 0.25) },
+    uTsCity: { value: new THREE.Vector4(city[0] / 2, city[1] / 2, 60, +countryside) }, uTsSteep: { value: new THREE.Vector2(0.15, 0.25) },
     uTsD: { value: dT || fT[0] }, uTsHasD: { value: dT ? 1 : 0 },
     uTsDG: { value: new THREE.Vector4(dN?.x0 ?? 0, dN?.z0 ?? 0, dN?.step ?? 1, 0) }, uTsDS: { value: new THREE.Vector2(dN?.nx ?? 1, dN?.nz ?? 1) },
   };

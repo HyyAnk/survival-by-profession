@@ -14,6 +14,17 @@ const palette = {
   dune: [0.63, 0.51, 0.286],
 };
 
+export function habitatMask(cls) {
+  return [+(cls === "marsh"), +(cls === "farm"), +(cls === "hills"), +(cls === "land" || cls === "forest")];
+}
+export function surveyTint(cls,x,z,h,field) {
+  if ((cls==="land"||cls==="rock") && h>620) {
+    const blendRock=ramp(895,1310,h+180*(field(x*2,z*2)-0.5));
+    return blend(blend([0.12,0.21,0.075],[0.34,0.38,0.154],field(x*3,z*3)),[0.266,0.246,0.224],blendRock);
+  }
+  return regionalGround(cls,x,z,h,field);
+}
+
 export function regionalGround(cls, x, z, h, field) {
   if (!["land", "marsh", "farm", "hills", "beach", "forest"].includes(cls)) return null;
   const f = field(x, z);
@@ -97,6 +108,10 @@ export const GROUND_DETAIL = /* glsl */ `
     float n = lcNoise(p/205.0) * 0.61 + lcNoise(p/63.0) * 0.39;
     float visible = 1.0 - smoothstep(3800.0, 13000.0, length(vViewPosition));
     vec3 ground = diffuseColor.rgb * (0.79 + 0.39 * n);
+    if (uTsCity.w > 0.5) {
+      float tuft = lcNoise(p*0.58) * 0.5 + lcNoise(p*0.083)*0.5;
+      ground *= 1.0 + (tuft-0.5)*0.42*(1.0-smoothstep(55.0,420.0,length(vViewPosition)));
+    }
     if (vHabitat.x > 0.01) {
       float tidal = lcNoise(p/643.0 + 0.17*n);
       float channel = abs(tidal - 0.51);

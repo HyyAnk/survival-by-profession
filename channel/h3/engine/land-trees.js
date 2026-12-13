@@ -18,7 +18,7 @@ import * as THREE from "../vendor/three.module.js";
 import { createNoise2D } from "../../atlas/vendor/simplex-noise.js";
 
 export const LAND_TREES_V = 3;
-export const KIND = { broad: 0, conifer: 1, groveBroad: 2, groveConifer: 3, willow: 4 };
+export const KIND = { broad: 0, conifer: 1, groveBroad: 2, groveConifer: 3, willow: 4, scrub: 5 };
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function mulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -117,7 +117,8 @@ export function bakeLandTrees({ T, O, seed = 7, near = 8000, far = 16000, cellNe
 }
 
 // ---------- three.js ----------
-const LEAF = {   // per kind: base colours (toon), picked by the tone byte
+const LEAF = {
+  [KIND.scrub]: ["#648340","#789342","#98a252","#495f39"],   // per kind: base colours (toon), picked by the tone byte
   [KIND.broad]: ["#5c7d43", "#678b4a", "#52733f", "#728f4c", "#5f8550"],
   [KIND.conifer]: ["#3e5b40", "#46644a", "#3a553d", "#4b6847"],
   [KIND.groveBroad]: ["#587a42", "#62844a", "#4f703e", "#6a8a4b"],
@@ -147,13 +148,14 @@ const cone = (r, hgt, x, y, z, seg = 6) => { const g = new THREE.ConeGeometry(r,
 const trunk = (r, hgt) => { const g = new THREE.CylinderGeometry(r * 0.7, r, hgt, 4, 1, true); g.translate(0, hgt / 2, 0); return g; };
 
 /** Instanced crowns for baked land trees. `toon(hex, vc)` = the city's toon material factory (shared, terrain-shaded). */
-export function buildLandTrees({ trees, toon, chunk = 2000, habitat = null }) {
+export function buildLandTrees({ trees, toon, chunk = 2000, habitat = null, survey = false }) {
   const group = new THREE.Group(); group.name = "ground:landTrees";
   if (!trees?.n) return { group, stats: { trees: 0 } };
   // unit shapes (crown radius 1): single trees stand on a trunk; groves are 3–4 overlapping low domes / cones
   // A low flanking crown and a shaded skirt use the same draw call as the parent tree.
   const understory = habitat ? [{ g: ball(0.52, 0.81, -0.78, 0.13, 0.36, 5, 2, true), rgb: [0.52, 0.63, 0.43] }] : [];
   const shapes = {
+    [KIND.scrub]: () => mergeParts([{g:ball(.87,.68,0,.26,0,6,3),rgb:LEAF_W},{g:ball(.53,.8,.62,.16,.3,5,3),rgb:SHADE}]),
     [KIND.broad]: () => mergeParts([{ g: trunk(0.12, 1.1), rgb: TRUNK }, { g: ball(1, 0.95, 0, 1.75, 0, habitat ? 5 : 6, 4), rgb: LEAF_W }, { g: ball(habitat ? 0.76 : 0.6, 0.9, habitat ? 0.6 : 0.45, 1.45, 0.3, 5, 3), rgb: SHADE }, ...understory]),
     [KIND.willow]: () => mergeParts([{ g: trunk(0.12, 0.8), rgb: TRUNK }, { g: ball(1.1, 0.7, 0, 1.25, 0), rgb: LEAF_W }]),
     [KIND.conifer]: () => mergeParts([{ g: trunk(0.1, 0.6), rgb: TRUNK }, { g: cone(1, 2.3, 0, 0.5, 0), rgb: LEAF_W }, { g: cone(0.72, 1.7, 0, 1.6, 0), rgb: SHADE }, ...understory]),
@@ -174,7 +176,8 @@ export function buildLandTrees({ trees, toon, chunk = 2000, habitat = null }) {
   const buckets = new Map();   // kind|chunk → [index]
   const { pos, attr } = trees;
   for (let i = 0; i < trees.n; i++) {
-    const k = `${attr[i * 4]}|${Math.floor(pos[i * 3] / chunk)}|${Math.floor(pos[i * 3 + 2] / chunk)}`;
+    const cell = survey && Math.max(Math.abs(pos[i*3]),Math.abs(pos[i*3+2])) < 2300 ? 380 : chunk;
+    const k = [attr[i*4], Math.floor(pos[i*3]/cell),Math.floor(pos[i*3+2]/cell),cell].join("|");
     (buckets.get(k) || buckets.set(k, []).get(k)).push(i);
   }
   const geos = {}, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
@@ -203,7 +206,21 @@ export function buildLandTrees({ trees, toon, chunk = 2000, habitat = null }) {
     im.computeBoundingSphere(); im.name = `ground:landTrees:${key}`;
     im.castShadow = false; im.receiveShadow = true;
     im.userData.inkMask = "land";
-    group.add(im);
+    if (survey && key.endsWith("|380")) {
+      const lod = new THREE.LOD();
+      lod.position.copy(im.boundingSphere.center);
+      im.position.copy(lod.position).negate();
+      lod.addLevel(im,0);
+      if (kind===KIND.scrub) lod.addLevel(new THREE.Group(),570,.12);
+      else {
+        const small = kind===KIND.conifer ? cone(1,3.25,0,.16,0,5) : ball(1.08,.94,0,1.6,0,5,3);
+        const proxy = new THREE.InstancedMesh(mergeParts([{g:small,rgb:LEAF_W}]),mat,idx.length);
+        proxy.instanceMatrix=im.instanceMatrix; proxy.instanceColor=im.instanceColor;
+        proxy.position.copy(im.position); proxy.userData.inkMask="land"; proxy.name=im.name+":far";
+        lod.addLevel(proxy,940,.1);
+      }
+      group.add(lod);
+    } else group.add(im);
     tris += idx.length * (geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3);
   }
   return { group, stats: { trees: trees.n, meshes: buckets.size, tris } };

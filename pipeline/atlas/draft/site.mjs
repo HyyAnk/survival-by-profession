@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { cut } from './cut.mjs';
 import { bakeStreets } from '../../../channel/h3/engine/city-streets.js';
 export function site(world, area, box, wave) {
@@ -32,6 +33,9 @@ export function site(world, area, box, wave) {
     l.place.push({ m, at, rot, p: { seed: l.place.length + 23, ...p }, ...(name ? { name } : {}) });
   }
   function finish() {
+    l.terrain.layers.coverKey = createHash('sha256')
+      .update(JSON.stringify([30, l.roads, l.place, l.fields, l.landStrips]))
+      .digest('hex');
     l.streets = bakeStreets(l);
     for (const p of l.place) {
       const counts = p.prop ? l.stats.props : l.stats.models;

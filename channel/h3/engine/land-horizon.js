@@ -2,7 +2,7 @@ import * as THREE from "../vendor/three.module.js";
 import { WATER_LOOK } from "./land-water.js";
 import { shoreline } from "./land-shore.js";
 import { FAR_STEP, mountainRelief, ringSurface } from "./land-relief.js";
-import { regionalGround, lakeWoods } from "./land-regions.js";
+import { regionalGround, lakeWoods, habitatMask, surveyTint } from "./land-regions.js";
 import { coastalCliffs } from "./land-cliffs.js";
 import { woodland } from "./land-woodland.js";
 import { buildLandTrees } from "./land-trees.js";
@@ -99,8 +99,8 @@ export function buildHorizon({
           pos.push(x, sea ? 0 : inland ? w.level - 1.5 : Math.max(y + drop, 1), z);
           const cls = sea || inland ? null : T.classAt(...km(x, z), h);
           c.set(cls ? FAR_CLASS[cls] || FAR_CLASS.land : colors.water);
-          masks.push(+(cls === "marsh"), +(cls === "farm"), +(cls === "hills"), +(cls === "land" || cls === "forest"));
-          const tint = cls && (landTrees || cls !== "forest") ? regionalGround(cls, ...km(x, z), h, field) : null;
+          masks.push(...habitatMask(cls));
+          const tint = cls && (landTrees || cls !== "forest") ? (layout.countryside ? surveyTint : regionalGround)(cls, ...km(x, z), h, field) : null;
           if (tint) c.setRGB(...tint);
           col.push(c.r, c.g, c.b);
         }
