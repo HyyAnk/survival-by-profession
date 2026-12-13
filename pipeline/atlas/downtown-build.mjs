@@ -12,9 +12,10 @@ import { furnish, name as w14 } from './w14/streetscape.mjs';
 import { finishStreets, name as w15 } from './w15/finish.mjs';
 import { expand, downtown as w16, harbor, harborBase } from './w16/bellhaven.mjs';
 import { network } from './w16/network.mjs';
-import { baselines, regionalOutputs } from './w17/release.mjs';
+import * as w17 from './w17/release.mjs';
+import * as w18 from './w18/release.mjs';
 
-const current = 'W17';
+const current = 'W18';
 
 const started = Date.now();
 function log(level, step, message) {
@@ -60,7 +61,7 @@ function prepare(stage, { layout, name, shadeBase }) {
     meta.size_m.join() !== layout.size_m.join() ||
     meta.origin_km.join() !== layout.frame.origin_km.join()
   )
-    throw Error('Mismatched terrain shade');
+    throw Error('Mismatched terrain shade for ' + shadeBase);
   fs.writeFileSync(staged('terrain/shade/' + name + '.json'), JSON.stringify({ ...meta, layout: name }));
   execFileSync(process.execPath, ['pipeline/atlas/far-city-build.mjs', name, '--stage-dir', stage], {
     cwd: ROOT,
@@ -88,15 +89,36 @@ function publish(outputs, verify) {
   }
 }
 
+function regionalOutputs(region, world, protectedIds) {
+  const plans = new Map();
+  return region.baselines.map((shadeBase) => {
+    const area = shadeBase.slice(0, -3),
+      city = area.slice(0, 3);
+    if (!plans.has(city)) plans.set(city, region.network(city, world, read(build('streets', city + '.json'))));
+    const layout = region.developArea(read(layoutFile(shadeBase)), area, plans.get(city), protectedIds);
+    return { layout, name: area + '_' + layout.trial.phase.toLowerCase(), shadeBase };
+  });
+}
+
 function run(release) {
-  const name = release === current ? w16 : release;
-  const extra = release === current ? baselines : [];
+  const regions = release === current ? [w17, w18] : release === 'W17' ? [w17] : [];
+  const name = regions.length ? w16 : release;
+  const extra = regions.flatMap((r) => r.baselines);
   for (const id of extra) {
     if (!fs.existsSync(layoutFile(id))) throw Error('Missing W5 input ' + id);
-    if (['bin', 'json'].some((ext) => !fs.existsSync(build('terrain/shade', id + '.' + ext)))) {
-      log('STEP', 'terrain', 'Baking missing terrain shade for ' + id);
-      execFileSync(process.execPath, ['pipeline/atlas/terrain-shade-build.mjs', id], { cwd: ROOT, encoding: 'utf8' });
-    }
+  }
+  // Reuse the terrain baker's stamp check. A crop may have moved without
+  // changing its layout name. Missing binaries always need an unconditional bake.
+  if (extra.length) {
+    log('STEP', 'terrain', 'Checking ' + extra.length + ' regional terrain caches');
+    const missing = extra.filter((id) => !fs.existsSync(build('terrain/shade', id + '.bin')));
+    const bake = (args) =>
+      execFileSync(process.execPath, ['pipeline/atlas/terrain-shade-build.mjs', ...args], {
+        cwd: ROOT,
+        encoding: 'utf8',
+      });
+    if (missing.length) bake(missing);
+    bake(['--stale', ...extra]);
   }
   const inputs = [
     'atlas.json',
@@ -158,15 +180,7 @@ function run(release) {
         plan.routes.length +
         ' routes',
     );
-    if (release === current)
-      outputs.push(
-        ...regionalOutputs(
-          world,
-          protectedIds,
-          (id) => read(layoutFile(id)),
-          (city) => read(build('streets', city + '.json')),
-        ),
-      );
+    for (const region of regions) outputs.push(...regionalOutputs(region, world, protectedIds));
     for (const o of outputs)
       log('INFO', o.name, o.layout.trial.frontages + ' frontages · ' + o.layout.trial.streetProps + ' street props');
   }
@@ -187,7 +201,7 @@ function run(release) {
   log('STEP', '3/3', publish(outputs, verify) + ' · ' + outputs.map((o) => o.name).join(' + '));
 }
 export function buildDowntown(name = current) {
-  if (![w12, w13, w14, w15, w16, current].includes(name)) throw Error('Unsupported downtown release ' + name);
+  if (![w12, w13, w14, w15, w16, 'W17', current].includes(name)) throw Error('Unsupported downtown release ' + name);
   log('INFO', 'start', name + ' · W5 sources · 1 worker');
   try {
     run(name);

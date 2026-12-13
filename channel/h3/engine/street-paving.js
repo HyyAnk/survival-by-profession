@@ -19,6 +19,24 @@ export function treeGrates(place, quad, frames, slots, height) {
   }
 }
 
+// Stagger stone joints on the planting strip only. The walking band stays
+// smooth and contrast fades at distances where a joint is smaller than a pixel.
+function pavingJoints(surface) {
+  const module = {
+    alpine: [0.55, 0.32],
+    terracotta: [0.3, 0.15],
+    coastal: [0.6, 0.3],
+    forest: [0.42, 0.21],
+  }[surface];
+  if (!module) return '';
+  return `
+      vec2 stone=vec2(s,d)/${vec(module)};
+      stone.x+=0.5*mod(floor(stone.y),2.0);
+      vec2 joint=min(fract(stone),1.0-fract(stone))*${vec(module)};
+      float footprint=max(aa,fwidth(s));
+      float gap=1.0-smoothstep(0.004,0.012+footprint,min(joint.x,joint.y));
+      if(d<band.x)tone*=1.0-0.32*gap*(1.0-smoothstep(0.02,0.08,footprint));`;
+}
 function pavingSection(road, crossing) {
   const q = road.section;
   const profile = (side) => {
@@ -28,6 +46,10 @@ function pavingSection(road, crossing) {
   const h = widthAt(road, 0).half;
   const inlay =
     {
+      alpine: 'vec3(0.55,0.59,0.65)',
+      terracotta: 'vec3(0.84,0.48,0.32)',
+      coastal: 'vec3(0.43,0.71,0.69)',
+      forest: 'vec3(0.49,0.61,0.44)',
       works: 'vec3(0.82,0.60,0.31)',
       quay: 'vec3(0.46,0.70,0.71)',
       station: 'vec3(0.76,0.53,0.41)',
@@ -44,6 +66,7 @@ function pavingSection(road, crossing) {
       vec2 band = u < 0.0 ? ${profile(-1)} : ${profile(1)};
       float border = min(abs(d-band.x),abs(d-band.y));
       vec3 tone = d < band.x ? ${inlay} : (d > band.y ? vec3(1.02,0.88,0.75) : vec3(1.03));
+      ${pavingJoints(q.surface)}
       tone *= mix(0.45,1.0,smoothstep(0.035-aa,0.05+aa,border));
       float fade = smoothstep(0.0,2.0,abs(s) - (${num(crossing)})) * smoothstep(0.0,6.0,endAt-abs(s));
       diffuseColor.rgb *= mix(vec3(1.0),tone,fade);

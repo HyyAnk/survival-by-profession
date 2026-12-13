@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { ATLAS_DIR } from '../lib.mjs';
 import { createCity } from '../../../channel/h3/engine/city.js';
 
-export async function checkEntrances(l) {
+async function prepareCity(l) {
   const LIB = {};
   for (const id of new Set([...l.place.map((p) => p.m), 'bridge_kit']))
     LIB[id] = await import(pathToFileURL(path.join(ATLAS_DIR, 'kit/models', id + '.mjs')).href);
@@ -21,9 +21,24 @@ export async function checkEntrances(l) {
   });
   city.prepare();
   assert.deepEqual(city.stats.missing, {});
+  return city;
+}
+
+// A model's full bounds may include an awning beyond its W5 parcel. Compare
+// the exact building indices omitted by H3, never just the number of omissions.
+function missingBuildings(l, city) {
+  const present = new Set(city.anchors.map((a) => a.placeIdx));
+  return l.place.flatMap((p, i) => (!p.prop && !present.has(i) ? [i] : []));
+}
+export async function checkEntrances(l, baseline) {
+  const city = await prepareCity(l);
+  if (baseline) {
+    const old = await prepareCity(baseline);
+    assert.equal(city.stats.offStreet.place, old.stats.offStreet.place);
+    assert.deepEqual(missingBuildings(l, city), missingBuildings(baseline, old));
+  } else assert.equal(city.stats.offStreet.place, 0);
   const doors = city.anchors.filter((a) => a.name === 'entrance' && l.place[a.placeIdx]?.frontage);
   assert.equal(doors.length, l.trial.frontages);
-  assert.equal(city.stats.offStreet.place, 0);
   const blocked = [];
   for (const a of doors) {
     const p = l.place[a.placeIdx],

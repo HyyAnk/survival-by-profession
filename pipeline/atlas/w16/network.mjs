@@ -32,6 +32,17 @@ export function journey(from, to, expected) {
     throw Error('Atlas route changed: ' + from + ' → ' + to + ' ' + (error || note || km));
   return { from, to, km, roads, path };
 }
+export function districtAxes(atlas, city, roads, selected) {
+  return atlas.cities
+    .find((c) => c.id === city)
+    .districts.map(({ code, poly }) => {
+      const at = centroid(poly),
+        { id } = nearest(roads, at);
+      if (!selected.has(id)) selected.set(id, 'district');
+      return { code, at, id };
+    });
+}
+
 export function network(atlas, streets) {
   const roads = streets.roads.filter((r) => r.cls === 'arterial' && !r.closed && r.line.length > 1);
   const selected = new Map();
@@ -40,14 +51,7 @@ export function network(atlas, streets) {
     if (!r) throw Error('Missing Bellhaven arterial S' + n);
     selected.set(r.id, trunk.includes(n) ? 'trunk' : 'link');
   }
-  const districts = atlas.cities
-    .find((c) => c.id === 'BEL')
-    .districts.map(({ code, poly }) => {
-      const at = centroid(poly),
-        { id } = nearest(roads, at);
-      if (!selected.has(id)) selected.set(id, 'district');
-      return { code, at, id };
-    });
+  const districts = districtAxes(atlas, 'BEL', roads, selected);
   const bridge = atlas.features.find((f) => f.id === 'F-baybridge').line.at(-1);
   const routes = checks.map((args) => journey(...args));
   routes.push(

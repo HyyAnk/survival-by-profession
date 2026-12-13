@@ -14,6 +14,7 @@ const panes = new Set(['shop glass', 'sidelight', 'overlight', 'portal glass', '
 const colors = {
   brick: '#b87356',
   slate: '#88a3a4',
+  granite: '#b4a99e',
   limestone: '#e4d9c4',
   plinth: '#918577',
   pane: '#6394ac',
@@ -78,7 +79,7 @@ outgoingLight += vec3(1.0,0.52,0.20) * uStreetPower * lamp * ${door ? '0.86' : b
 
 export function streetMaterial(kind, color, gradientMap, lighting) {
   const clear = kind === 'clear',
-    stone = ['brick', 'limestone', 'slate', 'plinth'].includes(kind);
+    stone = ['brick', 'limestone', 'slate', 'granite', 'plinth'].includes(kind);
   const mat = new THREE.MeshToonMaterial({ color, gradientMap, transparent: clear, depthWrite: !clear });
   mat.customProgramCacheKey = () => 'street:' + kind;
   mat.onBeforeCompile = (sh) => {

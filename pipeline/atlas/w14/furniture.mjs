@@ -30,7 +30,7 @@ export function footprints(p, city = 'BEL') {
 
 export function avenueTree(seed, kind, city = 'BEL') {
   // Lift the lowest branch above a person's head, including on small seed variants.
-  const p = { piece: 'tree', kind, seed, scale: 1, form: seed % 2 };
+  const p = { piece: 'tree', kind, seed, scale: 1, form: kind === 'conifer' ? 3 : seed % 2 };
   const leaves = model(p, city).parts.filter((o) => o.mat.startsWith('leaf') || o.mat.startsWith('blossom'));
   const low = Math.min(...leaves.flatMap((o) => o.tris.map((v) => v[1])));
   // Narrow verges cannot accommodate an oversized crown just to raise its lowest branch.
