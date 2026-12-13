@@ -45,7 +45,27 @@ function pavingSection(road, crossing) {
   }`;
 }
 
-export function decorateWalks(mat, roads, ramps) {
+// Small warm-set pavers around the street furniture on the local block.
+function localPaving(q) {
+  return `{
+    vec2 delta = vStreetXZ - ${vec(q.origin)};
+    vec2 axis = ${vec(q.axis)};
+    float s = dot(delta, axis);
+    float d = abs(dot(delta,vec2(-axis.y,axis.x))) - ${num(q.half)};
+    if (abs(s)>12.0 && abs(s)<${num(q.extent)} && d>=0.0 && d<${num(q.walk)}) {
+      float fade = smoothstep(12.0,16.0,abs(s)) * smoothstep(0.0,5.0,${num(q.extent)}-abs(s));
+      vec2 uv = vec2(s*2.5,d*5.0);
+      uv.x += mod(floor(uv.y),2.0)*0.5;
+      vec2 edge = min(fract(uv),1.0-fract(uv));
+      float joint = smoothstep(0.0,0.05,min(edge.x,edge.y));
+      vec3 brick = vec3(0.89,0.61,0.48)*mix(0.72,1.0,joint);
+      vec3 tone = d < ${num(q.furniture)} ? brick : vec3(1.04,0.97,0.88);
+      diffuseColor.rgb *= mix(vec3(1.0),tone,fade);
+    }
+  }`;
+}
+
+export function decorateWalks(mat, roads, ramps, local) {
   const sections = roads.filter((r) => r.section && walkProfile(r.section.walk, 1));
   if (!sections.length) return;
   const bands = [],
@@ -56,6 +76,7 @@ export function decorateWalks(mat, roads, ramps) {
     if (!cross) continue;
     bands.push(pavingSection(r, widthAt(cross, 0).maxEdge));
   }
+  if (local) bands.push(localPaving(local));
   // Match the actual dropped kerbs, including the slight skew of the junction.
   for (const ramp of ramps) {
     warnings.push(`{

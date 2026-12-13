@@ -18,6 +18,7 @@
  * Layers ≥ 30 mm apart except where a slope's triangulation can't differ (narrow strips sampled on the same line).
  */
 import { sectionCentre, sectionRibbon, sectionMarks, medianPolys, widthAt } from "./street-section.js";
+import { junctionPlates, pickupKerbs } from "./street-wayfinding.js";
 import { addGuidance, turnArrows } from "./street-guidance.js";
 import { decorateWalks, treeGrates } from "./street-paving.js";
 import * as THREE from "../vendor/three.module.js";
@@ -341,6 +342,8 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
 
   // dropped kerbs: where a crossing meets the kerb the pavement ramps down to RAMP_LOW over RAMP_IN (flanks RAMP_FLANK)
   const RAMP_IN = 1.5, RAMP_FLANK = 0.55, RAMP_LOW = 0.02, RG = 10;
+  const realm = layout.streetscape;
+  const localNode = (j) => realm && Math.hypot(j.p[0]-realm.local.origin[0], j.p[1]-realm.local.origin[1]) < 0.1;
   const ramps = [], rampGrid = new Map();
   for (const A of arms) {
     const r = A.r; if (r.cls === "lane" || r.cls === "freeway" || !r.walk) continue;
@@ -348,7 +351,7 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
     for (const sg of [-1, 1]) {
       const n = [F.n[0] * sg, F.n[1] * sg], h = halfAt(r, A.s), c = [F.p[0] + n[0] * h, F.p[1] + n[1] * h];
       if (!onWalk(c[0] + n[0] * 0.6, c[1] + n[1] * 0.6)) continue;
-      const profiled = r.section && typeof r.section.walk === "object" && Math.abs(A.s - centres.get(r)) < 0.01;
+      const profiled = localNode(A.j) || (r.section && typeof r.section.walk === "object" && Math.abs(A.s - centres.get(r)) < 0.01);
       const R = { c, t, n, hw: 1.5, profiled }; ramps.push(R);
       const k = `${Math.floor(c[0] / RG)},${Math.floor(c[1] / RG)}`; if (!rampGrid.has(k)) rampGrid.set(k, []); rampGrid.get(k).push(R);
     }
@@ -405,7 +408,7 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
   if (toon.paint && PAVE.mat.map) toon.paint.decoratePave(PAVE.mat, PAVE_TILE);   // look "painted" (city-paint.js): slab joints + grain along the street
   const profiledRamps = ramps.filter(r => r.profiled);
   const walkHeight = profiledRamps.length ? (x,z) => KERB - rampF(x,z,true) * (KERB - RAMP_LOW) : () => KERB;
-  if (PAVE.mat.map) decorateWalks(PAVE.mat, roads, profiledRamps);
+  if (PAVE.mat.map) decorateWalks(PAVE.mat, roads, profiledRamps, realm?.local);
   const ASPH = texMat(roadHex, drawAsphalt, ROAD_TILE);
 
   // ---------- 3. draped surfaces ----------
@@ -639,6 +642,10 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
         }
       }
     }
+    if (realm) {
+      const pickup = pickupKerbs(layout.place, flatQuad, (x,z) => landAt(x,z) + KERB_TOP + 0.009);
+      if (pickup.length) group.add(mesh(pickup, toon("#e6ac3e"), null, null, "ground:detail"));
+    }
     treeGrates(layout.place, flatQuad, frame0, grate, (x,z) => landAt(x,z) + paveH(x,z));
     group.add(mesh(frame0, toon(mixHex(roadHex, "#ffffff", 0.18)), null, null, "ground:detail"));
     group.add(mesh(grate, toon(mixHex(roadHex, "#000000", 0.55)), null, null, "ground:detail"));
@@ -647,6 +654,7 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
     group.add(mesh(cover, toon(mixHex(walkHex, "#000000", 0.22)), null, null, "ground:detail"));
   }
 
+  const posts = addGuidance({ roads, layout, group, landAt, onWalk, kerb: KERB });
   // ---------- 8. traffic lights and signs ----------
   // a junction with an arterial / drive / freeway, or 5+ arms: signals on every arm; locals: 4+ arms = a stop sign on every
   // arm, 3 arms = a give-way sign on the stem of the T. Each stands on the inbound side, just behind the stop line.
@@ -656,6 +664,8 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
     const POLE = "#34383c", HEAD = "#26292c", GALV = "#8d9297";
     for (let jIdx = 0; jIdx < J.length; jIdx++) {
       const j = J[jIdx];
+      const main = realm && [...j.roads.keys()].find(r => r.id === realm.main);
+      const cross = realm && [...j.roads.keys()].find(r => r.id === realm.cross);
       const ja = arms.filter((A) => A.j === j); if (ja.length < 3) continue;
       const signal = ja.length >= 5 || [...j.roads.keys()].some((r) => ["arterial", "drive", "freeway"].includes(r.cls));
       const perRoad = new Map(); for (const A of ja) perRoad.set(A.r, (perRoad.get(A.r) || 0) + 1);
@@ -674,6 +684,10 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
         const toLane = [-F.n[0] * side, -F.n[1] * side];            // from the kerb toward the road's centre
         if (kind === "signal") {
           const tall = h >= 5.5, H = tall ? 5.6 : 3.4;
+          if ((main && cross) || localNode(j)) {
+            posts.push({ id: "signal:" + jIdx + ":" + r.id + ":" + A.dir, model: "traffic_signal", center: c, half: [0.11, 0.11], rot: 0, h: H, y0 });
+            if (main && cross) junctionPlates(group, c, y0, main, cross);
+          }
           add(solid, POLE, cyl3([c[0], y0, c[1]], 0.07, H, 8));
           const heads = [[0, tall ? 2.9 : H - 0.5]];
           if (tall) {   // a mast arm over the lanes, with a second head over the inbound lane
@@ -724,7 +738,6 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
     }
   }
 
-  const posts = addGuidance({ roads, layout, group, landAt, onWalk, kerb: KERB });
   for (const m of group.children) { m.receiveShadow = true; stats.tris += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3; }
   stats.ms = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0);
   // a footprint (open ring) minus the street (carriageway + pavement): the pieces that keep a body (≥ 40 m², ≥ 2.5 m thick);

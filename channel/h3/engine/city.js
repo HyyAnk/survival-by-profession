@@ -11,6 +11,7 @@ import * as THREE from "../vendor/three.module.js";
 import { buildModel, meshBySlotN, resolvePalette, hash32 } from "../../atlas/kit/kit.mjs";
 import { station, widthAt, walkProfile } from "./street-section.js";
 import { applyFrontage, entranceBoxes } from "./city-frontage.js";
+import { pickupSign, furnitureBoxes } from "./street-wayfinding.js";
 import { createGround } from "./city-ground.js";
 import { createFarCity } from "./city-far.js";
 import { createLayoutLamps, isWindowWall } from "./city-layout-lights.js";
@@ -394,7 +395,8 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
       tris += r.tris || 0;
       if (!seenColl.has(pl.idx)) {             // colliders + anchors: once per placement (the same at every LOD)
         seenColl.add(pl.idx);
-        if (pl.disaster && r.colliders?.length && pl.prop) {
+        if (pl.walkBoxes) colliders.push(...furnitureBoxes(pl, y0));
+        else if (pl.disaster && r.colliders?.length && pl.prop) {
           for (const cb of r.colliders) {
             const [wx, wz] = rotXZ(cb.center[0], cb.center[2], c, s);
             colliders.push({ id: `dis:${pl.idx}:${colliders.length}`, model: pl.m, center: [+(wx + pl.at[0]).toFixed(2), +(wz + pl.at[1]).toFixed(2)], half: [cb.size[0] / 2, cb.size[2] / 2], rot: th + ((cb.rotY || 0) * Math.PI) / 180, h: cb.size[1], y0: +(y0 + cb.center[1] - cb.size[1] / 2).toFixed(2) });
@@ -412,6 +414,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
           anchors.push({ name: a.name, lot: pl.lot, model: pl.m, placeIdx: pl.idx, at: pl.at, rot: pl.rot, ...(pl.name ? { sign: pl.name } : {}), pos: [+(ax + pl.at[0]).toFixed(2), +(a.pos[1] + y0).toFixed(2), +(az + pl.at[1]).toFixed(2)], facing: ((a.facing || 0) + pl.rot + 360) % 360, ...(a.door ? { door: a.door } : {}) });
         }
       }
+      if (pl.pickup && lod < 2) pickupSign(lg, pl, y0);
       if (lod === 0 && signs && r.signs?.length && pl.name) for (const sg of r.signs) lg.add(signPlane(sg, pl, c, s, y0));
     }
     for (const ms of t.mass) tris += massing(ms, lod, push);
@@ -632,6 +635,10 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   function dropItems(idxs) {
     const gone = new Set(idxs); let n = 0;
     lamps?.drop(gone);
+    for (let i = colliders.length - 1; i >= 0; i--) {
+      const cb = colliders[i];
+      if (gone.has(cb.placeIdx) && cb.id.startsWith("walk:")) colliders.splice(i, 1);
+    }
     for (const t of tiles.values()) {
       const keep = t.items.filter((pl) => !gone.has(pl.idx));
       if (keep.length === t.items.length) continue;
