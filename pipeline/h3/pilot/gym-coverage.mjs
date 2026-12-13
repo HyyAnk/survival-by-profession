@@ -10,7 +10,7 @@ export function gymCoverage(world,duration) {
     const last=shots.at(-1);
     if (last) last.t1=t0;
     shots.push({t0,t1:duration,lens,intent,subjects,pos0:pos,pos1:pos,look0,look1:end,
-      cut:anchorCut({room:"corridor",hide:["gym_front"]},anchors),city:"keep"});
+      cut:anchorCut({room:"corridor",keep:["gym_front"]},anchors),city:"keep"});
   }
   const pair=["you","rhona"], group=[...pair,"kit","pruitt"];
   take(0,25,[-1.85,2.24,5.58],[-4.65,1.12,0],group,"geography",[-5.12,1.12,0]);
@@ -25,7 +25,7 @@ export function gymCoverage(world,duration) {
   take(37.292,25,[-1.82,2.48,2.79],[-6.42,1.14,0],pair);
   take(42.632,26,[-1.88,1.73,3.36],[-2.17,.99,0],["pruitt"],"travel",[-.67,.99,0]);
   take(44.772,24,[-2.28,2.18,5.47],[-3.83,1.08,0],["pruitt","you"],"travel",[-4.95,1.08,0]);
-  take(49.802,24,[-3.85,1.56,-1.4],[-6.6,1.16,0],["you"],"observe");
+  take(49.802,22,[-4.75,1.53,-1.47],[-6.69,1.12,0],["you"],"observe");
   for(const shot of shots) shot.look1=panEnd(shot.pos0,shot.look0,shot.look1,shot.t1-shot.t0);
   return {fov:47,shots};
 }

@@ -1,7 +1,7 @@
 import { checkPortals } from "../../channel/h3/engine/venue-portals.js";
 import { venueVisit, roomPatch } from "./venue/continuity.mjs";
 import { prepareVenue } from "../../channel/h3/engine/venue-actions.js";
-import { stageDoorReactions } from "./compile/attention.mjs";
+import { isDoorImpact, stageDoorReactions } from "./compile/attention.mjs";
 import { stageArrivals } from "./compile/arrivals.mjs";
 // S3 scene compiler (docs/script-h3-bridge.md §3 S3, docs/h3-architecture.md "Scene compiler"): a locked, voiced H3 script →
 // one H3 stage per Situation Bar (one place = one continuous take) + h3_episode.json files joining them, so agents only
@@ -1237,7 +1237,7 @@ async function compileStage(scene, idx, keepOnly = false) {
   }
   // doors the dead push on rattle on the lines that say so (gym_double_doors `booms`)
   const dd = set.world.prefabs.find((x) => x.type === "gym_double_doors");
-  if (dd) dd.booms = L.filter((l) => /\b(boom|booms|bow|bows|bang|bangs|shudder|shake|push on)\b/i.test(l.text)).map((l) => r2(l.a + 0.4));
+  if (dd) dd.booms = L.filter((l) => isDoorImpact(l.text)).map((l) => r2(l.a + 0.4));
   if (fights.length) gap(stage, { kind: "move", what: `fight(s) ${fights.map((f) => `${f.t0.toFixed(1)}–${f.t1.toFixed(1)} s`).join(", ")}: ${draftFights ? "generated — review / tune (fight agent only where it reads wrong)" : "hand choreography (fight agent)"}`, at: stage.id });
   // where someone stands or rides at time t (vehicles via vehiclePoint; walk segments: start → `to`)
   const posAt = (id, t) => {
