@@ -9,6 +9,7 @@ import { baseline, pilot, validateSource } from './w11/pilot.mjs';
 import { develop, name as w12 } from './w12/pilot.mjs';
 import { architecture, name as w13 } from './w13/frontages.mjs';
 import { furnish, name as w14 } from './w14/streetscape.mjs';
+import { finishStreets, name as w15 } from './w15/finish.mjs';
 
 const started = Date.now();
 function log(level, step, message) {
@@ -100,12 +101,13 @@ function run(name) {
   const source = new Map(read(build('streets/BEL.json')).lots.map((l) => [l.id, l]));
   const blocks = develop(pilot(base, 'B2'), source, usage);
   const fronts = name === w12 ? blocks : architecture(blocks);
-  const layout = name === w14 ? furnish(fronts) : fronts;
+  const streets = name === w14 || name === w15 ? furnish(fronts) : fronts;
+  const layout = name === w15 ? finishStreets(streets) : streets;
   log('STEP', '2/3', layout.trial.buildings + ' placements · ' + layout.trial.landmark.height + ' m Bellhaven Tower');
   log('STEP', '3/3', publish(layout, verify, name) + ' · ' + name);
 }
-export function buildDowntown(name = w14) {
-  if (![w12, w13, w14].includes(name)) throw Error('Unsupported downtown release ' + name);
+export function buildDowntown(name = w15) {
+  if (![w12, w13, w14, w15].includes(name)) throw Error('Unsupported downtown release ' + name);
   log('INFO', 'start', baseline + ' → B2 → ' + name + ' · 1 worker');
   try {
     run(name);

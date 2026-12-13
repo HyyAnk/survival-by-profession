@@ -446,19 +446,24 @@ const GROUND_PATCHABLE = new Set(["MeshToonMaterial", "MeshLambertMaterial", "Me
 const GLOW_COL = { lamp_glow: "#fff2c4", facade: "#ffd79a", far: "#ffd38f" };
 
 // figure: wet = a little darker with a cool sheen on the tops; snow = flakes settled on head, shoulders, tops of arms
-const FIGURE_FRAG = /* glsl */ `
+const FIGURE_FRAG = (street) => /* glsl */ `
         {
           float up = clamp(vSbpWN.y, 0.0, 1.0);
           float wet = uSbpFigWet * (1.0 - uSbpFigSnow);
           diffuseColor.rgb *= 1.0 - wet * 0.24;
           diffuseColor.rgb += uSbpSky * wet * 0.14 * pow(up, 3.0);
+          ${street ? `// Diffuse sky fill and a cool wet edge keep the cast legible against bright shop windows.
+          vec3 eye = normalize(cameraPosition - vSbpWPos);
+          float edge = 1.0 - clamp(abs(dot(normalize(vSbpWN), eye)), 0.0, 1.0);
+          float overcast = wet * (1.0 - smoothstep(0.08, 0.32, uSbpSky.b));
+          totalEmissiveRadiance += overcast * (diffuseColor.rgb * vec3(0.13,0.15,0.18) + vec3(0.035,0.052,0.072) * edge * edge);` : ""}
           float n = sbpNoise(vSbpWPos.xz * 14.0 + vSbpWPos.y * 6.0);
           float s = uSbpFigSnow * smoothstep(0.3, 0.75, up) * smoothstep(0.25, 0.45, n + up * 0.3);
           diffuseColor.rgb = mix(diffuseColor.rgb, uSbpSnowCol, clamp(s, 0.0, 1.0));
         }`;
 
 // the ground: darker when wet, sky-tinted puddles on flat ground, snow on upward faces (patchy below cover 1)
-const GROUND_FRAG = /* glsl */ `
+const GROUND_FRAG = (sheen) => /* glsl */ `
         {
           float up = clamp(vSbpWN.y, 0.0, 1.0);
           float n = sbpNoise(vSbpWPos.xz * 0.33) * 0.62 + sbpNoise(vSbpWPos.xz * 1.9 + 7.0) * 0.38;
@@ -466,6 +471,9 @@ const GROUND_FRAG = /* glsl */ `
           diffuseColor.rgb *= 1.0 - wet * (0.14 + 0.22 * up);
           float puddle = wet * smoothstep(0.93, 0.99, up) * smoothstep(0.6, 0.7, n);
           diffuseColor.rgb = mix(diffuseColor.rgb, uSbpSky, puddle * 0.5);
+          ${sheen ? `// One-pass sky reflection. Use the same water mask as the diffuse wet surface.
+          float grazing = 1.0 - clamp(abs(normalize(cameraPosition - vSbpWPos).y), 0.0, 1.0);
+          totalEmissiveRadiance += uSbpSky * puddle * grazing * grazing * 0.42;` : ""}
           float th = 1.12 - uSbpSnow;
           float s = smoothstep(0.3, 0.55, up) * smoothstep(th, th + 0.08, up * 0.5 + n * 0.62);
           diffuseColor.rgb = mix(diffuseColor.rgb, uSbpSnowCol, clamp(s, 0.0, 1.0));
@@ -530,10 +538,10 @@ function glowGlsl(glow) {
           float lit = step(${glow === "glass_shop" ? "0.3" : "0.5"}, sbpHash(cell.xz + cell.y * 7.31));`;
 }
 
-function patchMaterial(mat, U, glow, figure = false) {
+function patchMaterial(mat, U, glow, figure = false, streetsOnly = false) {
   if (!mat || mat.userData.sbpSky || !GROUND_PATCHABLE.has(mat.type)) return;
   mat.userData.sbpSky = true;
-  const usePuddleRefl = !figure && !!U.uSbpPRefl;
+  const usePuddleRefl = !figure && !!U.uSbpPRefl && (!streetsOnly || !!mat.userData.streetReflect);
   const glowU = glow ? { uSbpGlow: { value: 0 }, uSbpGlowCol: { value: new THREE.Color(GLOW_COL[glow] || "#ffcf8a") } } : null;
   if (glowU) mat.userData.sbpGlow = { kind: glow, u: glowU };
   const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey?.bind(mat);
@@ -563,7 +571,7 @@ function patchMaterial(mat, U, glow, figure = false) {
         ${glowU ? "uniform float uSbpGlow; uniform vec3 uSbpGlowCol;" : ""}
         ${NOISE_GLSL}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-${figure ? FIGURE_FRAG : GROUND_FRAG}`);
+${figure ? FIGURE_FRAG(streetsOnly) : GROUND_FRAG(mat.userData.streetReflect && !usePuddleRefl)}`);
     if (usePuddleRefl) {
       sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", `${PUDDLE_REFL_FRAG}
         #include <opaque_fragment>`);
@@ -574,7 +582,7 @@ ${figure ? FIGURE_FRAG : GROUND_FRAG}`);
           totalEmissiveRadiance += uSbpGlowCol * uSbpGlow * lit;
         }`);
   };
-  mat.customProgramCacheKey = () => `sbpSky:${figure ? "fig" : ""}:${usePuddleRefl ? "pr" : ""}:${glow || ""}:${prevKey ? prevKey() : ""}`;
+  mat.customProgramCacheKey = () => `sbpSky:${figure ? (streetsOnly ? "streetFig" : "fig") : ""}:${usePuddleRefl ? "pr" : mat.userData.streetReflect ? "sheen" : ""}:${glow || ""}:${prevKey ? prevKey() : ""}`;
   mat.needsUpdate = true;
 }
 
@@ -635,10 +643,18 @@ export function createSky({ scene, camera, renderer, spec, excludeFromOutline, c
   const useGround = !indoor && spec.ground !== false;
   const prCfg = useGround && spec.puddleReflect ? (typeof spec.puddleReflect === "object" ? spec.puddleReflect : {}) : null;
   const puddleRefl = prCfg ? createWaterReflect({
-    levelAt: () => prCfg.level ?? 0,
+    levelAt: (pos) => {
+      if (prCfg.level != null || !city?.streetFinish) return prCfg.level ?? 0;
+      const p = city.group.worldToLocal(pos.clone());
+      const level = city.heightAt(p.x, p.z);
+      if (!Number.isFinite(level) || p.y - level > 45) return null;
+      p.y = level;
+      return city.group.localToWorld(p).y;
+    },
     scale: prCfg.scale ?? 1 / 3,
     amount: prCfg.amount ?? 0.85,
-    skip: (o) => !!(o.userData?.sbpFloor || (o.name && /^(ground:(streets|kerb|marks|landTrees|landRocks)|street:furniture|water:|sky:(rain|snow|splash))/.test(o.name))),
+    // Distant massing is behind rain fog. Keep it out of the street mirror.
+    skip: (o) => !!((city?.streetFinish && (o.name === "city:far" || o.name === "lod2" || o.name?.startsWith("ground:horizon"))) || o.userData?.sbpFloor || (o.name && /^(ground:(streets|kerb|marks|landTrees|landRocks)|street:furniture|water:|sky:(rain|snow|splash))/.test(o.name))),
   }) : null;
   const G = {
     uSbpWet: { value: 0 }, uSbpSnow: { value: 0 }, uSbpFigWet: { value: 0 }, uSbpFigSnow: { value: 0 },
@@ -656,7 +672,7 @@ export function createSky({ scene, camera, renderer, spec, excludeFromOutline, c
     for (const [k, m] of city.materials) {
       if (m.userData.sbpSky) continue;
       const g = city.glow?.get(String(k).replace(/:vc$/, "")) || (String(k).includes("~mass") ? "facade" : null);
-      if (useGround || g) patchMaterial(m, G, g);
+      if (useGround || g) patchMaterial(m, G, g, false, city.streetFinish);
       if (m.userData.sbpGlow) glowMats.push(m);
     }
   };
@@ -665,12 +681,12 @@ export function createSky({ scene, camera, renderer, spec, excludeFromOutline, c
     const skip = new Set(figureRoots);
     const walk = (o) => {
       if (skip.has(o) || o === dome || o === rain || o === snow || o === splash) return;
-      if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) patchMaterial(m, G, null);
+      if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) patchMaterial(m, G, null, false, city?.streetFinish);
       for (const c of o.children) walk(c);
     };
     walk(scene);
     // the cast (and what they hold): wet in the rain, snow settling on them while it snows
-    const walkFig = (o) => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) patchMaterial(m, G, null, true); for (const c of o.children) walkFig(c); };
+    const walkFig = (o) => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) patchMaterial(m, G, null, true, city?.streetFinish); for (const c of o.children) walkFig(c); };
     for (const r of figureRoots) walkFig(r);
   }
   patchCity();
@@ -818,7 +834,7 @@ export function createSky({ scene, camera, renderer, spec, excludeFromOutline, c
       G.uSbpRain.value = s.rain;
       const wantRefl = s.wet > 0.02 && s.cover < 0.8 && (!prCfg.nightOnly || night > 0.15);
       puddleRefl.enabled = wantRefl;
-      if (wantRefl && renderer && cam) puddleRefl.update(renderer, scene, cam);
+      if (wantRefl && renderer && cam) { cam.updateWorldMatrix(true, false); puddleRefl.update(renderer, scene, cam); }
     }
   }
 

@@ -336,7 +336,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   }
   for (const [hex, arr] of buf) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, toon(hex)); m.receiveShadow = true; m.name = "ground"; group.add(m); stats.tris += arr.length / 9;
+    const m = new THREE.Mesh(geo, toon(hex, false, true)); m.receiveShadow = true; m.name = "ground"; group.add(m); stats.tris += arr.length / 9;
   }
   if (KB?.wedges) {
     const wCol = { concrete: colors.deck, asphalt: colors.road, sidewalk: colors.walk, metal_dark: colors.metalDark || "#4b5357" };

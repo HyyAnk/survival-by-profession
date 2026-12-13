@@ -77,7 +77,8 @@ const farFile = !layout.terrain || q.get("far") === "0" ? null : await (async ()
 if (farMiss) { const w = document.createElement("div"); w.className = "hint"; w.style.cssText = "color:#ff8a7a;font-weight:600";
   w.textContent = "Thiếu phố xa — bay cao sẽ chỉ thấy một góc. Thường là cửa sổ đen \"Xem Thế Giới\" đang chạy bản cũ: đóng nó rồi bấm đúp lại Mo The Gioi.bat. Nếu vẫn thiếu: chạy node pipeline/atlas/far-city-build.mjs.";
   $("ver").after(w); }
-const city = createCity({ layout, kit, toonGrad, noInk, look: state.look, farCity: farFile, massGlow: true, terrainShade: !!layout.terrain && q.get("tshade") !== "0", terrainFile: shadeFile && shadeFile !== true ? shadeFile : null, landTrees: q.get("ltrees") !== "0", landRocks: q.get("lrocks") !== "0", waterReflect: q.get("wrefl") !== "0" });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
+const disaster = q.get("blackout") === "1" ? { day: 0, blackout: true } : null;
+const city = createCity({ layout, disaster, kit, toonGrad, noInk, look: state.look, farCity: farFile, massGlow: true, terrainShade: !!layout.terrain && q.get("tshade") !== "0", terrainFile: shadeFile && shadeFile !== true ? shadeFile : null, landTrees: q.get("ltrees") !== "0", landRocks: q.get("lrocks") !== "0", waterReflect: q.get("wrefl") !== "0" });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
 scene.add(city.group);
 city.prepare();
 const loadMs = Math.round(performance.now() - t0);
@@ -87,8 +88,9 @@ const [W, D] = layout.size_m;
 // by the timeline time: a flat stretch of 90 s per (weather, half hour), so rain and clouds still move while they hold ----------
 const SLOTS = 48, keys = [];
 WEATHERS.forEach((w, wi) => { for (let s = 0; s < SLOTS; s++) { const b = wi * 10000 + s * 100; keys.push({ t: b, time: s / 2, weather: w }, { t: b + 90, time: s / 2, weather: w }); } });
+const puddleReflect = q.get("puddles") === "0" ? false : q.get("puddles") === "1" ? { scale: 0.25 } : undefined;
 const sky = createSky({ scene, camera, renderer, excludeFromOutline: noInk, city, duration: WEATHERS.length * 10000,
-  spec: { time: 12, weather: "clear", keys, sun: { shadow: true, bounds: 150, size: 4096, far: 900 }, dome: true, ground: true, precip: { radius: 25 } } });
+  spec: { time: 12, weather: "clear", keys, puddleReflect, sun: { shadow: true, bounds: 150, size: 4096, far: 900 }, dome: true, ground: true, precip: { radius: 25 } } });
 const skyT = (now) => WEATHERS.indexOf(state.weather) * 10000 + Math.round(state.hour * 2) * 100 + ((now / 1000) % 88) + 1;
 
 // ---------- cameras ----------
@@ -423,6 +425,7 @@ function loop(now) {
     urlT = now; const t = state.mode === "walk" ? camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10)) : fly.target;
     const u = new URLSearchParams({ layout: NAME, mode: state.mode, cam: [...camera.position.toArray(), ...t.toArray()].map((v) => v.toFixed(1)).join(","), hour: state.hour, weather: state.weather });
     if (!state.ink) u.set("ink", "0"); if (state.look === "flat") u.set("look", "flat"); if (layerOff.size) u.set("hide", [...layerOff].join(",")); if (EXACT) u.set("exact", "1");
+    for (const key of ["puddles", "blackout"]) if (q.has(key)) u.set(key, q.get(key));
     history.replaceState(null, "", `?${u}`);
   }
   requestAnimationFrame(loop);
