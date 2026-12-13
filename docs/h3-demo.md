@@ -5,14 +5,19 @@ Chạy từ thư mục gốc của bản mã đã hợp nhất. Dùng mã tập 
 ```powershell
 node pipeline/run.mjs demo H3-E902 --scene 1 --workers 3
 node pipeline/run.mjs demo H3-E902 --scene 4 --build-only
+node pipeline/run.mjs demo H3-E902 --part 1 --workers 3
 ```
 
 Mặc định lệnh xuất một phim 16:9. Cờ `--build-only` dừng sau khi kiểm tra HyperFrames và mã engine. Mỗi lần chạy dùng thư mục mới `episodes/_h3_demo_s<n>-*`, giữ nguyên bản dựng trước và các cảnh làm tay trong tập gốc.
 
-1. Đọc `episode.json`, `timeline.json` và `voice/narration.wav` của tập. Bản thu phải có mốc thời gian thật. Trình biên dịch chỉ dựng cảnh đã chọn với `--stages-only --sets-local`.
+1. Đọc `episode.json`, `timeline.json` và `voice/narration.wav` của tập. Bản thu phải có mốc thời gian thật. Với cảnh độc lập, trình biên dịch dựng cảnh đã chọn với `--stages-only --sets-local`.
 2. Dựng lại nhân vật, lời thoại, khẩu hình, môi trường và âm thanh. Film và Lighting V2 theo thiết lập của cảnh. Mã xe được nhắc trong lời thoại dùng mốc của bản thu. Tiếng động đã đặt ở cửa có thể khiến người đứng gần phản ứng nếu họ đang rảnh.
 3. Kiểm tra cảnh, đóng gói engine và chạy HyperFrames. So sánh SHA-256 của cây tệp engine đã đóng gói với nguồn hiện tại. Nếu khác, lệnh dừng trước khi xuất phim.
 4. Xem `demo.json` trong thư mục mới để biết đường dẫn cảnh, mã kiểm tra engine, thời lượng, số góc máy, chế độ ánh sáng, số câu có khẩu hình và bản đồ theo lời. Phim nằm trong `<stage>/renders/demo.mp4`. Đọc `compile_report.md` để xem các điểm cần duyệt trong bản biên dịch tự động.
+
+## Dựng cả Part
+
+Xem [Đợt 7 và quy tắc kế thừa](h3-e902-phase7.md). Khi chọn một Part, phim nằm trong thư mục mới `episodes/_h3_demo_p<n>-*/renders`. Cảnh 2–4 của E902 cũng đi qua bước nối Part khi xuất riêng để giữ trạng thái từ các cảnh trước.
 
 ## Phạm vi áp dụng
 
