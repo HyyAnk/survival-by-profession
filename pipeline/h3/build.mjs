@@ -150,7 +150,7 @@ ${ov.js ? ov.js.replace(/^/gm, "        ") : ""}
           if (Math.abs(clamped - lastRendered) < 1e-5) return;
           lastRendered = clamped;
           director.renderAt(clamped);
-          updateShowOverlays(showCanvas, SHOWS, clamped);
+          if (SHOWS.length) updateShowOverlays(showCanvas, SHOWS, clamped);
           updateOverlays(clamped);
         }
 

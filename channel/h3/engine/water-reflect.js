@@ -17,6 +17,7 @@ import * as THREE from "../vendor/three.module.js";
 // ground detail no one reads in a soft low-res mirror, street furniture, the countryside trees / rocks (NOT the far city
 // LOD: leaving it out lost a whole bank of towers in ALD); anything with userData.noReflect
 const SKIP = /^(ground:(streets|kerb|marks|landTrees|landRocks)|street:)/;
+let activeReflect = false; // prevents nested reflection passes (e.g. street puddles triggering sea reflector)
 export function createWaterReflect({ levelAt = () => 0, scale = 1 / 3, amount = 1, skip = SKIP } = {}) {
   const rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
   const uniforms = {
@@ -65,11 +66,16 @@ export function createWaterReflect({ levelAt = () => 0, scale = 1 / 3, amount = 
     const prevRT = renderer.getRenderTarget(), prevAuto = renderer.autoClear, prevShadow = renderer.shadowMap.autoUpdate, prevXr = renderer.xr.enabled;
     const vis = meshes.map((m) => m.visible), off = [];
     for (const m of meshes) m.visible = false;
-    scene.traverseVisible((o) => { if (o !== scene && (o.userData.noReflect || (o.name && skip.test(o.name)))) off.push(o); });
+    const shouldSkip = typeof skip === "function"
+      ? (o) => !!(o.userData.noReflect || skip(o))
+      : (o) => !!(o.userData.noReflect || (o.name && skip.test(o.name)));
+    scene.traverseVisible((o) => { if (o !== scene && shouldSkip(o)) off.push(o); });
     for (const o of off) o.visible = false;
     renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false; renderer.autoClear = true;
     renderer.setRenderTarget(rt); renderer.clear();
-    renderer.render(scene, vcam);
+    uniforms.uReflOn.value = 0; // never sample rt while rt itself is the active render target
+    activeReflect = true;
+    try { renderer.render(scene, vcam); } finally { activeReflect = false; }
     renderer.setRenderTarget(prevRT);
     renderer.autoClear = prevAuto; renderer.shadowMap.autoUpdate = prevShadow; renderer.xr.enabled = prevXr;
     meshes.forEach((m, i) => { m.visible = vis[i]; });
@@ -78,22 +84,26 @@ export function createWaterReflect({ levelAt = () => 0, scale = 1 / 3, amount = 
     uniforms.uReflOn.value = 1; drawn++;
   }
 
+  function update(renderer, scene, camera) {
+    if (busy || activeReflect || !enabled || !renderer?.render || scene.overrideMaterial || !camera?.isPerspectiveCamera) return;
+    if (renderer.getRenderTarget() === rt || renderer.info.render.frame === lastFrame) return;
+    busy = true;
+    try { render(renderer, scene, camera); } finally { busy = false; }
+    lastFrame = renderer.info.render.frame;
+  }
+
   function hook(mesh) {
     meshes.push(mesh);
     const prev = mesh.onBeforeRender;
     mesh.onBeforeRender = function (renderer, scene, camera, geometry, material, group) {
       prev?.call(this, renderer, scene, camera, geometry, material, group);
-      if (busy || !enabled || scene.overrideMaterial || !camera.isPerspectiveCamera || renderer.getRenderTarget() === rt) return;
-      if (renderer.info.render.frame === lastFrame) return;
-      busy = true;
-      try { render(renderer, scene, camera); } finally { busy = false; }
-      lastFrame = renderer.info.render.frame;
+      update(renderer, scene, camera);
     };
     return mesh;
   }
 
   return {
-    uniforms, hook, meshes,
+    uniforms, hook, update, meshes,
     set enabled(v) { enabled = !!v; if (!enabled) uniforms.uReflOn.value = 0; }, get enabled() { return enabled; },
     get drawn() { return drawn; },
     dispose() { rt.dispose(); },
