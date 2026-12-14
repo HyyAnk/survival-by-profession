@@ -14,6 +14,7 @@ import { expand, downtown as w16, harbor, harborBase } from './w16/bellhaven.mjs
 import { network } from './w16/network.mjs';
 import * as w17 from './w17/release.mjs';
 import * as w18 from './w18/release.mjs';
+import { buildSeaport } from './maritime/seaport.mjs';
 import { buildDraft } from './draft/build.mjs';
 
 const current = 'W18';
@@ -218,5 +219,5 @@ export function buildDowntown(name = current) {
 }
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   buildDowntown();
-  if (!process.exitCode) buildDraft();
+  if (!process.exitCode) { buildDraft(); buildSeaport(); }
 }

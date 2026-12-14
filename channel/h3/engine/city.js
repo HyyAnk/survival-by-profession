@@ -14,6 +14,9 @@ import { applyFrontage, entranceBoxes } from "./city-frontage.js";
 import { finishFrontage, streetMaterial } from "./street-finish.js";
 import { createStreetLighting } from "./street-lightmap.js";
 import { pickupSign, furnitureBoxes } from "./street-wayfinding.js";
+import { containerRibs } from "./maritime/freight.js";
+import { buildHarbor } from "./maritime/harbor.js";
+import { chartLayout } from "./maritime/chart.js";
 import { createGround } from "./city-ground.js";
 import { createFarCity } from "./city-far.js";
 import { createLayoutLamps, isWindowWall } from "./city-layout-lights.js";
@@ -99,12 +102,15 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
   // the ground's flat fills (lots, aprons): its grass / soil / paving colours take the painted kinds on world axes
   const paintHex = paint ? new Map([[base.grass, "grass"], [base.soil, "soil"], [base.concrete, "pave"], [base.sidewalk, "pave"]]) : null;
   const groundToon = paint ? Object.assign((hex, vc = false, lot = false) => toon(!vc && paintHex.has(hex) ? `${hex}~p:${paintHex.get(hex)}:w` : hex, vc, lot), { paint }) : toon;
+  layout = chartLayout(layout);
   const G = createGround({
     layout, toon: groundToon, toonGrad, stage, noInk, terrainShade, terrainFile, landTrees, landRocks, waterReflect, ...(horizon !== undefined ? { horizon } : {}),
     bridgeKit: LIB.bridge_kit ? { mod: LIB.bridge_kit, buildModel } : null,   // docs/bridges.md step 4: bridges from the City Kit model
     disaster: D,
     colors: { base: base.concrete, lot: (g) => base[GROUND_SLOT[g] || "concrete"], walk: base.sidewalk, road: base.asphalt, line: base.line || "#e8e2c8", water: base.water || "#6f93a6", bed: base.soil || "#6e6250", deck: base.concrete, metalDark: base.metal_dark || "#4b5357", trim: base.trim || "#3a3f42", stone: base.stone || "#a39c8e", lampGlow: base.lamp_glow || "#f6e8b0" },
   });
+  const docks = layout.maritime ? buildHarbor(layout,G,toon,base,D) : null;
+  if (docks) { group.add(docks.group); stats.maritime = docks.stats; }
   const ground = G.group; group.add(ground);
   patchRoadTraces(ground, D, CITY, origin, layout.roads);
   shade = G.shade; if (shade) for (const m of mats.values()) shade.patch(m);
@@ -322,7 +328,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
     seatCache.set(pl.idx, out); return out || {};
   };
   const seatCache = new Map();
-  const colliders = [...(G.bridgeKit?.colliders || []), ...(G.tunnelColliders || []), ...(G.streets?.posts || [])], anchors = [], seenColl = new Set();   // a bridge's own colliders (railings, piers, towers, lamps), not its box
+  const colliders = [...(docks?.colliders || []), ...(G.bridgeKit?.colliders || []), ...(G.tunnelColliders || []), ...(G.streets?.posts || [])], anchors = [], seenColl = new Set();   // a bridge's own colliders (railings, piers, towers, lamps), not its box
   const rotXZ = (x, z, c, s) => [x * c + z * s, -x * s + z * c];   // three.js rotation about +Y
 
   const treeSize = new Map();   // tree placement idx → { y0, bbox } (model frame), recorded as its tile is built
@@ -452,7 +458,8 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
   // massing stand-ins: an extruded footprint, flat roof with a parapet line, or a gable (houses)
   function massing(ms, lod, push) {
     const col = resolvePalette(palette, CITY, hash32(`${ms.lot}:${ms.idx}`));
-    const wall = col[ms.slot] || col.wall_b, roof = ms.roof === "gable" ? col.roof_pitch : col.roof_flat, trim = col.trim;
+    const freight = ms.kind === "@crate" && layout.draft;
+    const wall = freight ? col["car_" + (1 + hash32(ms.lot + ms.idx) % 11)] : col[ms.slot] || col.wall_b, roof = freight ? wall : ms.roof === "gable" ? col.roof_pitch : col.roof_flat, trim = col.trim;
     const P0 = ms.poly.slice(); if (area2(P0) < 0) P0.reverse();   // CCW in x/z
     if (!baseY.has("m" + ms.idx)) { const lo = Math.min(...P0.map(([x, z]) => landH(x, z))); baseY.set("m" + ms.idx, Number.isFinite(lo) ? lo : null); }
     if (baseY.get("m" + ms.idx) == null) return;   // the whole footprint is over the water: not drawn (a street-plan lot past the shore)
@@ -500,6 +507,12 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
         if (st.length) { push(sootCol, fixWind(st, sn), sn, id, 1, 0); n += st.length / 9; }
       }
       // storey bands (near + mid): a slightly proud strip every ~3.4 m reads as floors from afar
+      if (freight && lod === 0) {
+        tri.length = nrm.length = 0;
+        containerRibs(P, H, quadV);
+        push(col.metal_dark, fixWind(tri,nrm), nrm, id, 1, 0);
+        n += tri.length / 9;
+      }
       if (!gable && lod < 2 && H > 9) {
         const bt = [], bn = [], step = ms.kind === "@tower" || ms.kind === "@landmark" ? 3.4 : 3.1, Q = offsetPoly(P, 0.06);
         for (let y = Math.ceil((y0 + 0.5) / step) * step; y < y1 - 1; y += step) for (let i = 0; i < Q.length; i++) {
@@ -590,6 +603,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
     group.updateMatrixWorld();   // the group may be moved (a scene puts a layout point at its origin): work in layout space
     _invMat.copy(group.matrixWorld).invert();
     _pos.copy(camera.position).applyMatrix4(_invMat);
+    docks?.update(_pos);
     let fr = null;
     if (frustumCull) {
       camera.updateMatrixWorld();
@@ -691,8 +705,8 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
   const tufts = paint ? createTufts({ root: group, paint, grassHex: base.grass, noInk, toonGrad, weeds: D?.weeds ?? 0, field: weedField(D, CITY), clear, paving }) : null;
   const paintApi = paint ? { look, tufts, setDownwash: (list) => tufts.setDownwash(list), update: (camera, t, renderer, o) => tufts.update(camera, t, renderer, surfaceAt, { ...o, version: o?.version ?? tilesVersion }), stats: () => ({ ...paint.stats, tufts: { ...tufts.stats, count: tufts.count, visible: tufts.mesh.visible } }) } : null;
   if (G.tunnels?.length && !blackout) glow.set(base.lamp_glow || "#f6e8b0", "lamp_glow");
-  const setNight = (k) => { street?.setNight(k); lamps?.setNight(k); far?.setNight(k); };
-  return { group, ground, far, streetFinish: !!street, setNight, update, prepare, treesNear, dropItems, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, quays: G.quays, piers: G.piers, stageY: G.stageY, bridges: G.bridges, tunnels: G.tunnels, tunnelAt: G.tunnelAt, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: (t) => { G.setTime(t); far?.setTime(t); }, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade , waterReflect: G.reflect};
+  const setNight = (k, weather) => { docks?.setNight(k, weather); street?.setNight(k); lamps?.setNight(k); far?.setNight(k); };
+  return { group, ground, far, streetFinish: !!street, setNight, update, prepare, treesNear, dropItems, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, quays: G.quays, piers: G.piers, stageY: G.stageY, bridges: G.bridges, tunnels: G.tunnels, tunnelAt: G.tunnelAt, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: (t) => { G.setTime(t); docks?.setTime(t); far?.setTime(t); }, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade , waterReflect: G.reflect};
 }
 
 /** City atmosphere: sky colour, fog that hides the edge of the built area, a far plane that fits it. */
