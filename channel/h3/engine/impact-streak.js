@@ -29,13 +29,14 @@ export function createStreaks(scene, noInk) {
   }
   return (t, events, fallback, camera) => {
     let used = 0;
-    for (const ev of events) {
+    for (const [index, ev] of events.entries()) {
       const start = ev.muzzle ?? fallback, end = ev.surface?.point ?? ev.crowdPoint ?? ev.target;
       const age = t - ev.t, impact = (ev.impactT ?? ev.t) - ev.t;
       if (!start || !end || age < 0 || age >= impact + .038) continue;
       const len = dir.subVectors(end, start).length();
       if (len < .001) continue;
       const mesh = pool[used++] ?? allocate();
+      mesh.userData.contactIndex = index;
       const tip = impact > 0 ? Math.min(1, age / impact) : 1;
       const fade = MathUtils.smoothstep(age - impact, 0, .038);
       const scale = screenScale(camera, end);

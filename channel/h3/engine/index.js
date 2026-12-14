@@ -16,7 +16,7 @@ export { createDirector, samplePath };
  * High-level browser entrypoint: loads world.json, cast.json, scene.json
  * and mounts a deterministic seekable 3D director onto the target canvas.
  */
-export async function mountH3Scene(canvas, { world, cast, scene, baseUrl = "./assets", textureBase = "./assets/textures" } = {}) {
+export async function mountH3Scene(canvas, { world, cast, scene, baseUrl = "./assets", textureBase = "./assets/textures", inspectFrame } = {}) {
   const fetchJson = async (url) => {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Failed to load ${url}: ${res.status}`);
@@ -51,6 +51,7 @@ export async function mountH3Scene(canvas, { world, cast, scene, baseUrl = "./as
     cast: castData,
     scene: sceneData,
     canvas,
+    inspectFrame,
     textureBase,
   });
 }

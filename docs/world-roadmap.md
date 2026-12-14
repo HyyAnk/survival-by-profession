@@ -4,7 +4,11 @@ The 3D world of the channel (H3) is built by several agents at once. This page i
 phases exist, which are open, what each agent may touch, and how a piece of work is claimed, checked and handed back.
 Detailed rules live in the pages it points to; this page holds no rules of its own except the working protocol (§4–§6).
 
-Status as of **2026-12-09**. The atlas owner session updates the table in §2 whenever a phase opens, closes or changes owner.
+**Active H3 release · 2026-12-13** — Run `node pipeline/atlas/downtown-build.mjs` in the shared checkout. This is the only publication command. It includes the regional build, junctions, seaport, waterfront and episode cuts. Use the release in `channel/atlas/build/current.json` and the resolver in `pipeline/atlas/current/catalogue.mjs`. Never choose a layout by the highest W number or update an individual generated layout. Extend the source generator and its validations, then rebuild the whole world. The wave notes below describe development history. See [release procedure](world-current.md).
+
+Initial status as of **2026-12-09**. The atlas owner session updates the table in §2 whenever a phase opens, closes or changes owner.
+
+**Greywater · 2026-12-13** — [W38–W45 grade-separated junctions](world-w38-w45.md) adds 16 separate V3 scenes across six cities, including Bellhaven Grand. The shared draft build publishes them after the existing W37 report. See `build/draft/junctions.json` for locations, route checks and layout hashes.
 
 **Greywater · 2026-12-13** — [W19–W27 review and scene links](world-w19-w27.md) covers 19 layouts across six cities. The shared build now regenerates the V3 draft after W18. Keep the approved Atlas V2, W5 sources and episode references intact. The new regional layouts retain their individual wave numbers.
 
@@ -12,7 +16,7 @@ Status as of **2026-12-09**. The atlas owner session updates the table in §2 wh
 
 **Ironvale and Kestrel · 2026-12-13** — [W17 industrial streets and the Narrows approach](world-w17-ironvale-kestrel.md) adds `IRV_foundry`, `IRV_station`, `IRV_downtown` and `KES_narrows` to the same build as the two Bellhaven areas. Keep all six W5 sources in the shared checkout. Preserve explicit scene versions and the frozen V2 atlas.
 
-**Bellhaven · 2026-12-13** — [W11 B2 and W12](world-w12-langwick.md) are integrated with [W13 street architecture](world-w13-frontages.md), [W14 pedestrian streets](world-w14-streetscape.md), [W15 materials and lighting](world-w15-lighting.md) and [W16 city corridors and Old Harbor](world-w16-bellhaven.md). Ship subsequent city updates to the shared checkout and run `node pipeline/atlas/downtown-build.mjs` there as part of delivery. Use the viewer’s version family (`BEL_downtown` and `BEL_oldharbor` for the current W16 layouts) so ordinary links and open views follow the latest build. Keep review-only variants out of the shared layout list. Preserve frozen Atlas versions and explicit historical scene references.
+**Bellhaven · 2026-12-13** — [W11 B2 and W12](world-w12-langwick.md) are integrated with [W13 street architecture](world-w13-frontages.md), [W14 pedestrian streets](world-w14-streetscape.md), [W15 materials and lighting](world-w15-lighting.md) and [W16 city corridors and Old Harbor](world-w16-bellhaven.md). Ship subsequent city updates to the shared checkout and run `node pipeline/atlas/downtown-build.mjs` there as part of delivery. Use the viewer’s version family (`BEL_downtown` and `BEL_oldharbor` for the current layouts) so ordinary links and open views follow the latest build. Keep review-only variants out of the shared layout list. Preserve frozen Atlas versions and explicit historical scene references.
 
 ## 1. Start here (5 steps for a new agent)
 

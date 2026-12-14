@@ -1,4 +1,5 @@
-// Publish the current family of city layouts together. Named Bellhaven rebuilds remain available.
+// All regional generators feed one verified release.
+import { publishCurrent } from './current/publish.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -6,17 +7,17 @@ import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { BUILD_DIR, ATLAS_DIR, ROOT } from './lib.mjs';
 import { baseline, pilot, validateSource } from './w11/pilot.mjs';
-import { develop, name as w12 } from './w12/pilot.mjs';
-import { architecture, name as w13 } from './w13/frontages.mjs';
-import { furnish, name as w14 } from './w14/streetscape.mjs';
-import { finishStreets, name as w15 } from './w15/finish.mjs';
+import { develop } from './w12/pilot.mjs';
+import { architecture } from './w13/frontages.mjs';
+import { furnish } from './w14/streetscape.mjs';
+import { finishStreets } from './w15/finish.mjs';
 import { expand, downtown as w16, harbor, harborBase } from './w16/bellhaven.mjs';
 import { network } from './w16/network.mjs';
 import * as w17 from './w17/release.mjs';
 import * as w18 from './w18/release.mjs';
+import { buildWaterfront } from './waterfront/build.mjs';
+import { buildSeaport } from './maritime/seaport.mjs';
 import { buildDraft } from './draft/build.mjs';
-
-const current = 'W18';
 
 const started = Date.now();
 function log(level, step, message) {
@@ -101,9 +102,9 @@ function regionalOutputs(region, world, protectedIds) {
   });
 }
 
-function run(release) {
-  const regions = release === current ? [w17, w18] : release === 'W17' ? [w17] : [];
-  const name = regions.length ? w16 : release;
+function buildSources() {
+  const regions = [w17, w18];
+  const name = w16;
   const extra = regions.flatMap((r) => r.baselines);
   for (const id of extra) {
     if (!fs.existsSync(layoutFile(id))) throw Error('Missing W5 input ' + id);
@@ -133,12 +134,11 @@ function run(release) {
     'build/terrain/shade/' + baseline + '.bin',
     'build/terrain/shade/' + baseline + '.json',
   ];
-  if (name === w16)
-    inputs.push(
-      'build/layout/' + harborBase + '.json',
-      'build/terrain/shade/' + harborBase + '.bin',
-      'build/terrain/shade/' + harborBase + '.json',
-    );
+  inputs.push(
+    'build/layout/' + harborBase + '.json',
+    'build/terrain/shade/' + harborBase + '.bin',
+    'build/terrain/shade/' + harborBase + '.json',
+  );
   const pinned = [
     'lots.json',
     ...fs
@@ -160,11 +160,9 @@ function run(release) {
   const city = read(build('streets/BEL.json'));
   const source = new Map(city.lots.map((l) => [l.id, l]));
   const blocks = develop(pilot(base, 'B2'), source, usage);
-  const fronts = name === w12 ? blocks : architecture(blocks);
-  const streets = name === w14 || name === w15 || name === w16 ? furnish(fronts) : fronts;
-  const layout = name === w15 || name === w16 ? finishStreets(streets) : streets;
+  const layout = finishStreets(furnish(architecture(blocks)));
   let outputs = [{ layout, name, shadeBase: baseline }];
-  if (name === w16) {
+  {
     const plan = network(world, city);
     const protectedIds = new Set([...protection.featured, ...Object.values(world.venue_sites).flat()]);
     outputs = [...outputs, { layout: read(layoutFile(harborBase)), name: harbor, shadeBase: harborBase }].map((o) => ({
@@ -201,22 +199,43 @@ function run(release) {
   );
   log('STEP', '3/3', publish(outputs, verify) + ' · ' + outputs.map((o) => o.name).join(' + '));
 }
-export function buildDowntown(name = current) {
-  if (![w12, w13, w14, w15, w16, 'W17', current].includes(name)) throw Error('Unsupported downtown release ' + name);
-  log('INFO', 'start', name + ' · W5 sources · 1 worker');
+async function synchronize() {
+  const lock = build('.publish.lock');
+  log('INFO', 'start', 'Atlas · complete release · local · 1 worker');
   try {
-    run(name);
-    log('OK', 'finish', '3/3 · failed 0 · skipped 0 · retries 0 · ' + (Date.now() - started) + ' ms');
+    fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
   } catch (error) {
+    if (error.code === 'EEXIST')
+      throw Error('Atlas build already locked by PID ' + fs.readFileSync(lock, 'utf8') + ' at ' + lock);
+    throw error;
+  }
+  try {
+    buildSources();
+    buildDraft();
+    buildSeaport();
+    await buildWaterfront();
+    if (process.exitCode) throw Error('Waterfront build failed');
+    log('STEP', 'release', 'Verifying all areas, terrain and distant city');
+    const doc = publishCurrent();
     log(
-      'ERROR',
-      'build',
-      error.message + ' · check the approved W5 baseline and site constraints · ' + (Date.now() - started) + ' ms',
+      'OK',
+      'release',
+      doc.id.slice(0, 12) +
+        ' · ' +
+        doc.layouts.length +
+        ' areas · 0 failed · 0 skipped · 0 retries · ' +
+        (Date.now() - started) +
+        ' ms',
     );
-    process.exitCode = 1;
+  } finally {
+    fs.unlinkSync(lock);
   }
 }
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  buildDowntown();
-  if (!process.exitCode) buildDraft();
+  try {
+    await synchronize();
+  } catch (error) {
+    log('ERROR', 'release', error.message + ' · 1 failed · no promotion · ' + (Date.now() - started) + ' ms');
+    process.exitCode = 1;
+  }
 }

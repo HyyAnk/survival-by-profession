@@ -7,7 +7,7 @@ import { protections } from '../draft/build.mjs';
 test('published regional catalogue, V2 continuity and cache bytes', () => {
   const report = read('draft', 'review'),
     w = read('draft', 'atlas-v3.draft');
-  assert.equal(report.layouts.length, 19);
+  assert.equal(report.layouts.length, 21);
   assert.equal(w.status, 'draft');
   assert.equal(w.version, 2);
   assert.equal(w.targetVersion, 3);

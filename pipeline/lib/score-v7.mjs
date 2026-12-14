@@ -32,6 +32,14 @@ const isInt = (v) => Number.isInteger(Number(v)) && v !== "" && v != null;
 /** true when the frontmatter uses scoring v7 (an `expected` block or a ledger) */
 export const usesV7 = (front) => !!(front?.scores?.expected || Array.isArray(front?.score_ledger));
 
+export function expectedWarnings(E) {
+  const warnings = [];
+  for (const k of AXES) if (!isInt(E[k]) || E[k] < 1 || E[k] > 10) warnings.push(`scores.expected.${k} must be a whole number 1–10 (the job's Job Profiles row)`);
+  if (!isInt(E.index) || E.index < 1 || E.index > 99) warnings.push("scores.expected.index must be a whole number 1–99 (the job's profile score /100)");
+  else if (E.label && String(E.label).toUpperCase() !== labelOf(E.index)) warnings.push(`scores.expected.label is ${E.label} but ${E.index}/100 reads ${labelOf(E.index)}`);
+  return warnings;
+}
+
 /**
  * Compute the proved score from the expected score + the ledger.
  * lines (optional) = parsed narration lines [{ text, part, segment }] — quotes are looked up there; scoreSegment = the
@@ -39,12 +47,8 @@ export const usesV7 = (front) => !!(front?.scores?.expected || Array.isArray(fro
  * Returns { expected, deltas, axes, index, label, steps, ledger, warnings, advice }.
  */
 export function scoreV7(front, lines = null, { scoreSegment = null } = {}) {
-  const warnings = [], advice = [];
   const E = front?.scores?.expected || {};
-  for (const k of AXES) if (!isInt(E[k]) || E[k] < 1 || E[k] > 10) warnings.push(`scores.expected.${k} must be a whole number 1–10 (the job's Job Profiles row)`);
-  if (!isInt(E.index) || E.index < 1 || E.index > 99) warnings.push("scores.expected.index must be a whole number 1–99 (the job's profile score /100)");
-  else if (E.label && String(E.label).toUpperCase() !== labelOf(E.index)) warnings.push(`scores.expected.label is ${E.label} but ${E.index}/100 reads ${labelOf(E.index)}`);
-
+  const warnings = expectedWarnings(E), advice = [];
   const ledger = Array.isArray(front?.score_ledger) ? front.score_ledger : [];
   if (!ledger.length) warnings.push("score_ledger is empty — scoring v7 proves every point up or down with a line of the script");
   const deltas = Object.fromEntries(AXES.map((k) => [k, 0]));

@@ -1,3 +1,4 @@
+import { layoutFile } from "../atlas/current/catalogue.mjs";
 import { checkPortals } from "../../channel/h3/engine/venue-portals.js";
 import { venueVisit, roomPatch } from "./venue/continuity.mjs";
 import { prepareVenue } from "../../channel/h3/engine/venue-actions.js";
@@ -178,6 +179,7 @@ const chosen = storyScenes.filter((s) => (!wantParts || wantParts.has(s.part)) &
 if (!chosen.length && !recapScene) { console.error("STOP: no scene with voiced lines in the selection"); process.exit(2); }
 
 const report = { episode: ep.episode_id, compiled_at: new Date().toISOString(), align: ALIGN, stages: [], gaps: [], totals: {} };
+if (ep.bridge) report.bridge = {sha256: ep.bridge.sha256, start: ep.bridge.start, requests: ep.bridge.requests};
 const gapSeen = new Set();
 const gap = (stage, g) => {
   const key = `${g.kind}|${g.what}`;
@@ -314,6 +316,8 @@ async function compileStage(scene, idx, keepOnly = false) {
   const placeName = entry?.place || bp || `scene ${scene.n}`;
   const id = `s${String(scene.n).padStart(2, "0")}_${placeKey(placeName).replace(/\s+/g, "_").slice(0, 24)}`;
   const stage = { id, scene: scene.n, part: scene.part, place: placeName, bar: scene.bar.text, start: r3(scene.start), end: r3(scene.end), gaps: [], todo: [] };
+  const brief = ep.bridge?.scenes.find(s => s.n === scene.n && s.part === scene.part);
+  if (brief) stage.brief = brief;
   const dir = path.join(OUT, "stages", id);
   const old = readJson(path.join(dir, "scene.json"), null);
   // hand work is never overwritten: "hand": true, or a todo someone finished (done_by) — delete the stage folder to recompile it
@@ -353,7 +357,7 @@ async function compileStage(scene, idx, keepOnly = false) {
   const venue = !layout?.zones?.length && entry?.site && !args["no-plan"] &&
     venues.resolve({ category: clsPre.category, site: entry.site, venueId: entry.venueId });
   if (venue && ((cityAnchor && !cityAnchor.outdoor) || (venue.program.vessel && !venue.program.site))) {
-    const cityJson = cityAnchor && readJson(path.join(ROOT_DIR, "channel", "atlas", "build", "layout", `${cityAnchor.layout}.json`), null);
+    const cityJson = cityAnchor && readJson(layoutFile(cityAnchor.layout), null);
     const shell = shellFrom(cityAnchor, cityJson, venue.program);
     if (venue.program.site && !shell) throw new Error("Missing matched atlas lot for " + entry.site);
     const canonPlan = /^H3-E0\d\d$/.test(String(ep.episode_id)) && !args["sets-local"];
@@ -1761,6 +1765,7 @@ async function compileStage(scene, idx, keepOnly = false) {
 
   const allFx = [...fightFx, ...(vehCompiled.fx || [])];
   const scenePlay = {
+    ...(brief ? { storyBrief: brief } : {}),
     title: `${placeName} · ${scene.bar.text}`,
     compiled: { by: "pipeline/h3/compile-scene.mjs", episode: ep.episode_id, scene: scene.n, from: stage.start, lines: L.map((l) => l.id) },
     duration: D,
@@ -2213,6 +2218,10 @@ const stages = results.map((r) => r.stage);
 const film = stages.reduce((s, x) => s + (x.duration || 0), 0);
 const fightS = stages.reduce((s, x) => s + (x.fight_s || 0), 0);
 report.stages = stages;
+if (ep.bridge) {
+  const {prioritize} = await import("./bridge/requests.mjs");
+  report.bridge.requests = prioritize([...ep.bridge.requests, ...report.gaps]);
+}
 report.episodes = episodes;
 report.totals = { stages: stages.length, film_s: r3(film), fight_stub_s: r3(fightS), auto_s: r3(film - fightS), auto_share: r3((film - fightS) / film), shows_compiled: stages.reduce((s, x) => s + (x.show || 0), 0), show_stubs: stages.reduce((s, x) => s + (x.show_stubs || 0), 0), paced: stages.reduce((s, x) => s + (x.paces?.length || 0), 0), gaps: report.gaps.length };
 writeJson(path.join(OUT, "compile_report.json"), report);

@@ -677,7 +677,8 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
       const signal = ja.length >= 5 || [...j.roads.keys()].some((r) => ["arterial", "drive", "freeway"].includes(r.cls));
       const perRoad = new Map(); for (const A of ja) perRoad.set(A.r, (perRoad.get(A.r) || 0) + 1);
       const green = [...j.roads.keys()][0];
-      const partialAmber = blackout === "partial" && (((jIdx + 1) * 2654435761) >>> 0) % 7 === 0;
+      const signalOut = disaster?.powerAt ? !disaster.powerAt(j.p) : blackout;
+      const partialAmber = signalOut === "partial" && (((jIdx + 1) * 2654435761) >>> 0) % 7 === 0;
       for (const A of ja) {
         const r = A.r; if (r.cls === "lane" || r.cls === "freeway") continue;
         const kind = signal ? "signal" : ja.length >= 4 ? "stop" : perRoad.get(r) === 1 && perRoad.size > 1 ? "giveway" : null;
@@ -707,10 +708,10 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
             const hc = [c[0] + toLane[0] * off, c[1] + toLane[1] * off];
             const HB = (cy, cz, hx, hy2, hz) => box3([hc[0] + face[0] * cz, y0 + cy, hc[1] + face[1] * cz], right, face, hx, hy2, hz);
             add(solid, HEAD, HB(hy, 0.12, 0.17, 0.48, 0.13));
-            const on = blackout === true ? -1 : blackout === "partial" ? (partialAmber ? 1 : -1) : (r === green ? 2 : 0);   // 0 red, 1 amber, 2 green
+            const on = signalOut === true ? -1 : signalOut === "partial" ? (partialAmber ? 1 : -1) : (r === green ? 2 : 0);   // 0 red, 1 amber, 2 green
             ["#d8392c", "#e7a823", "#39b65a"].forEach((hex, k) => {
               const t = HB(hy + 0.3 - k * 0.3, 0.27, 0.1, 0.1, 0.025);
-              if (k === on) add(lit, hex, t); else add(solid, mixHex(hex, "#000000", blackout ? 0.72 : 0.62), t);
+              if (k === on) add(lit, hex, t); else add(solid, mixHex(hex, "#000000", signalOut ? 0.72 : 0.62), t);
             });
           }
           add(solid, "#c9a63c", box3([c[0] + face[0] * 0.1, y0 + 1.1, c[1] + face[1] * 0.1], right, face, 0.07, 0.1, 0.06));   // push button

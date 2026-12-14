@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Headless stills + frame cost of the "Xem Thế Giới" viewer (docs/world-ground.md "Viewer" / "Painted look").
-//   node pipeline/atlas/world-shot.mjs --port 4325 --layout BEL_oldharbor_w5 --shots shots.json --out <dir> [--q look=flat] [--tag after]
+//   node pipeline/atlas/world-shot.mjs --port 4325 --layout BEL_oldharbor --shots shots.json --out <dir> [--q look=flat] [--tag after]
 // shots.json: [{ "name": "park", "cam": [x, y, z, tx, ty, tz], "mode": "fly" | "walk", "hour": 12 }]
 // Needs a running world-view server (node pipeline/atlas/world-view.mjs --port N). Drives Chrome over the DevTools
 // protocol: one page per shot, waits for window.__world, lets the city build its near tiles, then saves <out>/<tag>_<name>.png
@@ -11,7 +11,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
-const PORT = Number(opt('--port', 4324)), LAYOUT = opt('--layout', 'BEL_oldharbor_w5'), OUT = path.resolve(opt('--out', '.')), TAG = opt('--tag', 'shot');
+const PORT = Number(opt('--port', 4324)), LAYOUT = opt('--layout', 'BEL_oldharbor'), OUT = path.resolve(opt('--out', '.')), TAG = opt('--tag', 'shot');
 const EXTRA = opt('--q', ''), SHOTS = JSON.parse(fs.readFileSync(opt('--shots'), 'utf8')), W = Number(opt('--w', 1600)), H = Number(opt('--h', 900));
 fs.mkdirSync(OUT, { recursive: true });
 const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((p) => fs.existsSync(p));

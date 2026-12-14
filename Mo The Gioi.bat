@@ -14,9 +14,11 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if exist "channel\atlas\build\layout\BEL_downtown_w5.json" (
-  node pipeline\atlas\downtown-build.mjs
-  if errorlevel 1 echo [WARN] Khong dong bo duoc Bellhaven. Dang giu ban da dung gan nhat.
+node pipeline\atlas\downtown-build.mjs
+if errorlevel 1 (
+  echo [ERROR] Dong bo that bai. Kiem tra loi phia tren va thu lai.
+  pause
+  exit /b 1
 )
 echo Dang mo Xem The Gioi: %URL%
 echo Ghim review luu vao channel\atlas\review\. Dong cua so nay de tat.

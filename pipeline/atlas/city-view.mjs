@@ -3,6 +3,7 @@
 //   node pipeline/atlas/city-view.mjs BEL_downtown            → channel/atlas/build/city/BEL_downtown.png (the test sheet)
 //   node pipeline/atlas/city-view.mjs BEL_downtown --serve    → orbit view in a browser (http://127.0.0.1:4322/…)
 //   … --dump    also print the page's info line (timings, tiles, colliders, anchors, item checks)
+import {current, assetFile, modelIds} from './current/catalogue.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -12,12 +13,19 @@ import { ROOT } from './lib.mjs';
 
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const name = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--port') || 'BEL_downtown', serve = args.includes('--serve');
-if (!fs.existsSync(path.join(ROOT, 'channel/atlas/build/layout', `${name}.json`))) { console.error(`no layout ${name} — run: node pipeline/atlas/city-layout.mjs <CITY> --name <name>`); process.exit(1); }
+if (!current().resolve(name)) { console.error(`no layout ${name} — run: node pipeline/atlas/downtown-build.mjs`); process.exit(1); }
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream', '.webp': 'image/webp' };
-const OK = ['channel/atlas/kit', 'channel/atlas/build/layout', 'channel/atlas/ground', 'channel/atlas/vendor', 'channel/h3'].map((p) => path.join(ROOT, p));
+const OK = ['channel/atlas/kit', 'channel/atlas/ground', 'channel/atlas/vendor', 'channel/h3'].map((p) => path.join(ROOT, p));
 const server = http.createServer((req, res) => {
-  const file = path.normalize(path.join(ROOT, decodeURIComponent(req.url.split('?')[0])));
-  if (!OK.some((d) => file.startsWith(d)) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); res.end('not found'); return; }
+  const urlPath = decodeURIComponent(req.url.split('?')[0]);
+  if (urlPath === '/channel/atlas/kit/models/index.json') {
+    res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'});
+    res.end(JSON.stringify(modelIds()));
+    return;
+  }
+  const asset = urlPath.startsWith('/channel/atlas/build/') && assetFile(urlPath,current());
+  const file = asset || path.normalize(path.join(ROOT,urlPath));
+  if ((!asset && !OK.some((d) => file.startsWith(d + path.sep))) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); res.end('not found'); return; }
   res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
   fs.createReadStream(file).pipe(res);
 });

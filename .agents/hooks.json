@@ -1,16 +1,21 @@
 {
+  "sbp-task-router": {
+    "PreInvocation": [
+      { "type": "command", "command": "node -e \"process.chdir(require('child_process').execFileSync('git',['rev-parse','--show-toplevel']).toString().trim());require('module').runMain()\" agent-system/router/hook.mjs", "timeout": 5 }
+    ]
+  },
   "sync-claude-rules": {
     "SessionStart": [
       {
         "type": "command",
-        "command": "node ../pipeline/sync-agent-rules.mjs --hook-agy",
+        "command": "node -e \"process.chdir(require('child_process').execFileSync('git',['rev-parse','--show-toplevel']).toString().trim());require('module').runMain()\" pipeline/sync-agent-rules.mjs --hook-agy",
         "timeout": 10
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
-        "command": "node ../pipeline/sync-agent-rules.mjs --hook-agy",
+        "command": "node -e \"process.chdir(require('child_process').execFileSync('git',['rev-parse','--show-toplevel']).toString().trim());require('module').runMain()\" pipeline/sync-agent-rules.mjs --hook-agy",
         "timeout": 10
       }
     ],
@@ -20,9 +25,10 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ../pipeline/sync-agent-rules.mjs --hook-agy",
+            "command": "node -e \"process.chdir(require('child_process').execFileSync('git',['rev-parse','--show-toplevel']).toString().trim());require('module').runMain()\" pipeline/sync-agent-rules.mjs --hook-agy",
             "timeout": 10
-          }
+          },
+          {"type":"command","command":"node -e \"process.chdir(require('child_process').execFileSync('git',['rev-parse','--show-toplevel']).toString().trim());require('module').runMain()\" agent-system/router/hook.mjs --discovery-agy","timeout":8}
         ]
       }
     ]

@@ -13,6 +13,7 @@
 //   the vehicle bumps there (a run-over), else listed as advice.
 //   node pipeline/h3/vehicle-check.mjs <stage dir | episode dir> [--fps 30] [--json out.json] [--no-city] [--all]
 // Exported: vehicleCheck(stageDir, opts) -> { hits, errors, warnings } (validate.mjs runs it when a stage has vehicles).
+import { layoutFile } from "../atlas/current/catalogue.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -187,7 +188,7 @@ const PIECE_SKIP = new Set(["crossing", "marking", "manhole", "drain", "kerb", "
 async function cityThings(world, corridor, log) {
   const C = world.city;
   if (!C?.layout) return [];
-  const file = path.join(ROOT, "channel", "atlas", "build", "layout", `${C.layout}.json`);
+  const file = layoutFile(C.layout);
   if (!fs.existsSync(file)) { log?.(`  (city layout ${C.layout} not built here — city not checked)`); return []; }
   const layout = readJson(file);
   const [ox, oz] = C.origin || [0, 0], cy = C.yaw || 0;

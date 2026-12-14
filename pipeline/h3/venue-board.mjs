@@ -7,13 +7,14 @@
 //   node pipeline/h3/venue-board.mjs --unit <id>     one unit in full (what to build)
 //   node pipeline/h3/venue-board.mjs --md            writes docs/h3-venue-list.md (the readable list)
 
+import { currentAtlas } from "../atlas/current/catalogue.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SETS = JSON.parse(fs.readFileSync(path.join(ROOT, "channel/atlas/venue_sets.json"), "utf8"));
-const ATLAS = JSON.parse(fs.readFileSync(path.join(ROOT, "channel/atlas/atlas.json"), "utf8"));
+const ATLAS = currentAtlas();
 const VENUES = JSON.parse(fs.readFileSync(path.join(ROOT, "channel/atlas/venues.json"), "utf8"));
 const CLAIM_DIR = path.join(ROOT, "pipeline/h3/compile/venues");
 

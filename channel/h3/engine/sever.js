@@ -96,7 +96,7 @@ export function copyLimb(fig, bone, c0, skip = null) {
 /**
  * createSevers(scene, figures, tracks, excludeFromOutline) -> { apply(t) } | null (no track has a sever: nothing is built)
  */
-export function createSevers(scene, figures, tracks, excludeFromOutline = []) {
+export function createSevers(scene, figures, tracks, excludeFromOutline = [], contacts = []) {
   const list = [];
   for (const [id, track] of tracks) {
     const fig = figures.get(id);
@@ -107,7 +107,8 @@ export function createSevers(scene, figures, tracks, excludeFromOutline = []) {
       const bone = cut && fig[cut[0]];
       if (!bone || seen.has(ev.part)) continue;
       seen.add(ev.part);
-      list.push({ id, fig, track, ev, bone, end: cut[1] ? fig[cut[1]] : null });
+      const contact = contacts.find(c => c.on === id && Math.abs(c.impactT - ev.t) < .001);
+      list.push({ id, fig, track, ev, bone, contact, end: cut[1] ? fig[cut[1]] : null });
     }
   }
   if (!list.length) return null;
@@ -188,7 +189,9 @@ export function createSevers(scene, figures, tracks, excludeFromOutline = []) {
     //  are drawn by fx-scene.js)
     const puffs = [];
     // (`swallow`: taken in by a machine's rollers, machine.js — the piece is gone, only the stump is left; no puff)
-    for (let i = 0; i < (sq || ev.swallow ? 0 : 5); i++) {
+    // A linked impact already emits surface flecks. A second cloud here
+    // would cover the performer and hang in space after the pose changes.
+    for (let i = 0; i < (sq || ev.swallow || s.contact ? 0 : 5); i++) {
       const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color: 0xe6eae8, transparent: true, opacity: 0, depthWrite: false }));
       m.visible = false;
       const a = h(10 + i) * Math.PI * 2;

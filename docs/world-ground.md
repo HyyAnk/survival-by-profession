@@ -224,15 +224,10 @@ cycle lanes, road wear by traffic.
 
 ## Viewer "Xem Thế Giới" (2026-12-10 — `pipeline/atlas/world-view.mjs`, `channel/h3/viewer/world.html` + `world-view.js`)
 
-**Always the newest version, one trusted list (owner 2026-12-10, "chỉ còn 4 khu"):** the list shows one entry per area — the highest stage of it (`<area>_w5` from the block generator over the stand-in `<area>`), with its stage and the time it was made. Group "Bản chuẩn (W5)" = areas whose newest version is W5+ (the standard); group "Cắt cho tập phim (thử) — chưa qua W5" = newest versions still at the stand-in stage (cut-outs the scene compiler makes around a test episode's places, e.g. `BEL_police`); older versions are NOT listed (still open by URL with `exact=1`, shown as "Bản cũ (đang mở)" only while one is open). `layout=<area>` opens its newest version. The page polls `/api/stamp` every 3 s and reloads on the same camera when its layout is rewritten, a newer stage appears or a City Kit model / `wanted.json` / `palette.json` changes (a change is taken once it is still for one poll; while a note is typed it waits behind a button).
+The viewer serves the [unified H3 release](world-current.md). Open `Mo The Gioi.bat` or run `node pipeline/atlas/world-view.mjs --open` after a complete build. Use http://127.0.0.1:4324/ and stable area names. Old numbered URLs and `exact=1` select the current area. The menu lists each area once and groups episode cuts separately.
 
-The owner's review tool: `Mo The Gioi.bat` (or `node pipeline/atlas/world-view.mjs --open`) → http://127.0.0.1:4324/.
-- **The newest start wins (2026-12-11):** a server process reads its file list once; one a Claude session had started hidden
-  on 12-10 kept port 4324, the .bat said "đang bận" and closed, and the page ran on the old server (no `build/far` → only
-  the 1.6 km area from high up). Now a start on a port held by another `world-view.mjs` stops it and takes the port
-  (Windows: netstat + the process's command line; anything else on the port is left alone). The page shows a red line
-  under the version when the far city fails to load ("Thiếu phố xa…").
-- Any layout in `channel/atlas/build/layout/` (picker; a switch reloads the page, ≈ 9–15 s per city).
+The viewer checks the release, engine and City Kit every three seconds. Two matching checks trigger a reload at the current camera once note editing ends. If publication occurs during loading, the viewer restarts with one consistent set of assets. On Windows a new viewer can replace an earlier viewer on the same port.
+
 - **Bay** (orbit; WASD slides, double-click flies to a point) and **Đi bộ** (eye 1.65 m on `surfaceAt`, so kerbs and
   bridge decks are felt; WASD + pointer-lock mouse, Shift runs; colliders and deep water stop the walker).
 - Jump list (bridges, named lots, street names, shop names, pins), a minimap (north = −z up; click = go), the hour

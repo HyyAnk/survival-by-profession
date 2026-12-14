@@ -36,7 +36,8 @@ test("a concave lake has aligned depth, upward faces, no missing or duplicated s
 
 test("atlas looks remain distinct with or without reflection and allow backward seeks", () => {
   const mats = Object.values(WATER_LOOK).map((look) => waterMaterial({ color: "#123456", look }));
-  assert.equal(new Set(mats.map((m) => m.userData.uniforms.uDeep.value.getHex())).size, 3);
+  for (const kind of ["sea", "lake", "river", "marsh"]) assert.ok(WATER_LOOK[kind], kind);
+  assert.equal(new Set(mats.map((m) => m.userData.uniforms.uDeep.value.getHex())).size, mats.length);
   setWaterTime(mats, 12);
   setWaterTime(mats, 3);
   for (const m of mats) assert.equal(m.userData.uniforms.uTime.value, 3);

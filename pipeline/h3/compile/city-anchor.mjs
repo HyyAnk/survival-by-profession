@@ -1,12 +1,12 @@
 // Resolves real World Atlas / City Kit anchors (entrance, back_door, loading, pavementSpot) from city.js
 // so interior sets in S3 connect flush onto the real street outside instead of a dark void.
+import { layoutFile } from "../../atlas/current/catalogue.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, readJson } from "../../lib/common.mjs";
 
 const KIT_DIR = path.join(ROOT, "channel", "atlas", "kit");
-const LAYOUTS_DIR = path.join(ROOT, "channel", "atlas", "build", "layout");
 const ENGINE_CITY = pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "city.js")).href;
 
 const _cityCache = new Map();
@@ -43,12 +43,9 @@ async function loadKitForLayout(layout) {
 }
 
 async function loadPreparedCity(layoutName) {
-  if (_cityCache.has(layoutName)) return _cityCache.get(layoutName);
-  const file = path.join(LAYOUTS_DIR, `${layoutName}.json`);
-  if (!fs.existsSync(file)) {
-    _cityCache.set(layoutName, null);
-    return null;
-  }
+  const file = layoutFile(layoutName);
+  if (_cityCache.has(file)) return _cityCache.get(file);
+  if (!fs.existsSync(file)) return null;
   const layout = readJson(file);
   const [{ createCity }, kit] = await Promise.all([import(ENGINE_CITY), loadKitForLayout(layout)]);
   const city = createCity({
@@ -64,7 +61,7 @@ async function loadPreparedCity(layoutName) {
   });
   city.prepare();
   const entry = { layoutName, layout, city };
-  _cityCache.set(layoutName, entry);
+  _cityCache.set(file, entry);
   return entry;
 }
 

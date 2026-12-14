@@ -7,19 +7,16 @@
 //   needs:
 //     - { kind: place | item | move | other, what: "…", day?: 33, city?: BEL }
 // Checks only bite once a script uses the new keys (any `site` / `new` / `home_city` / `needs`), so older scripts parse as before.
+import { currentAtlas as loadAtlas } from "../atlas/current/catalogue.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const ATLAS = path.join(ROOT, "channel", "atlas", "atlas.json");
 const LOTS = path.join(ROOT, "channel", "atlas", "build", "lots.json");
-let atlas = null, lotIndex = null;
+let lotIndex = null;
 
-export function loadAtlas() {
-  if (!atlas) atlas = JSON.parse(fs.readFileSync(ATLAS, "utf8"));
-  return atlas;
-}
+export { loadAtlas };
 function lots() {
   if (!lotIndex) {
     lotIndex = new Map();

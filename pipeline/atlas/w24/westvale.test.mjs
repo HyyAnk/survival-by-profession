@@ -14,7 +14,7 @@ test('R9 and the complete Miller Farm approach', async () => {
   assert.deepEqual(s.line[0], r.line[1]);
   assert.deepEqual(km(s.line.at(-1)), loadAtlas().pois.find((p) => p.id === 'P15').at);
   assert.ok(l.fields.length >= 20);
-  assert.equal(new Set(l.fields.map((f) => f.crop)).size, 4);
+  assert.equal(new Set(l.fields.map((f) => f.crop)).size, 5);
   const homes = l.place.filter((p) => !p.prop);
   assert.ok(homes.every((p) => p.at[0] < -300 || p.at[0] > 700));
   for (const [i, p] of homes.entries())

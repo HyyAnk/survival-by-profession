@@ -1,10 +1,20 @@
 # Survival by Profession — video production system
 
-YouTube channel "Survival by Profession": long-form (20–28 min) POV stories, "how useful is
-your job when the world breaks?". Scripts are written and locked on Google Drive; this
-folder turns a locked script into a finished video with HyperFrames.
+YouTube channel "Survival by Profession": long-form POV stories, "how useful is
+your job when the world breaks?" Start with `agent-system/START_HERE.md` from the video repo root.
+Drafts live in SBP Script Room. This repo produces video from the locked script delivered via Drive.
+For the local S7 reader, use story.dashboard and SBP Script Room/DASHBOARD.md. Opening the reader never authorizes editorial decisions or production.
+For S5, use Script Room tools/bridge.mjs for read-only feasibility and draft analysis. Follow docs/h3-story-package.md for an existing locked package. Validate the received source first. A package is not authorization to ingest, bind a venue or start production.
+Writing requests start here in the same conversation. Follow `agent-system/domains/script-room.md` and the resolved room's own rules. Use the current task's roles and required reading. For an existing story run `node agent-system/router/route.mjs <task.id> --story H3-E###` before relying on a saved decision. Show the full Vietnamese Outline through the ending. After approval and a request to write, complete the English draft with internal Part checks.
+Use A3 suggestions only as reading pointers. If absent or the task changes, look up the current task in `agent-system/START_HERE.md`. Approval, locking and publishing each need the owner's decision.
+
+**A8.1** Every agent adding, changing or retiring a feature, tool or shared rule must follow `agent-system/ARCHITECTURE_IMPACT.md` even without hooks. Before editing, identify the source, actual consumers, compatibility risks across video and Script Room and the checks needed. At handoff, report actual impact, evidence and gaps. Keep local changes brief. Ordinary story work needs no architecture report.
 
 The user writes in Vietnamese; answer in Vietnamese. Scripts and on-screen text are English.
+**A8.2** After feature, module or documentation changes, check `node agent-system/doctor.mjs --discovery --json` before handoff. Compare findings with the actual changes. Supported post-edit hooks notify on gaps. Do not extend the initial baseline to silence warnings.
+**A8.3** Implementers must maintain the affected map, dependencies, documents and task guidance in the same change. Follow `agent-system/ARCHITECTURE_MAINTENANCE.md` and verify with `node agent-system/router/route.mjs --source video <path>`. Keep review-only tasks read-only.
+**A8.4** When H3 changes what a writer can ask for, update the live capability guidance and its evidence per `docs/h3-story-package.md`. Verify `tools/bridge.mjs brief` and `gaps` at S. Keep scene requests open until checked in context. Never infer story approval or production authority.
+**A8.5** Before handing off a feature, tool or shared-rule change, run `node agent-system/doctor.mjs --compatibility --json` after sync. Read `gate` and report blockers, warnings and untested scope per `agent-system/doctor/README.md`. Run once across both trusted checkouts. Ordinary writing and review are exempt.
 ## H3 ONLY from 2026-12-10 (owner: "tất cả mọi công việc sẽ sử dụng và áp dụng cho H3, tôi sẽ ngừng sử dụng H2")
 
 Every new story and all new work (scripts, rules, tools, engine, owner rules) is **H3**, the 3-D three.js method (`docs/h3-architecture.md`,
@@ -12,9 +22,9 @@ Every new story and all new work (scripts, rules, tools, engine, owner rules) is
 script (`--legacy-h2` only to re-ingest / patch a finished H2 episode). Ids continue the channel numbering as `H3-E###` (first **H3-E047**),
 Drive `02_Episodes/H3/`, tracker tab "Episodes H3"; venues and survival rules are Free again for H3 (anti-repeat counts within H3 only).
 Owner rules written for H2 (looks, no beard, no belly, fights, one place = one take, calm camera, dialogue, voice first…) carry over to H3.
-Script side: the script ↔ H3 bridge `docs/script-h3-bridge.md` (dialogue lines, atlas places + needs, continuity; Writing Rules v6.6).
+Script side: select task modules from `rules/v7/README.md` in SBP Script Room. Follow `rules/outline/README.md` for Outlines and `stories/REVISIONS.md` for scoped feedback, impact, comparison and recovery. The owner reads one Vietnamese Outline through the ending. After approval and a request to write, follow `rules/writing/README.md` for the English draft, internal Part checks, nine editorial passes and reader copies. Use module 10 and `rules/current.md` for formatting and handoff. `docs/script-h3-bridge.md` includes both proposals and implemented features. A check never records approval or authorizes ingest.
 **No 9:16 in H3 (owner 12-11):** one 16:9 video, no Shorts / trailer; those tools STOP on H3 (h3-architecture.md "One 16:9 video").
-H3 steps: `run.mjs ingest → voice → compile (S3 scene compiler: stages + `todo` fights + gaps) → build → snapshot → render` (`docs/h3-architecture.md` "Scene compiler"); the first H3 story is also the pilot (bridge S4). The H2 sections below stay
+H3 steps: `node pipeline/ingest.mjs --file <locked.md>`, then `node pipeline/run.mjs <step> <ID>` for voice → compile → build → snapshot → render (see `README.md` and “Scene compiler” in `docs/h3-architecture.md`). Check compiler stages, fight todos and gaps. The first H3 story is also the pilot (bridge S4). The H2 sections below stay
 only for maintaining finished H2 episodes.
 - **New H3 demos** — run `node pipeline/run.mjs demo <episode> --scene <n>` from the current integrated checkout. Use the episode source and recording. The command creates an isolated build, checks the packaged engine and renders the scene. See `docs/h3-demo.md` for the E902 performance and build-only checks.
 - **Render cache + patch (2026-12-11, `docs/render-patch-cache.md` "H3"):** `run.mjs render` caches per-place blocks; after a fix `run.mjs patch H3-E### --dry-run` → `patch`.
@@ -35,7 +45,7 @@ Every story is ONE video and ONE file `<ID>_script_final.md` (Drive search `titl
 10 parts (Act 1 Trapped = Parts 1–5, Day 0–30; Act 2 Breakout = Parts 6–10, Day 31–60). No `episode_id`/`ep`; the story id
 IS the video id: `node pipeline/run.mjs <step> H2-E003`, folder `episodes/H2-E003_police_zombie/`. Old `-1`/`-2` files and
 folders are superseded (discard; rebuild from the merged file). Ingest detects it (`episode.json → one_video: true`) and
-checks: exactly 10 parts, `days: "0-60"`, rule N in Part N (rules 1–10), Part 5 ends on its Day-30 [CLIFF], Part 10 ends
+checks: exactly 10 parts, `days: "0-60"` before sequel offsets. H3 uses eight visible rules numbered 1–8 in Parts 1–4 and 6–9 (Writing Rules v6.8 B1). Rule N in Part N is legacy H2. Part 5 ends on its Day-30 [CLIFF], Part 10 ends
 with `> SCORECARD` … "The <job> file closed.", `scores` + `mystery.{question,answer,open_question}`.
 - **Scorecard segment = parts + 1 (11)**, coda = 12 (5-part videos keep 6/7): `episode.json → roles`; plan.mjs/tts.py read it.
   Line ids of the scorecard are `s11_nnn`.
@@ -44,7 +54,7 @@ with `> SCORECARD` … "The <job> file closed.", `scores` + `mystery.{question,a
   closed case-file card. The scorecard portrait = the LAST part file's top-level `portrait` (H2: p10.json).
 - **Titles**: the main title = the script's `title` (owner 2026-10-20; `seriesTitle()` returns it for one-video stories).
 - **Chapters**: one per part, `Day N · <Part title>` (N = first day in `parts[].days`), first at 0:00 (render.mjs).
-- **Shorts**: one per part, numbered 1–10 locally (no Ep. offset); title = the script's `parts[].short_title` + the world
+- **Shorts (legacy H2 only)**: one per part, numbered 1–10 locally (no Ep. offset); title = the script's `parts[].short_title` + the world
   Short hashtags when ≤ 100 chars (owner 2026-10-20); each end card "NEXT · PART N+1", Part 10 points to the full video.
 - **Dashboard**: a one-video story shows one tile (`oneVideo`) instead of Ep. 1 / Ep. 2.
 - **H2 look rule** (README 2026-10-19 wording): also no pockets, zips or laces on clothing (ingest flags them).
@@ -59,7 +69,9 @@ STATUS `status_fields`, text scorecard, combat SPECIAL): read `docs/special-epis
 **Sequels** (frontmatter `series: { prev, offset }`, `> PREVIOUSLY` + `[RECAP]` lines; owner-approved opening template 2026-11-11,
 first H2-E033): read `docs/series-sequel.md` before ingest / h2-init / planning Part 1. **H3 sequels: `docs/series-sequel-h3.md`** (owner 2026-12-10: same template, recap re-filmed from the previous episode's place stages, the world carries over; no hair registry in H3).
 
-**Opening hook** (owner 2026-11-18, non-fighting jobs): a `> COLD OPEN · DAY N · PLACE` scene of 3–5 `[COLD]` lines (frontmatter
+**H3 opening** follows v6.8 A3. F1 has one 8–15 word `[COLD]` line with a later payoff. F4 is retired. Sequels use F2 and PREVIOUSLY.
+
+**Legacy H2 opening hook** (owner 2026-11-18, non-fighting jobs): a `> COLD OPEN · DAY N · PLACE` scene of 3–5 `[COLD]` lines (frontmatter
 `cold_open`) borrowed from the job's big moment, then Day 0; first kill by the job, no postcard `[WIDE]` run under threat, a near-death
 and a clock in Part 1. Script-agent prompt + pipeline notes: `docs/script-agent-opening-hook-prompt.md`; building it (plan the source part
 first, cold shots `src` + `node pipeline/h2/cold-open.mjs <ID>`, "N DAYS EARLIER" card): `pipeline/h2/guide/set-pieces.md` "Cold open".
@@ -236,16 +248,7 @@ page over a shot; SURVIVAL RULE card = big illustration + rule; no picture < 1 s
   gates): `docs/h2-engine-passes.md` "Pass map"; every engine name → its file: `pipeline/h2/ENGINE_INDEX.md`.
 - **Unpop (2026-12-01):** nobody appears / vanishes inside the picture — `enter: { from: "crowd" }` / `exit: { into: "crowd" }`, doorway, cut-out or off-frame; `pop-check` + fight-read SLOW required in PLAN / REVIEW / FIGHT briefs; fixer `pipeline/h2/unpop.mjs <ep> --parts N [--write]`.
 - **Turn (motion 53, 2026-12-02):** a living person becomes one of the dead ON SCREEN, the same figure — step `turn: "slow" | "fast" | "wake"`, then `turned: true` on the same key in later shots; never hide the living actor and unhide an `<id>@dead` copy (`pipeline/h2/guide/turning.md`).
-- **E041 pass (motion 54, 2026-12-02):** seated back view + `turn` in the seat / `wake` that stays down, `inhaler` `puff`, `radio_talk`, standing `brace`, hip carry, `rise { to }` / `drag { alive }` haul, cabin `window_rows` / `cutout` haul-in / indoor weather `dry`, pole `pin`/`fend` facing + reach, fuse-takes + gate false flags (`pipeline/h2/guide/e041-pass.md`).
-- **E042 Biker + Set-Pieces + Cold Open (2026-12-02, opt-in):** `cruiser` / `flatbed_ramp` / `iron_beast` (`plow_crush`) / armored `pickup` (`hatch`/`plunge_off`) / `guardrail_ramp` / crowd `pour_off` + `bike_chain`, `sawn_off`, `biker_vest`, `sight_hud { style: "green_dot" }`, `crossbow_ecu` (`front`/`eye`/`release`), `bolt_cam { mode: "bullet_time", wall_pin }`, `cold_open.card` (`docs/h2-engine-passes.md` + `guide/vehicles.md` / `set-pieces.md`).
-- **Speed-Ramp Combat & Surprise Blitz Curves (2026-12-05, opt-in):** `stage.slowmo` presets `curve: "blitz" | "whip" | "dash" | "impact" | "launch"` (`startFast: true` / `"blitz"` starts at `2.8–3.0×` from Frame 0 for shock rescue entrances — never slow `expoIn` pre-roll — → 2–3f `brake` → `rate` slow-mo → `snap` release + `lines`) & `EASE` `"expoIn" | "expoOut" | "whip" | "lunge"`; merge verbose stunt lines with `% CUT` (`guide/camera-depth.md`).
-- **E042 Pass D — 3-D Concrete Cover, Wide Flush Twin-Beam Ramp & Chasm Jump (2026-12-06, opt-in):** `guardrail_ramp` (`view: "side"|"deck_fwd"|"deck_rev"`, `tail`, `w_px`, flush zero-gap twin W-beam plate + concrete wedges), `guardrail_beam`, `concrete_pillar` & `concrete_barrier` (`chips` bullet craters + spall bursts), vehicle `chasm_x` / `no_ground` (`guide/set-pieces.md`, `guide/vehicles.md`).
-- **E042 Pass E — Pre-Stuck `arrow` Take Fix & V-Plow Car Shove (2026-12-06, opt-in):** `fuse-takes.mjs` keeps pre-stuck `arrow` (`at < 0`) single without mid-take re-flight; 3-D `vehicle` (`car`/`suv`/`van`/`pickup`) `plow_shove` (`by`/`at`/`to`/`yawTo`/`roll`/`done`/`sparks` + `cp-scrape-metal` foley) (`guide/vehicles.md`).
-- **E044 Metro Architect & Set-Pieces (2026-12-06, opt-in):** `ranging_pole { short, stain }` + `plant_brace` / `sit_pole_lap` / `mattress_roll`, `pickaxe` + `brick_breach` + `pass_hole`, `felling_axe` / `bread_knife` / `steel_rule` / `drawing_tube` + `balance_walk` + `well_drop`, `bobble_hat` / `hijab` / `mug { text }`, `stretcher_floor` / `unwind_bandage` / `z_seat_claw` / `lean_wheel_bar` / `stair_slide` / `tumble { endOverEnd }`, `arch_plan` (`quad` + presets) / `blueprint_roll`, `trench_fire`, `roof_fold` (`sag`/`v_fold`/`horn`) + `crowd_sea.kill.under` + `horn_panel`, `bunk_gate` + `hand_wheel.jamBar`, `vehicle.water_crash` + `enter_water`, `train.headsign` (`docs/h2-engine-passes.md`).
-- **E045 passes G/H/I (2026-12-07, motion 56):** OBJ `swing_leaf` (`bars`/`grille`/`iron`/`planks`, `push`/`locked`) + `hinge` `gap`/`follow` + door `painted: "none"`; `drop.skid`, loupe OBJ `fist`, `bandage_roll` + `show_up45`, hip-carry rider `tuck` (default `chest` at m56); `fuel_sheet`/`path_fire` `view: "top"` + top-down `crowd_sea` fire falls (`guide/set-pieces.md`, `cast-items.md`).
-- **E045 pass J (2026-12-07, opt-in):** `pair_carry` `onto: { x, y, lift, rot, z }` + `put` lays a carried stretcher (with its rider) onto furniture, continued by `stretcher45 { look: "carry" }`; fuse-takes shifts pair_carry `lift`/`put` to the take clock (`guide/everyday-acting.md`, `barricades.md`).
-- **E044 Polish Pass (2026-12-07, opt-in):** `roof_fold` `settled` / `cover.feather`, `vehicle` `pitch` / `plow_crowd`, `crowd_sea.shape: "ellipse"`, inline rule-card/scorecard fixes + `plates.where`, gates `ROOF_RECOLLAPSE` / `ZOMBIE_DOOR_OP` / `SPLIT_REPLAY` / `EXPR_TONE` / `ALLY_SKEWER` / `FRIENDLY_FIRE` (`docs/h2-engine-passes.md`).
-- **E046 Riot & Canal Pass (2026-12-07, opt-in):** `riot_shield` `scorch`/`crack`, `windlass`, `evidence_bag` `inside`/`tag`, `lock_sit`/`crank_paddle`, 3-D `water_cannon` (`jet`/`tankLevel`/`ram_barrier`/`water_sweep`), 3-D `riot_van { mesh: true }` (`cage`/`tip`), `climbers`/`bonnet`, `prop.stand`, `canal_lock` (`water` boat sync/`beam.crush`/`crank_paddle`), `water_murk`/`floodwater.murk`, `bus.overturned`, `fall_through.roof` (`guide/e046-pass.md`).
+- For H2 maintenance read **Episode pass summaries** in `docs/h2-engine-passes.md` for E041–E046, then the guide for the affected pass.
 - **Zombie Attack Family & Gate (motion 57, 2026-12-08):** `z_lunge_wind`/`z_claw_high`/`z_claw_swipe`/`z_lunge_low`/`z_claw_wind`/`z_pounce_floor` + `BLOWS.zombie`/`VARIANTS.zombie`; at `S.m57` zombie `strike.pose: "auto"` uses feral claws/lunges instead of `boot` kicks; `validate.mjs` `ZOMBIE_MARTIAL` blocks human martial/weapon poses on zombies (`docs/h2-engine-passes.md`, `guide/fight-matrix.md`).
 - **Dual-agent sync (`Claude Code <-> Antigravity`) after every engine pass / rule edit:** write detailed new-pass specs in `docs/h2-engine-passes.md` + `pipeline/h2/guide/*.md` (re-run `engine-index.mjs`), and add only a **1-line summary** in `CLAUDE.md` (so always-on rules stay under Antigravity's 18k-token threshold / 20k cap). Never edit `.agents/rules/` or `.agents/skills/` by hand — hooks sync automatically; run `node pipeline/sync-agent-rules.mjs --check` to verify rules, feedback, skills mirror, and token budget stay green.
 **Auto foley + direction gate** (owner 2026-11-22): footfalls, falls, blows, rounds and doors come from the engine's events (`foley.mjs`,
@@ -256,7 +259,7 @@ Every engine pass: regress sets identical + `node pipeline/run.mjs h2-smoke` gre
 
 Read `docs/episode-start.md` before fetching/ingesting a script, writing `voice/direction.json`, running the voice, or filling
 sounds (`audio-lib.mjs fill` / `takes`): Drive fetch + ingest exits, voice direction rules (Chatterbox, Whisper QC), sound kit. Then
-follow the H2 runbook above. The script rules every planner needs stay here:
+follow the H3 workflow in `README.md` for H3, or the H2 runbook above for finished H2 episodes. The script rules every planner needs stay here:
 - Build only from the locked `<ID>_script_final.md` (never a draft Google Doc); the local `source/` copy is the input.
 - **Dialogue lines** (owner 2026-12-10): `NAME (how, to X): "…"` on its own line = that character's voice (`dialogue-voices.mjs`, run by
   `run.mjs voice`, fills `direction.json`; hand-tuned entries without `auto` are kept). Script-agent rule: `docs/script-agent-dialogue-prompt.md`.
@@ -268,7 +271,7 @@ follow the H2 runbook above. The script rules every planner needs stay here:
   Rule: `docs/script-agent-continuity-prompt.md`.
 - **Layout + continuity data** (2026-12-10, Đ3/Đ4, H3 only): `building_map[].layout { zones, marks, doors }`, `% STAGE` by mark ids, `props[].item` = items.json id,
   `loadout` hands (right/left/both/back/belt), `fortify` → `lib/layout.mjs` → `episode.json → h3`; unknown items = needs. Rule: `docs/script-agent-layout-continuity-prompt.md`.
-- **Scripts are written in the Script Room** `F:/1a Cursor Project/SBP Script Room` (owner 2026-12-10; Claude Code AND Antigravity;
+- **Scripts are written in the Script Room** (`SBP_SCRIPT_ROOM` or sibling `SBP Script Room`, Codex, Claude Code and Antigravity,
   its own CLAUDE.md → `.agents/rules`, `rules/drive/` Drive copies, `rules/repo/` copies of this repo's script rules + ATLAS_BIBLE via
   `tools/sync-agents.mjs`, `tools/check.mjs` = this repo's parser + v6 counts). A parser change here changes what writers see there.
 - The `% CAST · …` line under each Situation Bar is the SOURCE OF TRUTH for who is in a scene, how many and their state; state

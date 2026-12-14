@@ -1,6 +1,6 @@
 # W11 · Langwick × Linden · B2
 
-[Đi bộ bên cửa hàng](http://127.0.0.1:16589/channel/h3/viewer/world.html?exact=1&mode=walk&cam=581.204,21.22,-398.912,602.204,21.82,-405.412&hour=11&layout=BEL_W11_B2) · [Đối chứng B](http://127.0.0.1:16589/channel/h3/viewer/world.html?exact=1&mode=walk&cam=581.204,21.22,-398.912,602.204,21.82,-405.412&hour=11&layout=BEL_W11_B) · [Ảnh so sánh](<F:/1a Cursor Project/Survival by Profession/scratchpad/w11-langwick/Langwick-B-B2.png>) · [Video 24 giây](<F:/1a Cursor Project/Survival by Profession/scratchpad/w11-langwick/Langwick-B-B2.mp4>) · [Ảnh gốc và kết quả kiểm tra](<F:/1a Cursor Project/Survival by Profession/scratchpad/w11-langwick/B2>)
+Đi bộ bên cửa hàng · Đối chứng B · [Ảnh so sánh](<F:/1a Cursor Project/Survival by Profession/scratchpad/w11-langwick/Langwick-B-B2.png>) · [Video 24 giây](<F:/1a Cursor Project/Survival by Profession/scratchpad/w11-langwick/Langwick-B-B2.mp4>) · [Ảnh gốc và kết quả kiểm tra](<F:/1a Cursor Project/Survival by Profession/scratchpad/w11-langwick/B2>)
 
 Thử ngày 13/12/2026 trên nhánh `codex/w11-langwick`. B2 giữ tim đường, 20 m xe chạy, sáu làn và tổng bề rộng 32 m của B. Hè phía bắc tăng 1 m, phía nam giảm 1 m. Hai đầu Langwick vẫn thu dần về hè 4,5 m trong 60 m mỗi đầu. Linden giữ 26 m và bốn làn. Atlas V2 và các layout A/B/C giữ nguyên.
 
@@ -22,12 +22,8 @@ Sân đón của BEL-FIN-0450 sâu 6 m, rộng 25,7 m, nằm trên đất công 
 - Lượt đo ghép cặp tại góc tiến vào nút, 60 mẫu sau khởi động, trung vị / p90 của B là 31,2 / 34,1 ms và B2 là 33,9 / 39,6 ms. Số tam giác đường tăng từ 297.549 lên 298.538. Chi phí khung hình biến động theo tải máy, cần đo lại trước khi nhân rộng.
 - Đối chiếu 9 dấu SHA-256 của nguồn với lần thử A/B/C. B2 ghi riêng `channel/atlas/build/trial/w11/manifest-b2.json`. Không ghi đè manifest cũ.
 
-## Dựng lại trong worktree W11
+## Kiểm tra bản hiện hành
 
-```powershell
-node pipeline/atlas/w11/build.mjs "F:/1a Cursor Project/Survival by Profession" --b2
-node --test pipeline/atlas/w11/pilot.test.mjs
-node pipeline/atlas/blocks.mjs BEL_W11_B2 --check
-```
+[Đi bộ ở Langwick](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=BEL_downtown&mode=walk&cam=581.204,21.22,-398.912,602.204,21.82,-405.412&hour=11)
 
-Bộ kiểm tra tích hợp dùng cả B và C. Nếu dựng từ đầu, chạy lệnh build một lần không có `--b2` để tạo hai đối chứng trước. Mở viewer bằng `node pipeline/atlas/world-view.mjs --port 16589` khi cần.
+Các biến thể W11 chỉ dùng trong quá trình thử nghiệm trước đây. B2 đã được tích hợp vào [quy trình dựng chung](world-current.md). Chạy `node pipeline/atlas/downtown-build.mjs` tại thư mục dự án chính rồi mở `BEL_downtown`.

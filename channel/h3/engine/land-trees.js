@@ -181,10 +181,23 @@ export function buildLandTrees({ trees, toon, chunk = 2000, habitat = null, surv
     (buckets.get(k) || buckets.set(k, []).get(k)).push(i);
   }
   const geos = {}, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
+  // Distant survey tiles share one lightweight canopy per species, including the LOD fallback.
+  const proxies = {};
+  function canopy(kind) {
+    if (!proxies[kind]) {
+      const distant = kind === KIND.groveBroad || kind === KIND.groveConifer;
+      const pine = kind === KIND.conifer || kind === KIND.groveConifer;
+      const g = distant ? ball(.98,.76,0,0,0,6,2,true)
+        : pine ? cone(1,3.25,0,.16,0,5) : ball(1.08,.94,0,1.6,0,5,3);
+      proxies[kind] = mergeParts([{g,rgb:LEAF_W}]);
+    }
+    return proxies[kind];
+  }
   let tris = 0;
   for (const [key, idx] of buckets) {
     const kind = +key.split("|")[0], grove = kind === KIND.groveBroad || kind === KIND.groveConifer;
-    const geo = geos[kind] || (geos[kind] = shapes[kind]());
+    const detailed = !survey || key.endsWith("|380");
+    const geo = detailed ? (geos[kind] ||= shapes[kind]()) : canopy(kind);
     const im = new THREE.InstancedMesh(geo, mat, idx.length);
     idx.forEach((i, n) => {
       const r = attr[i * 4 + 1] * (grove ? 0.25 : 0.1), turn = (attr[i * 4 + 2] / 256) * Math.PI * 2, tone = attr[i * 4 + 3] / 256;
@@ -213,8 +226,7 @@ export function buildLandTrees({ trees, toon, chunk = 2000, habitat = null, surv
       lod.addLevel(im,0);
       if (kind===KIND.scrub) lod.addLevel(new THREE.Group(),570,.12);
       else {
-        const small = kind===KIND.conifer ? cone(1,3.25,0,.16,0,5) : ball(1.08,.94,0,1.6,0,5,3);
-        const proxy = new THREE.InstancedMesh(mergeParts([{g:small,rgb:LEAF_W}]),mat,idx.length);
+        const proxy = new THREE.InstancedMesh(canopy(kind),mat,idx.length);
         proxy.instanceMatrix=im.instanceMatrix; proxy.instanceColor=im.instanceColor;
         proxy.position.copy(im.position); proxy.userData.inkMask="land"; proxy.name=im.name+":far";
         lod.addLevel(proxy,940,.1);

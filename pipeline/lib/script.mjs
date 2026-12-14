@@ -1,6 +1,7 @@
 // Parser for <ID>-N_script_final.md (v5, e.g. H2-E001-1) and older E###_script_final.md (format: Drive 00_README.md).
 import { productionMethod } from "./production-method.mjs";
 import YAML from "yaml";
+import { writingWarnings, actWarnings } from "./h3-writing.mjs";
 import { scoreV7, usesV7 } from "./score-v7.mjs";
 
 // a line that narrates single blows / attackers in order (fight blow-by-blow check)
@@ -96,7 +97,7 @@ export function parseCastLine(text) {
 
 export const SEGMENTS = ["Cold open", "Day 1", "Week 1", "Month 1", "Year 1", "Scorecard", "Life goes on"];
 
-export function splitFrontmatter(md) {
+export function splitFrontmatter(md, onRepair = console.warn) {
   const m = md.replace(/^﻿/, "").match(/^---\s*\r?\n([\s\S]*?)\r?\n---\s*\r?\n?([\s\S]*)$/);
   if (!m) throw new Error("Script has no YAML frontmatter (--- ... ---)");
   try {
@@ -113,7 +114,7 @@ export function splitFrontmatter(md) {
       return `${k[1]}: ${JSON.stringify(v)}`;
     }).join("\n");
     const front = YAML.parse(fixed);
-    console.warn(`  ! frontmatter: quoted plain value(s) with ": " to parse it (${e.message.split("\n")[0]})`);
+    onRepair(`  ! frontmatter: quoted plain value(s) with ": " to parse it (${e.message.split("\n")[0]})`);
     return { front, body: m[2] };
   }
 }
@@ -165,7 +166,8 @@ export function cleanSpoken(text) {
 /** The opening-hook rules (owner 2026-11-18, docs/script-agent-opening-hook-prompt.md): the cold open's shape, and the first minute of
  *  Day 0 (first kill by the job, no postcard [WIDE] run before the first fight is over). Warnings only. */
 const normLine = (s) => String(s).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
-export function openingChecks({ front, lines, nar }) {
+export function openingChecks({ front, lines, nar, partial = false }) {
+  const h3 = productionMethod(front, {script: true}) === "H3";
   const W = [];
   const T = Number((/\bT\s*(\d)/.exec(String(front.combat?.rubric || "")) || [])[1]);
   const nonFighting = Number.isFinite(T) && T <= 1;
@@ -178,7 +180,9 @@ export function openingChecks({ front, lines, nar }) {
   // exhibit.{day,item,insert,payoff}, one line repeated word for word in the scene on exhibit.day
   const exBars = lines.filter((l) => l.kind === "bar" && l.exhibit);
   const exLines = nar.filter((l) => l.tags.includes("EXHIBIT"));
-  if (frame === "F4" || exBars.length || exLines.length || front.exhibit) {
+  const hasExhibit = frame === "F4" || exBars.length || exLines.length || front.exhibit;
+  if (h3 && hasExhibit) W.push("A3: F4 / EXHIBIT is retired for H3.");
+  if (!h3 && hasExhibit) {
     const RX = "(opening frame F4, Writing Rules v5.33)";
     const bar = exBars[0];
     if (frame !== "F4") W.push(`"> EXHIBIT" scene / [EXHIBIT] lines but opening.frame is ${frame}`);
@@ -209,7 +213,8 @@ export function openingChecks({ front, lines, nar }) {
     }
   }
   if (!coldBars.length && !cold.length) {
-    if (nonFighting && !sequel && frame === "F1") W.push(`opening.frame F1 but no "> COLD OPEN" scene ${R}`);
+    if ((h3 || nonFighting) && !sequel && frame === "F1") W.push(`opening.frame F1 but no "> COLD OPEN" scene ${R}`);
+    else if (h3 && nonFighting && !sequel && frame === "F2") W.push("A3: F2 requires T ≥ 2 or a sequel.");
     else if (nonFighting && !sequel && frame === "F2") W.push(`No cold open: the hero's job is not a fighting job (combat rubric T${T}) — Part 1 should open with a "> COLD OPEN · DAY N · …" scene of 3–5 [COLD] lines ${R}`);
     if (front.cold_open) W.push(`cold_open in the frontmatter but no "> COLD OPEN" scene in Part 1`);
   } else {
@@ -221,15 +226,20 @@ export function openingChecks({ front, lines, nar }) {
       const firstBar = lines.find((l) => l.kind === "bar");
       if (bar.part !== 1 || firstBar !== bar) W.push(`The "> COLD OPEN" scene must be the first scene of Part 1`);
       if (bar.cold_day == null) W.push(`The cold-open bar names no day ("> COLD OPEN · DAY 30 · 16:40 · PLACE"): "${bar.text}"`);
-      if (!/\b\d{1,2}:\d{2}\b/.test(bar.text)) W.push(`The cold-open bar has no clock time (the plate's light needs it): "${bar.text}"`);
+      if (!h3 && !/\b\d{1,2}:\d{2}\b/.test(bar.text)) W.push(`The cold-open bar has no clock time (the plate's light needs it): "${bar.text}"`);
       for (const l of cold) if (l.scene !== bar.scene) W.push(`[COLD] line outside the COLD OPEN scene (${l.id}): "${l.text.slice(0, 50)}"`);
       const inScene = nar.filter((l) => l.scene === bar.scene);
       for (const l of inScene) if (!l.tags.includes("COLD")) W.push(`Line in the COLD OPEN scene without [COLD] (${l.id}): "${l.text.slice(0, 50)}"`);
-      if (inScene.length < 3 || inScene.length > 5) W.push(`The cold open has ${inScene.length} line(s) — write 3–5 ${R}`);
-      for (const l of inScene) if (l.text.split(/\s+/).length > 16) W.push(`Cold-open line over 16 words (${l.id}): "${l.text.slice(0, 60)}…"`);
+      if (h3) {
+        if (frame !== "F1") W.push("A3: COLD OPEN requires opening.frame F1.");
+        const count = inScene[0]?.text.trim().split(/\s+/).length ?? 0;
+        if (inScene.length !== 1 || count < 8 || count > 15)
+          W.push("A3: F1 requires exactly one [COLD] line of 8–15 words.");
+      } else if (inScene.length < 3 || inScene.length > 5) W.push(`The cold open has ${inScene.length} line(s) — write 3–5 ${R}`);
+      for (const l of inScene) if (!h3 && l.text.split(/\s+/).length > 16) W.push(`Cold-open line over 16 words (${l.id}): "${l.text.slice(0, 60)}…"`);
       if (bar.cold_day != null) {
         const later = lines.filter((l) => l.kind === "bar" && !l.cold && l.day === bar.cold_day);
-        if (!later.length) W.push(`The cold open borrows Day ${bar.cold_day}, but no later scene is set on Day ${bar.cold_day} — it must be told in full later`);
+        if (!partial && !later.length) W.push(`The cold open borrows Day ${bar.cold_day}, but no later scene is set on Day ${bar.cold_day} — it must be told in full later`);
         if (front.cold_open?.day != null && Number(front.cold_open.day) !== bar.cold_day) W.push(`cold_open.day ${front.cold_open.day} ≠ the cold-open bar's Day ${bar.cold_day}`);
         // the payoff: one cold-open line repeated word for word where the story reaches that moment
         const rest = nar.filter((l) => !l.tags.includes("COLD") && later.some((b) => b.scene === l.scene));
@@ -257,8 +267,12 @@ export function openingChecks({ front, lines, nar }) {
 }
 
 /** Returns {front, segments:[{n,name}], parts:[{n,title,short_title,first,last,words}], lines:[...flat], stats, warnings:[]} */
-export function parseScript(md) {
-  const { front, body } = splitFrontmatter(md);
+export function parseScript(md, { stage = "production", onRepair, includeProductionNotes = stage === "production" } = {}) {
+  if (!["draft", "final", "production"].includes(stage)) throw new Error("Unknown script check stage");
+  const { front, body } = splitFrontmatter(md, onRepair);
+  const method = productionMethod(front, { script: true })
+    ?? "INVALID:" + (front.production_method ?? front.build ?? front.method ?? "missing production_method");
+  const h3 = method === "H3";
   const warnings = [];
   const segments = [];
   let cur = null;
@@ -274,7 +288,8 @@ export function parseScript(md) {
   // no episode_id / ep. The scorecard must not collide with Part 6's segment, so it takes segment parts+1 (11)
   // and the coda parts+2; older 5-part scripts keep 6 / 7. episode.json → roles carries the numbers.
   const nPartHeads = (body.match(/^\s*\\?#{2,4}\s*Part\s+\d+/gim) || []).length;
-  const oneVideo = v5 && !front.episode_id && !!front.story_id && (nPartHeads > 5 || /one[\s-]?video/i.test(String(front.format || "")));
+  const partial = h3 && stage === "draft" && nPartHeads < 10;
+  const oneVideo = v5 && !front.episode_id && !!front.story_id && (partial || nPartHeads > 5 || /one[\s-]?video/i.test(String(front.format || "")));
   const SCORE = oneVideo ? Math.max(6, nPartHeads + 1) : 6, CODA = SCORE + 1;
   // special episode (frontmatter `special: true`, H2-SP01, Drive README 2026-11-19): its own part count (12), days "1-60",
   // rules 1–N, Day 30 at the end of the last Trapped part, STATUS fields from `status_fields`, scorecard as text (no `scores`)
@@ -422,7 +437,7 @@ export function parseScript(md) {
     // ("The first… The second gets a knee… The third, a kick…"); count blow lines after each [FIGHT] in the same scene
     if (tags.includes("FIGHT")) fightRun = { seg: cur.n, scene, n: 0, at: spoken };
     else if (fightRun && (fightRun.seg !== cur.n || fightRun.scene !== scene)) fightRun = null;
-    else if (fightRun && BLOW.test(spoken) && ++fightRun.n === 2)
+    else if (!h3 && fightRun && BLOW.test(spoken) && ++fightRun.n === 2)
       warnings.push(`Fight told blow by blow in segment ${cur.n} ("${fightRun.at.slice(0, 50)}" + 2 or more blow lines) — keep 1–2 short lines, the animation carries the fight`);
     cur.lines.push({ kind: "narration", text: spoken, tags, scene, part });
   }
@@ -431,8 +446,8 @@ export function parseScript(md) {
   const names = segments.map((s) => s.n);
   if (v5) {
     // v5: exactly 5 parts per video (Ep. 2 adds the scorecard at the end of part 5); one-video: exactly 10 parts
-    const wantParts = oneVideo ? nParts : 5;
-    if (names.filter((n) => n !== SCORE).join(",") !== Array.from({ length: wantParts }, (_, i) => i + 1).join(",")) warnings.push(`Expected exactly ${wantParts} parts (Part 1–${wantParts} in order), found ${partHeads.map((h) => h.n).join(", ")}`);
+    const wantParts = partial ? nPartHeads : oneVideo ? nParts : 5;
+    if ((h3 ? partHeads.map(h => h.n) : names.filter(n => n !== SCORE)).join(",") !== Array.from({ length: wantParts }, (_, i) => i + 1).join(",")) warnings.push(`Expected exactly ${wantParts} parts (Part 1–${wantParts} in order), found ${partHeads.map((h) => h.n).join(", ")}`);
   } else {
     if (segments.length !== 7) warnings.push(`Expected 7 segments, found ${segments.length}`);
     // 1–5 in order, then the scorecard (6) and the coda (7) in either order
@@ -481,12 +496,11 @@ export function parseScript(md) {
     if (v5) {
       if (!nar.some((l) => l.tags.some((t) => t.startsWith("JOB:")))) warnings.push(`Part ${h.n} has no [JOB:*] beat`);
       if (!nar.some((l) => l.tags.includes("SURVIVAL"))) warnings.push(`Part ${h.n} has no [SURVIVAL] line`);
-      if (!own.some((l) => l.kind === "card" && l.card.type === "rule")) warnings.push(`Part ${h.n} has no "@ RULE" card`);
+      if (!h3 && !own.some((l) => l.kind === "card" && l.card.type === "rule")) warnings.push(`Part ${h.n} has no "@ RULE" card`);
     }
     return { n: h.n, title: fm.title || h.title, short_title: fm.short_title || null, act: fm.act || null, days: fm.days != null ? String(fm.days) : null, first: own[0]?.id ?? null, last: own[own.length - 1]?.id ?? null, words: nar.reduce((a, l) => a + l.text.split(/\s+/).length, 0) };
   });
-  const method = productionMethod(front, { script: true })
-    ?? "INVALID:" + (front.production_method ?? front.build ?? front.method ?? "missing production_method");
+
 
   // dialogue lines (docs/script-agent-dialogue-prompt.md): every speaker / listener is a character of the frontmatter
   const dlgLines = lines.filter((l) => l.dialogue);
@@ -534,13 +548,17 @@ export function parseScript(md) {
       if (!recapBar) warnings.push(`[RECAP] lines without a "> PREVIOUSLY" bar`);
       for (const l of recapLines) if (!recapBar || l.scene !== recapBar.scene) warnings.push(`[RECAP] line outside the PREVIOUSLY scene (${l.id}): "${l.text.slice(0, 50)}"`);
     } else if (front.series?.prev && Number(front.series?.part) > 1) warnings.push(`Sequel (series part ${front.series.part}) without a "> PREVIOUSLY" recap`);
-    for (const w of openingChecks({ front, lines, nar })) warnings.push(w);
-    // rule cards: rule N sits in part N (one-video 1–10; Ep. 1 1–5, Ep. 2 6–10), in order
-    const ruleLines = lines.filter((l) => l.kind === "card" && l.card.type === "rule");
-    const rules = ruleLines.map((l) => l.card.n);
-    const want = oneVideo ? Array.from({ length: nParts }, (_, i) => i + 1) : ep === 2 ? [6, 7, 8, 9, 10] : [1, 2, 3, 4, 5];
-    if (rules.join(",") !== want.join(",")) warnings.push(`Rule cards numbered ${rules.join(", ") || "none"} — expected ${want.join(", ")}`);
-    if (oneVideo) for (const l of ruleLines) if (l.part !== l.card.n) warnings.push(`Rule ${l.card.n} sits in Part ${l.part} — rule N belongs in Part N`);
+    for (const w of openingChecks({ front, lines, nar, partial })) warnings.push(w);
+    if (h3) {
+      warnings.push(...writingWarnings({front, lines, parts, nar, scoreSegment: SCORE, partial}));
+      warnings.push(...actWarnings(lines, partial ? nPartHeads : 10));
+    } else {
+      const ruleLines = lines.filter((l) => l.kind === "card" && l.card.type === "rule");
+      const rules = ruleLines.map((l) => l.card.n);
+      const want = oneVideo ? Array.from({ length: nParts }, (_, i) => i + 1) : ep === 2 ? [6, 7, 8, 9, 10] : [1, 2, 3, 4, 5];
+      if (rules.join(",") !== want.join(",")) warnings.push(`Rule cards numbered ${rules.join(", ") || "none"} — expected ${want.join(", ")}`);
+      if (oneVideo) for (const l of ruleLines) if (l.part !== l.card.n) warnings.push(`Rule ${l.card.n} sits in Part ${l.part} — rule N belongs in Part N`);
+    }
     // status cards: the day + exactly Food and Water; a special episode's `status_fields` (SP01: Power, Skin, Ammo, Food (Sara),
     // Water (Sara)) replace that list — every label must be one of them (a field may be missing early, e.g. Ammo before Day 10)
     const normLab = (s) => String(s).toLowerCase().replace(/\s+/g, " ").trim();
@@ -553,8 +571,9 @@ export function parseScript(md) {
         if (!labels.some((x) => x.startsWith("food")) || !labels.some((x) => x.startsWith("water"))) warnings.push(`Status card without Food / Water: "${l.text}"`);
       } else if (labels.join(",") !== "food,water") warnings.push(`Status card must hold exactly Food and Water: "${l.text}"`);
     }
-    for (const l of nar) if (l.text.split(/\s+/).length > 20) warnings.push(`Sentence over 20 words (${l.id}): "${l.text.slice(0, 60)}…"`);
-    const hasScore = segments.some((s) => s.n === SCORE);
+    if (!h3) for (const l of nar) if (l.text.split(/\s+/).length > 20) warnings.push(`Sentence over 20 words (${l.id}): "${l.text.slice(0, 60)}…"`);
+    const hasScore = segments.some((s) => s.n === SCORE && (!h3 || s.name === "Scorecard"));
+    if (h3 && !partial && hasScore && !nar.some(l => l.segment === SCORE)) warnings.push("Empty > SCORECARD section");
     if (oneVideo) {
       // README 2026-10-19: Part 5 ends on the Day 30 twist + cliff with no stamp/scorecard; Part 10 ends open, then the scorecard
       // a special episode: the Day 30 cliff ends its last Trapped part (SP01: Part 6)
@@ -565,16 +584,15 @@ export function parseScript(md) {
     }
     if (ep === 1) {
       if (hasScore) warnings.push("Ep. 1 has a > SCORECARD — only Ep. 2 ends with the scorecard");
-    } else if (ep === 2) {
+    } else if (ep === 2 && !partial) {
       if (!hasScore) warnings.push(`${oneVideo ? "Part 10" : "Ep. 2"} has no > SCORECARD section`);
       const S = front.scores || {};
       // a special episode without `scores` shows its SCORECARD lines as text, no stamp, no axes (README 2026-11-19)
       // scoring v7 (owner 2026-12-11, lib/score-v7.mjs): expected (Job Profiles) + score_ledger → the proved axes / index / label
-      if (usesV7(front)) warnings.push(...scoreV7(front, nar, { scoreSegment: SCORE }).warnings);
-      else if (!(special && !front.scores)) for (const k of ["trapped", "breakout", "together", "index", "label"]) if (S[k] == null) warnings.push(`scores.${k} missing in the frontmatter`);
-      if (!usesV7(front) && method === "H3" && front.scores) warnings.push("scores has no expected block / score_ledger — H3 scripts use scoring v7 (Writing Rules v6.8 A6)");
+      if (!h3 && usesV7(front)) warnings.push(...scoreV7(front, nar, { scoreSegment: SCORE }).warnings);
+      else if (!h3 && !(special && !front.scores)) for (const k of ["trapped", "breakout", "together", "index", "label"]) if (S[k] == null) warnings.push(`scores.${k} missing in the frontmatter`);
       if (!nar.length || !/(^|\s)file closed\.?$/i.test(nar[nar.length - 1].text)) warnings.push(`The story does not end with "The <job> file closed."`);
-      for (const k of ["question", "answer", "open_question"]) if (!front.mystery?.[k]) warnings.push(`mystery.${k} missing (Ep. 2 needs question, answer and open_question)`);
+      for (const k of ["question", "answer", "open_question"]) if (!front.mystery?.[k]) warnings.push(`mystery.${k} missing (the complete story needs question, answer and open_question)`);
     }
     // H2 look rule (Writing Rules 5.9, Drive README 2026-10-17): at most three solid-colour items (helmet or hair, one
     // main garment, one signature item); never text, numbers, logos, badges, unit codes, stripes or small details
@@ -584,8 +602,8 @@ export function parseScript(md) {
         if (!p?.look) continue;
         const main = String(p.look).replace(/\([^)]*\)/g, "").split(";")[0]; // drop "(…)" notes first: they may hold a ";"
         const items = main.split(",").map((x) => x.trim()).filter(Boolean);
-        if (items.length > 3) warnings.push(`H2 look of ${who} has ${items.length} items (max 3, Writing Rules 5.9): "${main.trim()}"`);
-        if (/\b(badge|logo|number|numbered|stripes?|striped|reflective|patch|name tag|insignia|pockets?|zips?|zipper|laces)\b|\d/i.test(main)) warnings.push(`H2 look of ${who} names something the look rule forbids on clothing (text/number/badge/stripe): "${main.trim()}"`);
+        if (items.length > 3) warnings.push(`${method} look of ${who} has ${items.length} items (max 3, Writing Rules 5.9): "${main.trim()}"`);
+        if (/\b(badge|logo|number|numbered|stripes?|striped|reflective|patch|name tag|insignia|pockets?|zips?|zipper|laces)\b|\d/i.test(main)) warnings.push(`${method} look of ${who} names something the look rule forbids on clothing (text/number/badge/stripe): "${main.trim()}"`);
       }
     }
     // the heroine (v5) takes the loved_one slot the cast tools know; the original stays under `heroine`
@@ -595,8 +613,8 @@ export function parseScript(md) {
     }
   }
   const th = front.thumbnail;
-  if (!th) warnings.push("No `thumbnail` in the frontmatter (hook / headline / scene) — the thumbnail text will need writing by hand");
-  else {
+  if (!th && !partial) warnings.push("No `thumbnail` in the frontmatter (hook / headline / scene) — the thumbnail text will need writing by hand");
+  else if (th) {
     if (!th.hook || !th.headline) warnings.push("thumbnail needs both `hook` and `headline`");
     // Writing Rules v6 A6 (2026-11-22): every hook 2–4 words, ≤ 20 characters, in capitals; a script may give 3–4 (`hooks`)
     const hookList = [...(th.hook ? [th.hook] : []), ...(Array.isArray(th.hooks) ? th.hooks : [])];
@@ -609,7 +627,7 @@ export function parseScript(md) {
     const job = String(front.profession?.name || "").toLowerCase();
     if (th.hook && job && new RegExp(`\\b(the|a|an)\\s+${job}\\b`, "i").test(th.hook)) warnings.push(`thumbnail.hook names the job ("${th.hook}") — address the viewer as "you" instead`);
     const nScenes = Array.isArray(th.scenes) ? th.scenes.length : th.scene ? 1 : 0;
-    if (nScenes < 6) warnings.push(`thumbnail has ${nScenes}/6 scenes — Claude will write the missing ${6 - nScenes} in thumbnail.json (every episode gets 6 variants A–F; docs/thumbnails.md)`);
+    if (includeProductionNotes && nScenes < 6) warnings.push(`thumbnail has ${nScenes}/6 scenes — Claude will write the missing ${6 - nScenes} in thumbnail.json (every episode gets 6 variants A–F; docs/thumbnails.md)`);
   }
   if (partHeads.length && lines.some((l) => l.part == null)) warnings.push(`${lines.filter((l) => l.part == null).length} line(s) come before the first "### Part" heading and belong to no part`);
   const count = (k) => lines.filter((l) => l.kind === k).length;

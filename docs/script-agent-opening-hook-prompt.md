@@ -1,4 +1,10 @@
-# Prompt for the script-writing agent: THE OPENING HOOK for non-fighting jobs (2026-11-18)
+# Opening hook
+
+**H3 · Writing Rules v6.8 A3.** Use the recorded Picker result. F1 uses a single 8–15 word `[COLD]` line, its bar, `% CAST` and `cold_open` metadata. Repeat the line at the payoff. F2 opens directly, F3 uses a clock, F5 uses the audience's advance knowledge. F4 is retired. Sequels use F2 after PREVIOUSLY. Keep the first two Day 0 lines and the professional stakes clear.
+
+## Historical H2 prompt (2026-11-18)
+
+The rest of this document records H2 examples. Its mandatory cold open, 3–5 lines and H2 production steps do not apply to H3.
 
 Owner, 2026-11-18: the openings of the non-fighting jobs (chef, electrician, unemployed …) lack the thrilling high point that makes a
 viewer decide to stay. Review of H2-E030 / E035 / E037 Part 1 against H2-E033: the danger is there from line 1, what is missing is

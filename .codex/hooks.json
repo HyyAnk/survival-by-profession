@@ -1,0 +1,39 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"process.chdir(require('child_process').execFileSync('git',['rev-parse','--show-toplevel']).toString().trim());require('module').runMain()\" pipeline/sync-agent-rules.mjs --hook-codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"process.chdir(require('child_process').execFileSync('git',['rev-parse','--show-toplevel']).toString().trim());require('module').runMain()\" agent-system/router/hook.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"process.chdir(require('child_process').execFileSync('git',['rev-parse','--show-toplevel']).toString().trim());require('module').runMain()\" pipeline/sync-agent-rules.mjs --hook-codex",
+            "timeout": 10
+          },
+          {"type":"command","command":"node -e \"process.chdir(require('child_process').execFileSync('git',['rev-parse','--show-toplevel']).toString().trim());require('module').runMain()\" agent-system/router/hook.mjs --discovery","timeout":8}
+        ]
+      }
+    ]
+  }
+}

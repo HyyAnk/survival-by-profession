@@ -1,26 +1,19 @@
+import { current, currentAtlas } from "../../atlas/current/catalogue.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { ROOT } from "../../lib/common.mjs";
 
-const ATLAS_FILE = path.join(ROOT, "channel", "atlas", "atlas.json");
 const PALETTE_FILE = path.join(ROOT, "channel", "atlas", "kit", "palette.json");
 const STREETS_DIR = path.join(ROOT, "channel", "atlas", "build", "streets");
 const LAYOUTS_DIR = path.join(ROOT, "channel", "atlas", "build", "layout");
 
-let _atlas = null;
 let _palette = null;
 const _streets = new Map();
-let _builtLayouts = null;
 
 function readJsonCached(file) {
   if (!fs.existsSync(file)) return null;
   return JSON.parse(fs.readFileSync(file, "utf8"));
-}
-
-function getAtlas() {
-  if (_atlas === null) _atlas = readJsonCached(ATLAS_FILE) || { cities: [] };
-  return _atlas;
 }
 
 function getPalette() {
@@ -36,35 +29,9 @@ function getCityStreets(cityId) {
   return _streets.get(cityId);
 }
 
-function getBuiltLayouts() {
-  if (_builtLayouts !== null) return _builtLayouts;
-  _builtLayouts = [];
-  if (!fs.existsSync(LAYOUTS_DIR)) return _builtLayouts;
-  const files = fs.readdirSync(LAYOUTS_DIR).filter((f) => f.endsWith(".json") && !f.endsWith("_w5.json"));
-  for (const f of files) {
-    try {
-      // Read just first 512 bytes for frame header before parsing large 1.5 MB layouts
-      const fd = fs.openSync(path.join(LAYOUTS_DIR, f), "r");
-      const buf = Buffer.alloc(640);
-      const n = fs.readSync(fd, buf, 0, 640, 0);
-      fs.closeSync(fd);
-      const head = buf.slice(0, n).toString("utf8");
-      const mCity = /"city"\s*:\s*"([A-Z]+)"/.exec(head);
-      const mOrig = /"origin_km"\s*:\s*\[\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\]/.exec(head);
-      const mBox = /"box_km"\s*:\s*\[\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\]/.exec(head);
-      if (mCity && mOrig && mBox) {
-        _builtLayouts.push({
-          name: f.replace(/\.json$/, ""),
-          city: mCity[1],
-          originKm: [Number(mOrig[1]), Number(mOrig[2])],
-          boxKm: [Number(mBox[1]), Number(mBox[2]), Number(mBox[3]), Number(mBox[4])],
-        });
-      }
-    } catch {
-      // ignore malformed layout files
-    }
-  }
-  return _builtLayouts;
+function coverage({base: name, city, originKm, sizeM}) {
+  const [x, y] = originKm, [w, h] = sizeM.map(n => n / 2000);
+  return { name, city, originKm, boxKm: [x-w, y-h, x+w, y+h] };
 }
 
 const CITY_NAMES = [
@@ -153,7 +120,8 @@ export function resolveAtlasSite({ site = null, homeCity = null, place = "", loo
   const combined = `${place} ${look} ${bar}`;
   const siteId = typeof site === "string" ? site : site?.site || site?.id || null;
   const cityId = inferCityId(siteId, homeCity, combined);
-  const atlas = getAtlas();
+  const release = current();
+  const atlas = currentAtlas(release);
   const cityObj = (atlas.cities || []).find((c) => c.id === cityId) || null;
   const seed = hashSeed(`${cityId}:${siteId || place}`);
   const palette = cityPalette(cityId, seed);
@@ -241,11 +209,12 @@ export function resolveAtlasSite({ site = null, homeCity = null, place = "", loo
   // Optional pre-built city-layout coverage check (landmark point, lot center, or matching district center)
   let cityLayout = null;
   const coverPt = landmark?.at || lotCenter;
+  const candidates = release.layouts.map(coverage);
   const pickCovering = () => {
     if (!coverPt) return null;
     const [kx, ky] = coverPt;
     let best = null, bestD = Infinity;
-    for (const b of getBuiltLayouts()) {
+    for (const b of candidates) {
       if (b.city !== cityId) continue;
       if (kx >= b.boxKm[0] + 0.04 && kx <= b.boxKm[2] - 0.04 && ky >= b.boxKm[1] + 0.04 && ky <= b.boxKm[3] - 0.04) {
         const d = Math.hypot(kx - b.originKm[0], ky - b.originKm[1]);
@@ -257,21 +226,22 @@ export function resolveAtlasSite({ site = null, homeCity = null, place = "", loo
   cityLayout = pickCovering();
   if (!cityLayout && coverPt && landmark?.id && streetsData) {
     const slug = landmark.id.replace(new RegExp(`^${cityId}-`, "i"), "").toLowerCase().replace(/[^a-z0-9]+/g, "_");
-    const layoutName = `${cityId}_${slug}`;
+    const cut = release.resolve(cityId + "_" + slug) ? slug + "_site" : slug;
+    const layoutName = `${cityId}_${cut}`;
     const outPath = path.join(LAYOUTS_DIR, `${layoutName}.json`);
     if (!fs.existsSync(outPath)) {
       const r = spawnSync(process.execPath, [
         path.join(ROOT, "pipeline", "atlas", "city-layout.mjs"),
-        cityId, "--at", landmark.id, "--size", "1.0,0.8", "--name", slug,
+        cityId, "--at", landmark.id, "--size", "1.0,0.8", "--name", cut,
       ], { encoding: "utf8" });
-      if (r.status === 0) _builtLayouts = null;
-    } else {
-      _builtLayouts = null;
+      if (r.status !== 0) throw Error("Cannot build " + layoutName + ": " + (r.stderr || r.error));
     }
+    const l = readJsonCached(outPath);
+    if (l) candidates.push(coverage({base:layoutName, city:l.city, originKm:l.frame.origin_km, sizeM:l.size_m}));
     cityLayout = pickCovering();
   }
   if (!cityLayout && siteId) {
-    for (const b of getBuiltLayouts()) {
+    for (const b of candidates) {
       if (b.name.toLowerCase() === siteId.toLowerCase().replace(/-/g, "_")) {
         cityLayout = { layout: b.name, origin: [0, 0] };
         break;

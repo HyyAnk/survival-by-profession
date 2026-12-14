@@ -46,6 +46,15 @@ export function stands(l, T, data) {
       pos.push(x, h - 0.03, z);
       attr.push(kind, Math.round(10 * r), Math.floor(random() * 256), Math.floor(random() * 256));
     }
+  for (const [west, east, base] of l.draft.windbreaks ?? []) {
+    for (let i = 0; i < 2; i++)
+      for (let x = west + i * 3; x < east; x += 6 + random() * 4) {
+        const z = base + i * 7 + random() * 3;
+        if (!clear(x, z, 4.3)) continue;
+        pos.push(x, T.heightAt(ox + x / 1000, oz + z / 1000) - 0.42, z);
+        attr.push(KIND.conifer, 17 + Math.floor(random() * 7), Math.floor(random() * 256), Math.floor(random() * 256));
+      }
+  }
   const P = new Float32Array(data.pos.length + pos.length),
     A = new Uint8Array(data.attr.length + attr.length);
   P.set(data.pos);

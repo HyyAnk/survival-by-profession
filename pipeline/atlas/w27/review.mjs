@@ -1,3 +1,4 @@
+import { surveySummary, wave } from '../w37/audit.mjs';
 import { settlements } from '../w32/settlements.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,6 +48,7 @@ function checkLayout({ name, layout: l, base }, locked) {
     frontages: l.trial.frontages,
     roads: l.roads.length,
     streetTypes: l.draft.streetTypes,
+    survey: surveySummary(l),
   };
 }
 export function review(world, entries, source, locked) {
@@ -61,7 +63,7 @@ export function review(world, entries, source, locked) {
   for (const p of pinned) assert.deepEqual(source.get(p.id), p, p.id);
   const stops = ['BEL-police', 'BEL-park', 'BEL-busdepot', 'BEL-ferry'];
   const trips = stops.slice(1).map((to, i) => {
-    const r = route(stops[i], to);
+    const r = route(stops[i], to, { atlas: world });
     assert.ok(!r.note && !r.error);
     assert.ok(Math.abs(r.km - [6.84, 11.77, 16.14][i]) < 0.02);
     return { from: stops[i], to, km: r.km };
@@ -74,7 +76,7 @@ export function review(world, entries, source, locked) {
     target: 3,
     sourceVersion: 2,
     sourceSHA256: hash(data),
-    wave: 27,
+    wave,
     venues: Object.keys(world.venue_sites).length,
     protectedIds: [...locked].sort(),
     trips,

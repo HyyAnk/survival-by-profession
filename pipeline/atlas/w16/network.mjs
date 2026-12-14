@@ -1,3 +1,4 @@
+import { loadAtlas } from '../lib.mjs';
 import { route } from '../atlas-route.mjs';
 import { centroid, segDist } from '../blocks/geom.mjs';
 
@@ -26,8 +27,9 @@ function nearest(roads, point) {
   return best;
 }
 
+const sourceAtlas = loadAtlas();
 export function journey(from, to, expected) {
-  const { km, note, error, path, roads } = route(from, to, { withPath: true });
+  const { km, note, error, path, roads } = route(from, to, { withPath: true, atlas: sourceAtlas });
   if (error || note || path.length < 2 || (expected && Math.round(km * 100) !== Math.round(expected * 100)))
     throw Error('Atlas route changed: ' + from + ' → ' + to + ' ' + (error || note || km));
   return { from, to, km, roads, path };

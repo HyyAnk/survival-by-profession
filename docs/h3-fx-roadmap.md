@@ -176,12 +176,34 @@ H3 engine, ported from what H2 already does (H2 inventory: `pipeline/h2/guide/bl
 `on` (actor id), `zone` and optional `side`. The paired fall contact sets the reaction time. Legacy XYZ stages
 can recover a unique match within 80 ms. Ambiguous events retain their authored endpoint. The sampled mesh triangle
 drives the streak endpoint, flecks and persistent scuff as the rig moves. A mark only appears on resolved geometry.
-Named figures and individual set meshes support marks. Instanced crowds keep their existing FX path.
+Named figures and individual set meshes support marks. The camera-facing portrait is excluded from binding
+so a change of view cannot drag a mark across the head. The reaction layer uses the incoming gait, contact
+side and the next beat to blend gestures. Flecks detach after the first few frames.
+
+For crowds, the fight compiler pairs `shots[].crowdId` with `crowdKills[]` using `actor`, `shotT` and
+`crowdId`. Keep the zone and contact time when editing the scene. Recompile older crowd sequences to add
+these links. Crowd marks follow an estimated point on a joint, keyed by simulation member through camera
+cuts and pooled rig swaps. The renderer batches them and culls small distant figures. Nearby members
+can stagger, sway or step around a fallen neighbour.
 
 On a shot or set prefab, `impactMaterial` accepts `cloth`, `skin`, `concrete`, `wood`, `metal`, `glass` or `dirt`.
 The engine otherwise uses rig materials, common prefab types and textures. Dirt leaves no mark. Glass gets a small
 star crack. Full pane breakage remains a separate scene event. Run `node pipeline/h3/motion-shots.mjs` with
 `H3_SHOT_TEST_DIR` set to a scratch folder for an isolated fixture, then build that folder with `pipeline/h3/build.mjs`.
+
+The automatic foley mix uses material, location and scene time, including holds and speed ramps.
+For visual review, run `python -B pipeline/h3/impact_check.py <stage>` on a freshly built, single-stage
+composition. Headless Chromium samples up to nine poses per event and writes `impact-report.json` in
+the stage directory. Use `--json <path>` to redirect it. Times and distances are in seconds and metres.
+
+- Errors include a missing linked contact, a streak tip or fleck origin over 12 mm away at contact,
+  a missing reaction cue at that time or a visible scuff more than 4 mm from its posed triangle.
+- Review warnings cover framing, estimated fleck coverage above 22% of a reference head area, abrupt
+  movement, sliding feet, wrist overlap and three identical reaction signatures in a row. Check the
+  poses around each flagged time, especially for intentional skids or airborne falls. Framing tests
+  the camera frustum only. Coverage is a geometric estimate. Crowd marks have no triangle drift test.
+- Cropped events are counted as skipped. Exit codes are 0 for a clean run or warnings, 1 for errors
+  and 2 for a failed run. Add `--strict` to fail on warnings as well.
 
 The original H3 baseline included rain, shed drops, muzzle flash, tracer, casings, thin smoke and
 dust puffs for impacts, booms and falls. `ballistics.js` / `sever.js`: gun × zone reactions, doll-like limb loss with a dust

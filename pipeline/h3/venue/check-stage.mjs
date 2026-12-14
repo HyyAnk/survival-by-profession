@@ -1,3 +1,4 @@
+import { layoutFile, currentAtlas } from "../../atlas/current/catalogue.mjs";
 import { clearReviewViews } from "./check-views.mjs";
 import { previewVenue, environmentOptions } from "../../../channel/h3/engine/venue-environment.js";
 import { roomPatch } from "./continuity.mjs";
@@ -13,7 +14,7 @@ import { resolveCityAnchor } from "../compile/city-anchor.mjs";
 import { createCatalog, testSite } from "./catalog.mjs";
 import { venues, catalog } from "./registry.mjs";
 
-const atlas = createCatalog(catalog.units, readJson(path.join(ROOT, "channel/atlas/atlas.json")));
+const atlas = createCatalog(catalog.units, currentAtlas());
 
 export async function checkTarget(id, requestedSite) {
   const unit = catalog.units.find(u => u.id === id);
@@ -28,7 +29,7 @@ export async function checkTarget(id, requestedSite) {
     if (!atlasSite.cityLayout) continue;
     const anchor = await resolveCityAnchor({ atlasSite, category });
     if (!anchor) continue;
-    const shell = shellFrom(anchor, readJson(path.join(ROOT, "channel/atlas/build/layout", anchor.layout + ".json")), venue.program);
+    const shell = shellFrom(anchor, readJson(layoutFile(anchor.layout)), venue.program);
     if (shell) return { site, anchor, shell, category, source: "atlas", unit, venue };
   }
   if (venue.program.vessel && !venue.program.site) return {

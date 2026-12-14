@@ -1,4 +1,5 @@
 import * as THREE from "../vendor/three.module.js";
+import { aerialComposite } from "./city-atmosphere.js";
 import { crowdInstHide, crowdInstDraw } from "./crowd-registry.js";
 import { createFilmLighting, filmFunctions, filmUniforms, updateFilmSky } from "./film-composite.js";
 
@@ -28,7 +29,7 @@ export function createH3Renderer(canvas) {
  *  2) Renders view-space Normal + Depth buffer (excluding non-solid FX) for Sobel edge detection.
  *  3) Composites smooth antialiased charcoal ink outlines + soft vignette.
  */
-export function createOutlineComposer(renderer, scene, camera, { excludeFromOutline = [], inkStrength = 1, film = null } = {}) {
+export function createOutlineComposer(renderer, scene, camera, { excludeFromOutline = [], inkStrength = 1, film = null, aerial = false } = {}) {
   const width = 1920;
   const height = 1080;
 
@@ -166,6 +167,7 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
         float ink = clamp(max(depthInk, normalInk) * distFade, 0.0, 0.90) * uInkStrength * (1.0 - veil);
         ink *= 1.0 - smoothstep(uFogNear, uFogFar, centerDist);
 
+        ${aerial ? aerialComposite : ""}
         ${lighting ? "baseCol.rgb = lightSurfaces(baseCol.rgb, nC, centerDist);" : ""}
         ${film ? "baseCol.rgb = filmGrade(baseCol.rgb, centerDist, solid);" : ""}
         vec3 col = mix(baseCol.rgb, uInkColor, ink);

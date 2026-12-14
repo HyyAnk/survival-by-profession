@@ -1508,7 +1508,10 @@ function mixBatch(list, out, dur) {
       return `[${i}:a]aformat=sample_fmts=fltp:channel_layouts=stereo${sp ? `,${sp}` : ""},adelay=${ms}|${ms},volume=${(p.vol ?? 1).toFixed(3)}[a${i}]`;
     })
     .join(";");
-  const graph = `${fl};${list.map((_, i) => `[a${i}]`).join("")}amix=inputs=${list.length}:normalize=0:dropout_transition=0,apad=whole_dur=${dur.toFixed(3)},atrim=0:${dur.toFixed(3)}[o]`; // (a bare apad + atrim can spin forever in ffmpeg: whole_dur ends it)
+  // Anchor every chunk at sample zero. With only delayed MP3 inputs amix can
+  // discard the leading silence and independently shift each chunk earlier.
+  const clock = `anullsrc=r=48000:cl=stereo:d=${dur.toFixed(3)}[clock]`;
+  const graph = `${fl};${clock};[clock]${list.map((_, i) => `[a${i}]`).join("")}amix=inputs=${list.length+1}:duration=first:normalize=0:dropout_transition=0[o]`;
   const r = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...inp, "-filter_complex", graph, "-map", "[o]", "-ar", "48000", "-ac", "2", out], { encoding: "utf8" });
   if (r.status !== 0) throw new Error(`fx-foley ffmpeg mix failed: ${(r.stderr || "").slice(-800)}`);
 }
@@ -1531,7 +1534,7 @@ export async function buildH3Foley({ epDir, world, cast, scene, duration, outFil
   // Deterministic signature for caching WAV builds
   const sig = crypto
     .createHash("sha1")
-    .update(JSON.stringify({ cues: analysis.cues, voiceIntervals, duration: D }))
+    .update(JSON.stringify({ mixVersion: 2, cues: analysis.cues, voiceIntervals, duration: D }))
     .digest("hex")
     .slice(0, 12);
   const sigFile = `${outFile}.sig`;
@@ -1573,7 +1576,7 @@ export async function buildH3Foley({ epDir, world, cast, scene, duration, outFil
     const fadeOutSt = Math.max(0, D - 0.12).toFixed(3);
     const fin = spawnSync(
       "ffmpeg",
-      ["-hide_banner", "-loglevel", "error", "-y", "-i", rawOut, "-af", `atrim=0:${D.toFixed(3)},afade=t=in:d=0.02,afade=t=out:st=${fadeOutSt}:d=0.12,alimiter=limit=0.89`, "-ar", "48000", "-ac", "2", outFile],
+      ["-hide_banner", "-loglevel", "error", "-y", "-i", rawOut, "-af", `atrim=0:${D.toFixed(3)},afade=t=in:d=0.02,afade=t=out:st=${fadeOutSt}:d=0.12,alimiter=limit=0.89:latency=1`, "-ar", "48000", "-ac", "2", outFile],
       { encoding: "utf8" }
     );
     if (fin.status !== 0) throw new Error(`fx-foley finalize failed: ${(fin.stderr || "").slice(-800)}`);

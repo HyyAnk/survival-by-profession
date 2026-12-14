@@ -1,3 +1,5 @@
+import { current, modelIds } from "../atlas/current/catalogue.mjs";
+import { stageCity } from "./stage-city.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -230,6 +232,7 @@ export function stageAtlas(stageDirs, assetsDir, videoDir) {
   fs.rmSync(path.join(videoDir, "atlas"), { recursive: true, force: true });
   // Shared engine modules import earcut even in stages without a city or kit.
   copyRecursive(path.join(ROOT, "channel", "atlas", "vendor"), path.join(videoDir, "atlas", "vendor"));
+  let release;
   let needKit = false;
   for (const dir of stageDirs) {
     const world = readJson(path.join(dir, "world.json"));
@@ -239,28 +242,7 @@ export function stageAtlas(stageDirs, assetsDir, videoDir) {
       || (world.prefabs || []).some((p) => p?.type === "kit_item")
       || (sceneJson?.items || []).length > 0
       || (sceneJson?.vehicles || []).some((v) => v.model); // (W7 / wave 6: City Kit items & vehicles)
-    if (world.city?.layout) {
-      const src = path.join(ROOT, "channel", "atlas", "build", "layout", `${world.city.layout}.json`);
-      if (!fs.existsSync(src)) throw new Error(`world.city.layout "${world.city.layout}" not found — run: node pipeline/atlas/city-layout.mjs <CITY> --name <name>`);
-      ensureDir(path.join(assetsDir, "city"));
-      fs.copyFileSync(src, path.join(assetsDir, "city", `${world.city.layout}.json`));
-      // terrain shade (owner approved 2026-12-10, docs/world-ground.md "Terrain shade"): baked once per layout (re-baked when
-      // the layout / terrain changed), staged next to the layout as <layout>.shade.{json,bin}
-      if (world.city.terrainShade !== false && readJson(src).terrain) {
-        const r = spawnSync(process.execPath, [path.join(ROOT, "pipeline", "atlas", "terrain-shade-build.mjs"), world.city.layout, "--stale"], { encoding: "utf8" });
-        if (r.status !== 0) throw new Error(`terrain shade bake failed for ${world.city.layout}: ${(r.stderr || r.stdout || "").slice(-400)}`);
-        const shade = path.join(ROOT, "channel", "atlas", "build", "terrain", "shade", world.city.layout);
-        for (const ext of ["json", "bin"]) fs.copyFileSync(`${shade}.${ext}`, path.join(assetsDir, "city", `${world.city.layout}.shade.${ext}`));
-      }
-      // the far city (city-far.js, 2026-12-10): every lot round the layout out to the horizon, so a high camera sees whole
-      // cities; baked once per layout, staged as <layout>.far.{json,bin}; world.city.far: false = off
-      if (world.city.far !== false && readJson(src).terrain) {
-        const r = spawnSync(process.execPath, [path.join(ROOT, "pipeline", "atlas", "far-city-build.mjs"), world.city.layout, "--stale"], { encoding: "utf8" });
-        if (r.status !== 0) throw new Error(`far city bake failed for ${world.city.layout}: ${(r.stderr || r.stdout || "").slice(-400)}`);
-        const far = path.join(ROOT, "channel", "atlas", "build", "far", world.city.layout);
-        for (const ext of ["json", "bin"]) fs.copyFileSync(`${far}.${ext}`, path.join(assetsDir, "city", `${world.city.layout}.far.${ext}`));
-      }
-    }
+    if (world.city?.layout) stageCity(world.city, path.join(assetsDir, "city"), release ??= current());
     if (world.city?.layout || usesItems) needKit = true;
   }
   if (needKit) {
@@ -269,7 +251,7 @@ export function stageAtlas(stageDirs, assetsDir, videoDir) {
     for (const f of ["kit.mjs", "item-three.js", "palette.json", "wanted.json", "items.json"]) fs.copyFileSync(path.join(kitSrc, f), path.join(kitDst, f));
     copyRecursive(path.join(kitSrc, "models"), path.join(kitDst, "models"));
     copyRecursive(path.join(ROOT, "channel", "atlas", "ground"), path.join(videoDir, "atlas", "ground"));
-    fs.writeFileSync(path.join(kitDst, "models", "index.json"), JSON.stringify(fs.readdirSync(path.join(kitDst, "models")).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4))));
+    fs.writeFileSync(path.join(kitDst, "models", "index.json"), JSON.stringify(modelIds(kitDst)));
   }
 }
 

@@ -8,9 +8,9 @@ Bản thử ngày 13/12/2026 trên nhánh `codex/w11-langwick`. Đây là mốc 
 
 | Bản | Langwick | Linden | Diện tích bốn lô giảm | Tam giác đường | Trung vị / p90 |
 |---|---|---|---:|---:|---:|
-| [A](http://127.0.0.1:16589/channel/h3/viewer/world.html?exact=1&mode=walk&cam=485,23,-382,585,26,-381&hour=11&layout=BEL_downtown_w5) | 22 m, 4 làn | 22 m, 4 làn | 0 | 292.318 | 12,4 / 15,1 ms |
-| [B](http://127.0.0.1:16589/channel/h3/viewer/world.html?exact=1&mode=walk&cam=485,23,-382,585,26,-381&hour=11&layout=BEL_W11_B) | 32 m, 6 làn | 26 m, 4 làn | 5.152,64 m² | 297.549 | 12,1 / 12,7 ms |
-| [C](http://127.0.0.1:16589/channel/h3/viewer/world.html?exact=1&mode=walk&cam=485,23,-382,585,26,-381&hour=11&layout=BEL_W11_C) | 36 m, 6 làn, đảo 4 m | 26 m, 4 làn | 6.937,28 m² | 298.047 | 11,9 / 12,9 ms |
+| A | 22 m, 4 làn | 22 m, 4 làn | 0 | 292.318 | 12,4 / 15,1 ms |
+| B | 32 m, 6 làn | 26 m, 4 làn | 5.152,64 m² | 297.549 | 12,1 / 12,7 ms |
+| C | 36 m, 6 làn, đảo 4 m | 26 m, 4 làn | 6.937,28 m² | 298.047 | 11,9 / 12,9 ms |
 
 **Đề xuất B cho Langwick.** C dùng thêm 1.784,64 m² cho cùng 20 m xe chạy. Tách hai chiều bằng dải giữa hợp với các trục cảnh quan có mặt bằng rộng. Diện tích tính theo ranh lô đã lùi, kể cả khoảng trống bên đoạn thu làn. Đây không phải toàn bộ diện tích mặt đường trải nhựa.
 
@@ -26,18 +26,8 @@ Chụp trực tiếp từ H3, 1920 × 1080, 11 giờ, trời quang, kiểu tranh
 - Cả ba bản không thiếu mô hình và loader không loại tòa nhà nào. Cùng tồn tại một khối đế Bellhaven Tower ở BEL-FIN-0605 vượt ranh và lấn đường, ngoài khu thử. Loader cắt khối đế này và lọc 3 đạo cụ trên mỗi bản. Để W12 xử lý công năng ngân hàng và tháp.
 - Chỉ thử giao lộ cùng mức. Chưa áp dụng vào máy sinh toàn vùng, cầu, hầm, luồng xe, cảnh phim hoặc các thành phố khác. Đảo lát đá là mặt đi bộ nhô cao. Chưa mô phỏng xe leo lề. Dùng lại cảnh xa và bóng địa hình V2 vì vùng đổi nằm trong khu gần và địa hình không đổi.
 
-## Dựng lại
+## Kiểm tra bản hiện hành
 
-Chạy tại worktree thử, với thư mục nguồn riêng chứa layout và dữ liệu cảnh xa, bóng địa hình của W5. Trình tạo chỉ ghi vào thư mục build của worktree thử. Nếu thay phiên bản đầu vào, tạo một worktree thử mới để giữ đối chứng.
+[Đi bộ ở Langwick](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=BEL_downtown&mode=walk&cam=581.204,21.22,-398.912,602.204,21.82,-405.412&hour=11)
 
-```powershell
-node pipeline/atlas/w11/build.mjs "F:/1a Cursor Project/Survival by Profession"
-node --test pipeline/atlas/w11/pilot.test.mjs
-node pipeline/atlas/blocks.mjs BEL_downtown_w5 --check
-node pipeline/atlas/blocks.mjs BEL_W11_B --check
-node pipeline/atlas/blocks.mjs BEL_W11_C --check
-```
-
-Kết quả 6/6 bài kiểm tra đạt, không bỏ qua. Đã chạy kiểm tra cú pháp Node, Prettier cho tệp mới và `git diff --check`. Kiểm tra hình học dùng cả trình dựng Three.js và chỉ mục W5. Tệp thời gian lưu năm góc máy của từng bản. Mở lại viewer khi cần bằng `node pipeline/atlas/world-view.mjs --port 16589` nếu cổng đã trống. Liên kết A/B/C ở bảng trên trỏ tới máy cục bộ.
-
-Để quay lại bản gốc, chọn A hoặc mở viewer ở checkout chính. Không phải phục hồi tệp Atlas.
+Các biến thể W11 chỉ dùng trong quá trình thử nghiệm trước đây. B2 đã được tích hợp vào [quy trình dựng chung](world-current.md). Chạy `node pipeline/atlas/downtown-build.mjs` tại thư mục dự án chính rồi mở `BEL_downtown`.

@@ -6,6 +6,10 @@ import { bindShotContact, shotCues } from "../../channel/h3/engine/shot-contact.
 import { Scene, Vector3 } from "../../channel/h3/vendor/three.module.js";
 import { createImpactMarks, scuffGeometry } from "../../channel/h3/engine/impact-marks.js";
 import { createFxSystem } from "../../channel/h3/engine/fx.js";
+import { createSevers } from "../../channel/h3/engine/sever.js";
+import { dimsFromFig } from "../../channel/h3/engine/motion-ik.js";
+import { compileTrack } from "../../channel/h3/engine/motion-track.js";
+import "../../channel/h3/engine/clips/index.js";
 
 const shot = { t: 1, actor: "a", muzzle: [0, 1.4, 4], target: [0, 1, 0] };
 const contact = { kind: "fall", cause: "shot", t: 1.03, actor: "z", from: { actor: "a" }, zone: "head" };
@@ -24,6 +28,49 @@ test("legacy XYZ stages bind only a unique contact, without mutating source data
 });
 
 useRigAssets(["hand", "fist", "claw", "shirtlong", "tee", "claw_reach"]);
+
+test("camera-facing portrait overlays cannot drag a mark across the skull", () => {
+  const fig = createFigure3({ zombie: true }, { cinematic: true });
+  const head = fig.head.getWorldPosition(new Vector3());
+  const muzzle = head.clone().add(new Vector3(0,0,4)).toArray();
+  const [ev] = shotCues({ shots: [{ ...shot, muzzle, zone: "head", on: "z" }] });
+  bindShotContact(ev, fig);
+  assert.notEqual(ev.surface.mesh.material, fig.faceMat);
+  const marks = [];
+  const apply = createImpactMarks(new Scene(), [ev], marks);
+  apply(1);
+  const initial = marks[0].position.clone();
+  fig.head.traverse(node => { if (node.material === fig.faceMat) node.rotation.y = .65; });
+  apply(1.1);
+  assert.ok(initial.distanceTo(marks[0].position) < 1e-6);
+});
+
+test("linked prop pieces carry their scuff and do not emit a second dust cloud", () => {
+  const fig = createFigure3({ zombie:true }, { cinematic:true });
+  const track = compileTrack({segs:[{t0:0, clip:"z_idle"}]}, {
+    dims:dimsFromFig(fig), duration:3, seed:1, severs:[{t:1,part:"head",at:"neck"}],
+  });
+  const [ev] = shotCues({shots:[{...shot,on:"z",zone:"head"}]});
+  const scene = new Scene(), noInk = [];
+  const props = createSevers(scene,new Map([["z",fig]]),new Map([["z",track]]),noInk,[ev]);
+  const [piece] = props.pieces;
+  props.apply(1);
+  assert.equal(piece.puffs.length,0);
+  bindShotContact(ev,fig,piece.group);
+  assert.equal(ev.surface?.root === piece.group,true);
+  const update = createImpactMarks(scene,[ev],noInk);
+  update(1);
+  const start = ev.surface.point.clone();
+  props.apply(1.2);
+  update(1.2);
+  assert.ok(start.distanceTo(ev.surface.point) > .15);
+  props.apply(.9);
+  update(.9);
+  assert.equal(ev.surface.point,null);
+  props.apply(1);
+  update(1);
+  assert.ok(start.distanceTo(ev.surface.point) < 1e-6);
+});
 
 test("ten stable scuff silhouettes have a recessed centre and transparent edges", () => {
   const forms = new Set();

@@ -5,21 +5,20 @@
 // smallest turn. A route never leaves the carriageway; where the network ends the route ends (the drive stops there).
 //   cityRoads(world)                    -> [{ id, name, w, line: [[x, z]…] (scene metres), closed }] | null
 //   routeOnRoads(roads, start, { heading, length }) -> { line, widths, startDist, roadIds, deadEnd } | null
+import { layoutFile } from "../../atlas/current/catalogue.mjs";
 import fs from "node:fs";
-import path from "node:path";
-import { ROOT, readJson } from "../../lib/common.mjs";
+import { readJson } from "../../lib/common.mjs";
 
-const LAYOUTS = path.join(ROOT, "channel", "atlas", "build", "layout");
 const _cache = new Map();
 
 /** The city's roads round a stage, in scene metres (world.city.origin / yaw, director.js cityToSceneXZ). */
 export function cityRoads(world) {
   const C = world?.city;
   if (!C?.layout) return null;
-  const key = C.layout;
+  const key = layoutFile(C.layout);
   if (!_cache.has(key)) {
-    const f = path.join(LAYOUTS, `${key}.json`);
-    _cache.set(key, fs.existsSync(f) ? readJson(f).roads || [] : null);
+    if (!fs.existsSync(key)) return null;
+    _cache.set(key, readJson(key).roads || []);
   }
   const roads = _cache.get(key);
   if (!roads?.length) return null;

@@ -260,7 +260,7 @@ function inWindows(windows, t) {
  * Create a pure JSON-driven H3 Scene Director.
  * Zero per-episode JavaScript required.
  */
-export async function createDirector({ world, cast, scene: sceneSpec, canvas, textureBase = "./assets/textures" }) {
+export async function createDirector({ world, cast, scene: sceneSpec, canvas, textureBase = "./assets/textures", inspectFrame }) {
   if (sceneSpec.venueActions) {
     sceneSpec = prepareVenue(world, sceneSpec);
     world = venueWorld(world,sceneSpec);
@@ -330,7 +330,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       cityYaw ? [ox + sx * cCos - sz * cSin, oz + sx * cSin + sz * cCos] : [ox + sx, oz + sz]
     );
     const disasterCfg = resolveDisaster(world.city.disaster);
-    city = createCity({ layout: world.city.data, kit: await loadCityKit(kitBase), toonGrad, noInk: excludeFromOutline, lodDist: world.city.lodDist, signs: world.city.signs !== false,
+    city = createCity({ layout: world.city.data, aerial: world.city.aerial === true, traffic: world.city.traffic === true, kit: await loadCityKit(kitBase), toonGrad, noInk: excludeFromOutline, lodDist: world.city.lodDist, signs: world.city.signs !== false,
       clear: (world.city.clear || []).map(([x, z, r]) => [...sceneToCityXZ(x, z), r]),   // clear: [[x, z, radius]] in scene metres — street pieces left out (room to stage)
       paving: (world.city.paving || []).map(([x,z,X,Z]) => ({
         center: sceneToCityXZ((x+X)/2,(z+Z)/2), width:X-x, depth:Z-z, yaw:-cityYaw,
@@ -549,7 +549,8 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     cityFx = createCityFx({ scene, city, world, sceneSpec, noInk: excludeFromOutline });
   }
   // limbs a heavy round takes off (ballistics.js -> track.severs): null when no track has one — nothing is built
-  const severs = createSevers(scene, figures, motionTracks, excludeFromOutline);
+  const shotEvents = shotCues(sceneSpec);
+  const severs = createSevers(scene, figures, motionTracks, excludeFromOutline, shotEvents);
   // bodies cut in half at the waist (cut.js -> track.cuts): the lower half a piece of its own, the upper half the figure
   const cuts = createCuts(scene, figures, motionTracks, excludeFromOutline);
   // drowning (drown.js -> track.drowns): the splashes, rings on the water and bubbles
@@ -594,13 +595,12 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // Film keeps the ink and shared depth pass. Explicit "cine" retains its separate composer.
   const composer = world.look?.mode === "cine"
     ? createCineComposer(renderer, scene, camera, world.look)
-    : createOutlineComposer(renderer, scene, camera, { excludeFromOutline, inkStrength: world.outline ?? 1, film });
+    : createOutlineComposer(renderer, scene, camera, { excludeFromOutline, inkStrength: world.outline ?? 1, film, aerial: city?.aerial === true });
   if (fxScene && composer.addFxPass) composer.addFxPass(fxScene.overlayPass());   // particles after the AO (fx-scene.js)
   // world.hero = the opt-in hero highlight (hero.js): one figure reads first among the extras and the dead
   const heroFig = world.hero ? figures.get(world.hero.actor || "you") : null;
   const heroFx = heroFig ? createHeroHighlight(renderer, scene, camera, heroFig, world.hero, excludeFromOutline) : null;
 
-  const shotEvents = shotCues(sceneSpec);
   linkCrowdEvents(crowdSim, shotEvents);
 
   const boomInst = world.fx?.boomSource ? prefabsById.get(world.fx.boomSource) : null;
@@ -1195,13 +1195,17 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     }
     if (!figures.has(ev.on)) continue;
     evaluateAllActors(ev.impactT);
-    bindShotContact(ev, figures.get(ev.on));
+    const piece = severs?.pieces.find(p => p.contact === ev);
+    if (piece) severs.apply(piece.ev.t);
+    bindShotContact(ev, figures.get(ev.on), piece?.group);
     if (ev.surface) {
       const releaseT = Math.min(ev.impactT + .024, sceneSpec.duration ?? Infinity);
       for (const inst of prefabInstances) inst.update?.(releaseT);
       evaluateAllActors(releaseT);
+      if (piece) severs.apply(releaseT);
       ev.release = sampleRelease(ev.surface);
     }
+    if (piece) severs.apply(-1); // restore the rig before baking the next pose
   }
   const applyImpactMarks = createImpactMarks(scene, shotEvents, excludeFromOutline);
 
@@ -1453,6 +1457,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     composer.render();
     heroFx?.render();
     lookCtrl.apply(realT, activeCam);
+    inspectFrame?.({ t, scene, camera, figures, shotEvents, motionTracks, crowdSim, sceneSpec });
   }
 
   return {

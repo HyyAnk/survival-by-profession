@@ -22,11 +22,12 @@ export function createImpactFx(scene, excludeFromOutline) {
 
   return function draw(t, events, camera) {
     let used = 0;
-    for (const ev of events) {
+    for (const [index, ev] of events.entries()) {
       const age = t - (ev.impactT ?? ev.t);
       const style = impactStyle(ev.material);
       if (!ev.target || age < 0 || age >= style.life) continue;
       const group = pool[used++] ?? makeBurst();
+      group.userData.contactIndex = index;
       group.visible = true;
       group.position.copy(ev.surface?.point ?? ev.crowdPoint ?? ev.target);
       // Crossfade to the independently sampled release pose. No dependence

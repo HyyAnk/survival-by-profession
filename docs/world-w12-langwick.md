@@ -50,13 +50,4 @@ Bộ sinh cảnh gần và cảnh xa giờ lấy loại dịch vụ từ chuỗi
 
 ## Dựng lại
 
-Tại thư mục dự án chính, `Mo The Gioi.bat` tự chạy lệnh dựng đầu tiên khi có `BEL_downtown_w5`. Bản dựng dùng W5 downtown đã duyệt, bóng địa hình W5, `build/lots.json` và sáu tệp `build/streets` khớp `versions/v2`. Các bước B2 và W12 chạy nối tiếp trong bộ nhớ. Không cần tệp thử từ worktree khác. Nếu dữ liệu W5 thay đổi làm mất các công trình được chọn theo mã sinh, phải đối chiếu lại trước khi phát hành.
-
-```powershell
-node pipeline/atlas/w12/build.mjs
-node --test pipeline/atlas/w11/pilot.test.mjs pipeline/atlas/w12/pilot.test.mjs
-node pipeline/atlas/blocks.mjs BEL_downtown_w12 --check
-git diff --check
-```
-
-Bản chuẩn ở `channel/atlas/build/layout/BEL_downtown_w12.json`. Dùng `trial.lots` và số đo H3 để đối chiếu các công trình, do thống kê của W5 mô tả đầu vào. Cảnh xa và bóng địa hình cùng tên được chuẩn bị trước, sau đó mới cập nhật layout. Trình xem tự nhận thay đổi khi chạy lệnh dựng trong lúc đang mở. Nếu dữ liệu trùng khớp, thời điểm sửa tệp được giữ nguyên để tránh tải lại. URL có `exact=1` và những tập phim đã chỉ đích danh phiên bản cũ vẫn giữ phiên bản đó.
+W12 là một bước tạo dữ liệu trong [bản phát hành chung](world-current.md). Chạy `node pipeline/atlas/downtown-build.mjs` và mở khu `BEL_downtown`. Các phép đo W12 ở trên được lưu để đối chiếu lịch sử.

@@ -22,11 +22,11 @@ Bắt đầu bằng [video qua Thornley Avenue](../scratchpad/greywater-v3/Thorn
 
 | Cảnh | Vị trí nên xem |
 |---|---|
-| [Company Town](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=IRV_company_w22&mode=fly&cam=2,46.8,-78,87,50.8,-128&hour=11) và [Old Pines](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=THW_oldpines_w22&mode=fly&cam=39,22.88,44,116,25.88,44&hour=11) | So sánh độ cao mặt phố và khoảng trống giữa các dãy nhà |
-| [Corrin](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=ALD_corrin_w23&mode=fly&cam=-117,984,215,28,877,30&hour=11) và [Wren](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=ALD_wren_w23&mode=fly&cam=-195,359,300,38,171,-46&hour=11) | Đường đổi hướng theo sườn và chênh lệch hồ với sông |
-| Kestrel [ngày thường](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=KES_flats_w23&cam=-393,324,277,27,-1,-68&hour=11) và [khi ngập](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=KES_flood_w23&cam=-393,324,277,27,-1,-68&hour=11) | Cùng góc nhìn từ đầu phía tây đường đê |
-| [Westvale](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=BEL_westvale_w24&cam=-782,406,317,53,63,-201&hour=11) | Route 9 ở tiền cảnh, đường qua cánh đồng tới Miller Farm |
-| [Thornley Avenue](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=IRV_thornley_w26&cam=-340,189,-230,-165,89,-113&hour=11) | Nhìn về khu ga dọc trục phố chính |
+| [Company Town](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=IRV_company&mode=fly&cam=2,46.8,-78,87,50.8,-128&hour=11) và [Old Pines](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=THW_oldpines&mode=fly&cam=39,22.88,44,116,25.88,44&hour=11) | So sánh độ cao mặt phố và khoảng trống giữa các dãy nhà |
+| [Corrin](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=ALD_corrin&mode=fly&cam=-117,984,215,28,877,30&hour=11) và [Wren](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=ALD_wren&mode=fly&cam=-195,359,300,38,171,-46&hour=11) | Đường đổi hướng theo sườn và chênh lệch hồ với sông |
+| Kestrel [ngày thường](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=KES_flats&cam=-393,324,277,27,-1,-68&hour=11) và [khi ngập](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=KES_flood&cam=-393,324,277,27,-1,-68&hour=11) | Cùng góc nhìn từ đầu phía tây đường đê |
+| [Westvale](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=BEL_westvale&cam=-782,406,317,53,63,-201&hour=11) | Route 9 ở tiền cảnh, đường qua cánh đồng tới Miller Farm |
+| [Thornley Avenue](http://127.0.0.1:4324/channel/h3/viewer/world.html?layout=IRV_thornley&cam=-340,189,-230,-165,89,-113&hour=11) | Nhìn về khu ga dọc trục phố chính |
 
 ## Hiệu năng
 
@@ -53,7 +53,7 @@ p90 tại góc Saltmere này giảm khoảng 19%. Các khu mới chỉ đo một
 
 ## Dựng lại
 
-Chạy trong thư mục dự án với dữ liệu W5 và các tệp địa hình đã có trên máy. Lệnh đầu dựng lại toàn bộ từ W5. Khi 11 khu nguồn W16–W18 đã có, có thể dùng riêng `node pipeline/atlas/draft/build.mjs`.
+Chạy trong thư mục dự án với dữ liệu W5 và các tệp địa hình đã có trên máy. Lệnh đầu dựng lại toàn bộ từ W5.
 
 ```powershell
 node pipeline/atlas/downtown-build.mjs

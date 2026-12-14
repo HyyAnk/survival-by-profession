@@ -35,9 +35,10 @@ export function publish(entries) {
       changed.push(name);
       fs.writeFileSync(path.join(stage, file('layout', name)), body);
       const stamp = shadeStamp(l);
-      const cache = base && read('terrain/shade', base);
+      const terrainSource = base ?? (complete ? name : null);
+      const cache = terrainSource && read('terrain/shade', terrainSource);
       if (cache && Object.keys(stamp).every((k) => JSON.stringify(stamp[k]) === JSON.stringify(cache[k])))
-        reuse(stage, 'terrain/shade', base, name);
+        reuse(stage, 'terrain/shade', terrainSource, name);
       else shade.push(name);
       if (base) reuse(stage, 'far', base, name);
       else far.push(name);

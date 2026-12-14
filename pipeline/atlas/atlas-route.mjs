@@ -7,17 +7,17 @@
 // on-foot time (atlas.json speeds; on foot within a day = 4 km/h with packs) and the named roads it follows, in order.
 // Library: route(from, to) for the script checks (pipeline/lib/atlas-sites.mjs).
 // --mode car|rail|ferry|auto opts into the draft multimodal journey. Without it the existing JSON contract is unchanged.
+import { currentAtlas } from './current/catalogue.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadAtlas, BUILD_DIR, centroid, fmt } from './lib.mjs';
+import { BUILD_DIR, centroid, fmt } from './lib.mjs';
 
 const SNAP = 0.01, TIE = 0.06, FOOT_KMH = 4;
-let G = null;
+const graphs = new WeakMap();
 
-export function graph() {
-  if (G) return G;
-  const atlas = loadAtlas();
+export function graph(atlas = currentAtlas()) {
+  if (graphs.has(atlas)) return graphs.get(atlas);
   const ids = new Map(), xy = [], adj = [], names = [];
   const key = ([x, y]) => `${Math.round(x / SNAP)},${Math.round(y / SNAP)}`;
   const node = (p) => { const k = key(p); let i = ids.get(k); if (i == null) { i = xy.length; ids.set(k, i); xy.push(p); adj.push([]); } return i; };
@@ -104,13 +104,14 @@ export function graph() {
   }
   const main = sizes.indexOf(Math.max(...sizes));
   const onNet = (p, r) => near(p, r, -1, (n) => comp[n] === main);
-  G = { xy, adj, near, onNet };
+  const G = { xy, adj, near, onNet };
+  graphs.set(atlas, G);
   return G;
 }
 
 /** "BEL-police" / "BEL" / "Ironvale" / "12.5,40" → { label, at:[x,y] } or null */
-export function place(s) {
-  const a = loadAtlas(), t = String(s || '').trim();
+export function place(s, a = currentAtlas()) {
+  const t = String(s || '').trim();
   const xy = t.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
   if (xy) return { label: t, at: [+xy[1], +xy[2]] };
   const c = a.cities.find((x) => x.id.toLowerCase() === t.toLowerCase() || x.name.toLowerCase() === t.toLowerCase());
@@ -140,8 +141,7 @@ export function place(s) {
   return null;
 }
 
-function dijkstra(a, b, withPath) {
-  const { adj } = graph();
+function dijkstra(a, b, withPath, {adj, xy}) {
   const dist = new Float64Array(adj.length).fill(Infinity), prev = new Int32Array(adj.length).fill(-1), via = new Array(adj.length);
   const heap = [[0, a]];
   dist[a] = 0;
@@ -160,7 +160,6 @@ function dijkstra(a, b, withPath) {
   const seen = new Set(); // a road the path leaves and joins again (regional road and city street on one line) is named once
   const path = [], segments = [];
   if (withPath) {
-    const { xy } = graph();
     for (let v = b; v >= 0; v = prev[v]) path.push([...xy[v]]);
     path.reverse();
     for (let v = b; prev[v] >= 0; v = prev[v]) segments.push({ name: via[v], km: dist[v] - dist[prev[v]] });
@@ -171,19 +170,19 @@ function dijkstra(a, b, withPath) {
 
 /** Road route between two places (see place()). Returns { from, to, km, straight_km, car_h, bike_d, foot_h, foot_d, roads, note } or { error }. */
 // Optional path contains only real network vertices, excluding the two off-network approaches.
-export function route(fromId, toId, { withPath = false, withSegments = false } = {}) {
-  const A = place(fromId), B = place(toId);
+export function route(fromId, toId, { withPath = false, withSegments = false, atlas = currentAtlas() } = {}) {
+  const A = place(fromId, atlas), B = place(toId, atlas);
   if (!A || !B) return { error: `unknown place ${!A ? fromId : toId} (landmark / reserve / lot id, city id or name, or x,y)` };
-  const { onNet, xy } = graph();
+  const network = graph(atlas), { onNet, xy } = network;
   const a = onNet(A.at, 3), b = onNet(B.at, 3);
   const straight = Math.hypot(A.at[0] - B.at[0], A.at[1] - B.at[1]);
   let km, roads = [], note = null;
-  const r = a >= 0 && b >= 0 ? dijkstra(a, b, withPath || withSegments) : null;
+  const r = a >= 0 && b >= 0 ? dijkstra(a, b, withPath || withSegments, network) : null;
   if (r) {
     km = r.km + Math.hypot(A.at[0] - xy[a][0], A.at[1] - xy[a][1]) + Math.hypot(B.at[0] - xy[b][0], B.at[1] - xy[b][1]);
     roads = r.roads;
   } else { km = straight * 1.4; note = 'no road link found — straight line × 1.4'; }
-  const S = loadAtlas().speeds;
+  const S = atlas.speeds;
   return { from: A.label, to: B.label, km, straight_km: straight, car_h: km / S.car_kmh, bike_d: km / S.bike_km_day, foot_h: km / FOOT_KMH, foot_d: km / S.foot_km_day, roads, note, ...(withPath ? { path: r?.path ?? [] } : {}), ...(withSegments ? { segments: r?.segments ?? [] } : {}) };
 }
 

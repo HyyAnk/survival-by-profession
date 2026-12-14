@@ -1,3 +1,4 @@
+import { layoutFile } from "../atlas/current/catalogue.mjs";
 import { VISEMES } from "../../channel/h3/engine/visemes.js";
 import { restraintErrors } from "../../channel/h3/engine/restraint-state.js";
 import { prepareVenue } from "../../channel/h3/engine/venue-actions.js";
@@ -82,8 +83,12 @@ export async function validateH3Episode(epDirInput) {
 
   // 2) World prefabs
   // a World Atlas city (world.city, docs/world-loader.md) is the set: prefabs are then optional
-  if (world.city && !world.city.layout) errors.push("world.city needs a layout name (channel/atlas/build/layout/<name>.json)");
-  if (world.city?.layout && !fs.existsSync(path.join(ROOT, "channel", "atlas", "build", "layout", `${world.city.layout}.json`))) errors.push(`world.city.layout "${world.city.layout}" not found — run: node pipeline/atlas/city-layout.mjs <CITY> --name <name>`);
+  if (world.city && !world.city.layout) errors.push("world.city needs a layout name");
+  if (world.city?.layout) {
+    try {
+      if (!fs.existsSync(layoutFile(world.city.layout))) errors.push("Unknown Atlas layout " + world.city.layout);
+    } catch (error) { errors.push(error.message); }
+  }
   if (world.city?.disaster != null) {
     const { validateDisasterSpec } = await import(pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "city-disaster.js")).href);
     const dr = validateDisasterSpec(world.city.disaster);

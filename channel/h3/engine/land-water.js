@@ -3,13 +3,14 @@ import earcut from "../../atlas/vendor/earcut.js";
 // Palette and optical depth (m) for atlas water only. Episode props keep their own art direction.
 export const WATER_LOOK = {
   sea: { deep: "#225976", shallow: "#65c8b4", deepAt: 8, streaks: 0.95 },
+  marsh: { deep: "#355f5c", shallow: "#71976b", deepAt: 2.8, streaks: 0.15 },
   lake: { deep: "#19575d", shallow: "#66bca0", deepAt: 12, streaks: 0.32 },
   river: { deep: "#335d65", shallow: "#89af93", deepAt: 4.5, streaks: 0.68 },
 };
 
 // Refine a concave outline without pushing the water beyond its banks. Long shared edges
 // split at the same midpoint on both faces. Deep interiors need fewer depth samples.
-export function lakeSurface(poly, level, heightAt) {
+export function lakeSurface(poly, level, heightAt, { marsh = false } = {}) {
   const tri = earcut(poly.flat()),
     positions = [],
     depth = [],
@@ -28,7 +29,7 @@ export function lakeSurface(poly, level, heightAt) {
       const u = p[i],
         v = p[(i + 1) % 3];
       const length = Math.hypot(u[0] - v[0], u[1] - v[1]);
-      const limit = Math.min(sample(u), sample(v)) > 12 ? 330 : 80;
+      const limit = marsh ? 10 : Math.min(sample(u), sample(v)) > 12 ? 330 : 80;
       if (length > limit && length > longest) {
         longest = length;
         split = i;
@@ -47,8 +48,8 @@ export function lakeSurface(poly, level, heightAt) {
     for (const v of p) {
       const d = sample(v);
       positions.push(v[0], level, v[1]);
-      depth.push(Math.max(0, d - 1.5)); // atlas lake bed begins 1.5 m below the waterline
-      foam.push(d < 3 ? 1 : 0);
+      depth.push(marsh ? d : Math.max(0, d - 1.5)); // atlas lake bed begins 1.5 m below the waterline
+      foam.push(marsh ? 0 : d < 3 ? 1 : 0);
     }
   }
   for (let i = 0; i < tri.length; i += 3) emit(poly[tri[i]], poly[tri[i + 2]], poly[tri[i + 1]]);

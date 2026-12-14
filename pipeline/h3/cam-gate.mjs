@@ -1,3 +1,4 @@
+import { layoutFile } from "../atlas/current/catalogue.mjs";
 import { project } from "./projection.mjs";
 import { measureShot, framingSummary } from "./framing.mjs";
 import { visiblePortals } from "../../channel/h3/engine/venue-portals.js";
@@ -515,7 +516,7 @@ function farLowCheck(world) {
 // the city's buildings as oriented boxes in scene metres (the loader's own colliders, built in node)
 async function cityBoxes(world) {
   const kitDir = path.join(ROOT, "channel", "atlas", "kit");
-  const layout = readJson(path.join(ROOT, "channel", "atlas", "build", "layout", `${world.city.layout}.json`));
+  const layout = readJson(layoutFile(world.city.layout));
   const palette = readJson(path.join(kitDir, "palette.json")), LIB = {};
   const wanted = readJson(path.join(kitDir, "wanted.json")).models;
   const extraVeh = world.city.disaster

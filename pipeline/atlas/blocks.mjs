@@ -1,13 +1,9 @@
 #!/usr/bin/env node
 // blocks.mjs — the W5 block generator (docs/world-blocks.md, phase W5 of docs/world-roadmap.md; owner opened it 2026-12-10).
-// Pass 1 runs AFTER the stand-in layout writer (city-layout.mjs): it reads a layout, gives every lot a PROGRAM (plaza,
-// park, houses, the inner fill of a deep built lot) and writes what stands on it, then saves a separate layout so the
-// two can be compared in the viewer. Seeded by lot id: the same input always gives the same city.
-//
-//   node pipeline/atlas/blocks.mjs BEL_downtown                 → channel/atlas/build/layout/BEL_downtown_w5.json
-//   node pipeline/atlas/blocks.mjs BEL_oldharbor --out x        → …/x.json
-//   node pipeline/atlas/blocks.mjs BEL_downtown --lots BEL-FIN-0374,BEL-FIN-0380   (only these lots; the rest stays as it is)
-//   node pipeline/atlas/blocks.mjs BEL_downtown_w5 --check      → bare lots, overlaps, things off their lot or on a street
+// A seed generator for new cuts and isolated build stages. Published areas are managed
+// by downtown-build.mjs. Checking an old area name inspects its current release.
+//   node pipeline/atlas/blocks.mjs BEL_downtown --check
+import { checkLayoutOutput, layoutFile } from './current/catalogue.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { TREES } from '../../channel/atlas/kit/models/street_kit.mjs';
@@ -27,7 +23,12 @@ const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n);
 const NAME = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'));
 if (!NAME) { console.error('usage: node pipeline/atlas/blocks.mjs <layout> [--out name] [--lots a,b] [--no-outside] [--check]'); process.exit(1); }
 const LDIR = process.env.SBP_LAYOUT_STAGE || path.join(ROOT, 'channel/atlas/build/layout');
-const layout = JSON.parse(fs.readFileSync(path.join(LDIR, `${NAME}.json`), 'utf8'));
+const OUT = opt('--out', NAME + '_w5');
+const checkOnly = args.includes('--check');
+if (!process.env.SBP_LAYOUT_STAGE && !checkOnly) checkLayoutOutput(OUT);
+const file = !process.env.SBP_LAYOUT_STAGE && checkOnly && fs.existsSync(path.join(LDIR,'../current.json'))
+  ? layoutFile(NAME) : path.join(LDIR, NAME + '.json');
+const layout = JSON.parse(fs.readFileSync(file,'utf8'));
 const ST = streetIndex(layout);
 
 // ---- the models that exist (the catalog + a file) ----
@@ -186,7 +187,6 @@ if (!only && !args.includes('--no-outside')) {
 stats.sides = applySideExposure({ place: layout.place, mass: layout.mass, LIB, onStreet: (x, z) => ST.onStreet(x, z, 0.5) });
 layout.source = `${layout.source} + W5 block generator v${BLOCKS_V} (blocks.mjs)`;
 layout.blocks = { version: BLOCKS_V, from: NAME, stats };
-const OUT = opt('--out', `${NAME}_w5`);
 fs.writeFileSync(path.join(LDIR, `${OUT}.json`), JSON.stringify(layout));
 const n = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 console.log(`channel/atlas/build/layout/${OUT}.json · lots ${JSON.stringify(stats.lots)} · dropped ${dropPlace.size} place + ${dropMass.size} mass · added ${n(stats.models)} models, ${n(stats.massing)} massing, ${n(stats.props)} props`);

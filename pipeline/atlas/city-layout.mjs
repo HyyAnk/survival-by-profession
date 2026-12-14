@@ -9,6 +9,7 @@
 //   node pipeline/atlas/city-layout.mjs BEL --at BEL-tower --size 1.6,1.1   → an area round an atlas landmark (km)
 //   … --name downtown   (file name; default "area")  · --seed 7
 // → channel/atlas/build/layout/<CITY>_<name>.json
+import { checkLayoutOutput, currentAtlas } from './current/catalogue.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -20,7 +21,9 @@ import { bellhavenTower } from './blocks/bellhaven-tower.mjs';
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const CID = (args.find((a) => !a.startsWith('--') && !args[args.indexOf(a) - 1]?.startsWith('--')) || 'BEL').toUpperCase();
 const NAME = opt('--name', 'area'), SEED = Number(opt('--seed', 1));
-const atlas = JSON.parse(fs.readFileSync(path.join(ROOT, 'channel/atlas/atlas.json'), 'utf8'));
+if (!process.env.SBP_LAYOUT_STAGE) checkLayoutOutput(CID + '_' + NAME);
+const atlas = !process.env.SBP_LAYOUT_STAGE && fs.existsSync(path.join(ROOT, 'channel/atlas/build/current.json'))
+  ? currentAtlas() : JSON.parse(fs.readFileSync(path.join(ROOT, 'channel/atlas/atlas.json'), 'utf8'));
 const vdir = path.join(ROOT, 'channel/atlas/versions', `v${atlas.version}`, 'streets');
 const sfile = fs.existsSync(path.join(vdir, `${CID}.json`)) ? path.join(vdir, `${CID}.json`) : path.join(ROOT, 'channel/atlas/build/streets', `${CID}.json`);
 if (!fs.existsSync(sfile)) { console.error(`no street data for ${CID}`); process.exit(1); }

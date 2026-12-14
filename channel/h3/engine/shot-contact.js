@@ -34,22 +34,29 @@ function posePoint(fig, ev) {
 
 // Resolve once at the reaction pose. The stage can then seek in either
 // direction without deriving an endpoint from the current playback frame.
-export function bindShotContact(ev, fig) {
+export function bindShotContact(ev, fig, piece) {
   if (!fig?.root.visible || !ev.muzzle) return;
-  fig.root.updateMatrixWorld(true);
+  const meshes = [], roots = new Map();
+  function collect(root) {
+    root.updateMatrixWorld(true);
+    root.traverseVisible(m => {
+      // Portrait features move with the camera. Only bind the underlying skin.
+      if (m.material === fig.faceMat || (fig.alignFace && m.onBeforeRender === fig.alignFace)) return;
+      if (!m.isMesh || m === fig.shadow || m.material?.visible === false ||
+          m.material?.colorWrite === false || m.material?.opacity === 0) return;
+      if (m.isSkinnedMesh) m.computeBoundingSphere();
+      meshes.push(m);
+      roots.set(m,root);
+    });
+  }
+  collect(fig.root);
+  if (piece) collect(piece);
   const center = posePoint(fig, ev);
-  const meshes = [];
-  fig.root.traverseVisible(m => {
-    if (!m.isMesh || m === fig.shadow || m.material?.visible === false ||
-        m.material?.colorWrite === false || m.material?.opacity === 0) return;
-    if (m.isSkinnedMesh) m.computeBoundingSphere();
-    meshes.push(m);
-  });
   const dir = center.clone().sub(ev.muzzle);
   const ray = new Raycaster(ev.muzzle, dir.clone().normalize(), 0, dir.length() + .35);
   const hit = ray.intersectObjects(meshes, false).find(h => h.face && h.barycoord);
   ev.material ??= actorSurface(hit?.object.material, ev.zone);
-  if (hit) attach(ev, fig.root, hit, dir);
+  if (hit) attach(ev, roots.get(hit.object), hit, dir);
   else ev.target.copy(center);
 }
 

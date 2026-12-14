@@ -1,5 +1,4 @@
-import { loadAtlas } from '../lib.mjs';
-const atlas = loadAtlas();
+import { currentAtlas } from '../current/catalogue.mjs';
 export const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 export const length = (line) => line.slice(1).reduce((sum, p, i) => sum + distance(p, line[i]), 0);
 const berths = {
@@ -9,10 +8,6 @@ const berths = {
   'RUR-gullrock': [147.4, 107.47],
   'RUR-pelican': [153.5, 105.65],
 };
-const passenger = atlas.rail.find((r) => r.id === 'RL1');
-const stations = atlas.landmarks.filter(
-  (p) => p.type === 'rail_station' && passenger.line.some((q) => distance(q, p.at) < 1e-6),
-);
 const lines = [
   [
     'SLT-cruise',
@@ -26,12 +21,15 @@ const lines = [
   ['THW-ferry', 'RUR-gullrock', []],
   ['THW-ferry', 'RUR-pelican', []],
 ];
-const find = (id) => atlas.landmarks.find((p) => p.id === id);
 export function leg(mode, name, line, speed, wait = 0) {
   const km = length(line);
   return { mode, name, line, km, minutes: (km * 60) / speed + wait, wait };
 }
-export function rail(a, b) {
+export function rail(a, b, atlas = currentAtlas()) {
+  const passenger = atlas.rail.find((r) => r.id === 'RL1');
+  const stations = atlas.landmarks.filter(
+    (p) => p.type === 'rail_station' && passenger.line.some((q) => distance(q, p.at) < 1e-6),
+  );
   const index = (id) => passenger.line.findIndex((q) => stations.some((p) => p.id === id && distance(q, p.at) < 1e-6));
   const i = index(a),
     j = index(b);
@@ -42,7 +40,8 @@ export function rail(a, b) {
   result.minutes += 2 * Math.max(0, result.stops.length - 2);
   return result;
 }
-export function ferry(a, b) {
+export function ferry(a, b, atlas = currentAtlas()) {
+  const find = (id) => atlas.landmarks.find((p) => p.id === id);
   const pair = lines.find(([x, y]) => (x === a && y === b) || (x === b && y === a));
   if (!pair) return null;
   const [x, y, middle] = pair,

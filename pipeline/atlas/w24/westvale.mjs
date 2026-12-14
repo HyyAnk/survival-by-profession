@@ -1,3 +1,4 @@
+import { village, hedges } from '../w33/westvale.mjs';
 import { site } from '../draft/site.mjs';
 const crops = [
   ['#b7a45a', '#c5b36b'],
@@ -33,8 +34,8 @@ function farmland(l, prop) {
     }
   }
   for (const [i, x] of [-300, -26, 248, 522, 814].entries()) {
-    plot(x, -173, 248, 256, i);
-    plot(x, 109, 248, 210, i + 2);
+    plot(x, -173 + i * 3, 248 - i * 7, 256 - i * 3, i);
+    plot(x, 109, 248, 210 - (i % 3) * 19, i + 2);
     if (i < 4) plot(x, -726, 225, 204, 3 - i);
   }
   for (let i = 0; i < 3; i++) plot(-298 + i * 312, -482, 285, 250, i + 1);
@@ -84,7 +85,7 @@ function farmland(l, prop) {
   for (let i = 0; i < 19; i++) prop('fence', [714 + i * 12, -536], 0, { w: 12 }, 'yard_kit');
   for (let i = 0; i < 6; i++)
     prop('pallets', [781 + (i % 2) * 4, -435 + Math.floor(i / 2) * 5], 0, { w: 3, d: 2 }, 'yard_kit');
-  for (let i = 0; i < 3; i++) plot(943, -703 + 176 * i, 265, 156, i + 2);
+  for (let i = 0; i < 3; i++) plot(955, -703 + 176 * i, 253, i === 2 ? 30 : 156, i + 2);
   const track = [
     [800, -202],
     [800, 96],
@@ -128,7 +129,8 @@ function farmland(l, prop) {
   for (let i = 0; i < 76; i++) prop('tree', [-313 + ((i * 91) % 1080), -218 - (i % 3) * 2], 0, { kind: 'tall' });
 }
 export function westvale(w) {
-  const { l, road, building, prop, finish } = site(w, 'BEL_westvale', [27.8, 81.4, 30.6, 83.6], 24);
+  const ctx = site(w, 'BEL_westvale', [27.8, 81.4, 30.6, 83.6], 24);
+  const { l, road, building, prop, finish } = ctx;
   l.draft.poi = 'P15';
   l.draft.region = 'Westvale Plains';
   road(
@@ -197,5 +199,7 @@ export function westvale(w) {
     prop('tree', [818, -377 + i * 19], 0, { kind: 'birch' });
   }
   farmland(l, prop);
+  hedges(l, prop);
+  village(ctx);
   return finish();
 }

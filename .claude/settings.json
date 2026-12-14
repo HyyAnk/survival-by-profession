@@ -3,12 +3,15 @@
     "vercel-plugin@vercel": false
   },
   "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [ {"type":"command","command":"node -e \"process.chdir(require('child_process').execFileSync('git',['rev-parse','--show-toplevel']).toString().trim());require('module').runMain()\" agent-system/router/hook.mjs","timeout":5} ] }
+    ],
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "node pipeline/sync-agent-rules.mjs --hook-claude"
+            "command": "node -e \"process.chdir(require('child_process').execFileSync('git',['rev-parse','--show-toplevel']).toString().trim());require('module').runMain()\" pipeline/sync-agent-rules.mjs --hook-claude"
           }
         ]
       }
@@ -19,8 +22,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node pipeline/sync-agent-rules.mjs --hook-claude"
-          }
+            "command": "node -e \"process.chdir(require('child_process').execFileSync('git',['rev-parse','--show-toplevel']).toString().trim());require('module').runMain()\" pipeline/sync-agent-rules.mjs --hook-claude"
+          },
+          {"type":"command","command":"node -e \"process.chdir(require('child_process').execFileSync('git',['rev-parse','--show-toplevel']).toString().trim());require('module').runMain()\" agent-system/router/hook.mjs --discovery","timeout":8}
         ]
       }
     ]

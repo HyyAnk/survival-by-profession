@@ -46,7 +46,7 @@ for (const name of names) {
   const L = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (!L.terrain) { console.log(`${name}: flat layout (no terrain) — nothing to bake`); continue; }
   const stamp = { ...shadeStamp(L), erosion_id: EROSION?.id ?? null, trees_v: LAND_TREES_V, rocks_v: LAND_ROCKS_V }, metaFile = path.join(OUT, `${name}${NOERO ? '.noero' : ''}.json`);
-  if (stale && fs.existsSync(metaFile)) {
+  if (stale && fs.existsSync(metaFile) && fs.existsSync(metaFile.replace(/\.json$/, ".bin"))) {
     const m = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
     if (Object.keys(stamp).every((k) => JSON.stringify(m[k]) === JSON.stringify(stamp[k]))) { console.log(`${name}: up to date`); continue; }
   }

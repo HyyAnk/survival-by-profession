@@ -23,6 +23,7 @@ const MAX_FILE_BYTES = 20000; // hard safety margin under Antigravity's 24,000-b
 const HARD_CAP_BYTES = 24000;
 const BUDGET_MAX_EST_TOKENS = 18000; // safety margin under Antigravity's 20,000-token always_on rules cap
 const COMMENT_HEADER_RESERVE = 260;
+const FEEDBACK_SOURCE = "Claude project memory (MEMORY.md + feedback-*.md)";
 
 const sha256 = (bufOrStr) => crypto.createHash("sha256").update(bufOrStr).digest("hex");
 
@@ -453,7 +454,7 @@ function syncMemoryFeedback({ force, prevMeta }) {
 
   const parts = writeChunkedParts({
     rawText: built.markdown,
-    sourceLabel: "Claude project memory (MEMORY.md + feedback-*.md)",
+    sourceLabel: FEEDBACK_SOURCE,
     prefix,
     hashHex,
   });
@@ -479,6 +480,8 @@ export function syncAll({ force = false } = {}) {
   }
 
   const projectClaudePath = path.join(ROOT, "CLAUDE.md");
+  if (!fs.statSync(projectClaudePath, {throwIfNoEntry: false})?.size)
+    throw new Error("Missing or empty CLAUDE.md. Restore the source before syncing.");
   const userClaudePath = path.join(os.homedir(), ".claude", "CLAUDE.md");
 
   const projectRes = syncOneSource({
@@ -571,6 +574,10 @@ function verifyPartsAgainstText(rawText, prefix, label, issues) {
   for (const name of names) {
     const p = path.join(RULES_DIR, name);
     const buf = fs.readFileSync(p);
+    const index = bytes.length + 1;
+    if (name !== prefix + index + ".md" ||
+        !buf.toString("utf8").startsWith(makePartHeader(label, index, names.length, srcHash)))
+      issues.push(`${name}: incorrect rule header or part number`);
     bytes.push({ file: name, bytes: buf.length });
     if (buf.length >= HARD_CAP_BYTES) issues.push(`${name} is ${buf.length} bytes (>= ${HARD_CAP_BYTES})`);
     if (buf.length > MAX_FILE_BYTES) issues.push(`${name} is ${buf.length} bytes (> target ${MAX_FILE_BYTES})`);
@@ -598,6 +605,7 @@ export function checkAll() {
   }
 
   const projectPath = path.join(ROOT, "CLAUDE.md");
+  if (!fs.statSync(projectPath, {throwIfNoEntry: false})?.size) issues.push("Missing or empty CLAUDE.md");
   const proj = fs.existsSync(projectPath)
     ? verifyPartsAgainstText(fs.readFileSync(projectPath, "utf8"), "claude_part", "CLAUDE.md", issues)
     : { parts: 0, bytes: [] };
@@ -611,11 +619,16 @@ export function checkAll() {
   let mem = { exists: false, parts: 0, bytes: [], feedbackCount: 0, unlinkedCount: 0, memoryDir: null };
   if (memoryDir) {
     const built = buildFeedbackIndexMarkdown(memoryDir);
-    const verified = verifyPartsAgainstText(built.markdown, "claude_feedback_part", "Claude memory feedback", issues);
+    const verified = verifyPartsAgainstText(built.markdown, "claude_feedback_part", FEEDBACK_SOURCE, issues);
     mem = { exists: true, memoryDir, feedbackCount: built.feedbackCount, unlinkedCount: built.unlinkedCount, ...verified };
   }
 
   const skills = listMountedClaudeSkills();
+  const generated = fs.existsSync(RULES_DIR) ? fs.readdirSync(RULES_DIR) : [];
+  if (!memoryDir && generated.some(name => /^claude_feedback_part\d+\.md$/.test(name)))
+    issues.push("Feedback mirrors present without a memory source");
+  if (!fs.existsSync(userPath) && generated.some(name => /^claude_user_part\d+\.md$/.test(name)))
+    issues.push("User rule mirrors present without a user source");
   if (!allMirroredSkillsPresent(skills)) {
     issues.push(`.agents/skills/ mirror is missing or out of sync (expected: ${skills.map((s) => s.name).join(", ") || "(none)"})`);
   } else {
@@ -624,6 +637,13 @@ export function checkAll() {
       const dstFiles = walkSkillStats(path.join(SKILLS_DIR, sk.name)).map((s) => s.split(":").slice(0, 2).join(":"));
       if (srcFiles.join(",") !== dstFiles.join(",")) {
         issues.push(`.agents/skills/${sk.name} file list/sizes differ from ${sk.srcDir}`);
+      } else {
+        for (const entry of srcFiles) {
+          const file = entry.slice(0, entry.lastIndexOf(":"));
+          const source = fs.readFileSync(path.join(sk.srcDir, file));
+          if (!source.equals(fs.readFileSync(path.join(SKILLS_DIR, sk.name, file))))
+            issues.push(`.agents/skills/${sk.name}/${file} content differs from source`);
+        }
       }
     }
   }
@@ -648,12 +668,12 @@ export function checkAll() {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const flags = new Set(process.argv.slice(2));
   const isAgy = flags.has("--hook-agy");
-  const isClaude = flags.has("--hook-claude");
+  const isHook = flags.has("--hook-claude") || flags.has("--hook-codex");
   const isCheck = flags.has("--check");
   const force = flags.has("--force");
 
   try {
-    if (isAgy || isClaude) {
+    if (isAgy || isHook) {
       syncAll({ force });
       if (isAgy) process.stdout.write("{}\n");
       process.exit(0);
@@ -675,7 +695,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         console.log("INFO: No Claude project memory/MEMORY.md found for this workspace");
       }
       console.log(`OK: .agents/skills/ mirror — ${res.skills.length} skill(s): ${res.skills.map((s) => s.name).join(", ") || "(none)"}`);
-      console.log(`OK: Always-on rules budget — ${res.budget.totalBytes} B (~${res.budget.estTokens} est tokens / 20,000 cap)`);
+      console.log(`OK: Always-on rules budget — ${res.budget.totalBytes} B (~${res.budget.estTokens} est tokens / ${res.budget.maxEstTokens} threshold, 20,000 cap)`);
       process.exit(0);
     }
 
@@ -691,8 +711,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       process.stdout.write("{}\n");
       process.exit(0);
     }
-    if (isClaude) {
-      process.exit(0);
+    if (isHook) {
+      console.error(`${new Date().toISOString()} [ERROR] [T:main] [STEP:sync] ${err?.message || err}`);
+      process.exit(1);
     }
     console.error(`[sync-agent-rules] ERROR: ${err?.stack || err}`);
     process.exit(1);

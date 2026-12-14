@@ -2,6 +2,12 @@
 
 H3 dựng video 3D khung ngang 16:9 cho các tập mới trong thế giới zombie W01. H2 chỉ dùng để bảo trì các tập đã hoàn thành.
 
+[Hướng dẫn cho agent](agent-system/START_HERE.md) · [Bản đồ hệ thống](agent-system/SYSTEM_MAP.md)
+
+Bạn có thể viết, đọc và góp ý kịch bản ngay trong project này. [Script Room](agent-system/domains/script-room.md) giữ các phiên bản và quyết định ở kho riêng. Khi đổi cuộc trò chuyện, nêu mã tập để tiếp tục.
+
+Mở [Mo Script Room.bat](<Mo Script Room.bat>) để đọc trọn đề cương, góp ý và so sánh các bản sửa trong [thư viện tại máy](http://127.0.0.1:4327/#library).
+
 ## Quy trình H3
 
 Dùng Node.js, Python và FFmpeg. Cài thư viện Node bằng `npm ci --prefix pipeline`. Dữ liệu tập phim và tài nguyên sản xuất được lưu riêng trên máy.

@@ -3,6 +3,7 @@
 // narration cues like "cameras die" or "U-9 went off") into:
 //   1. `overlays.shows[]` (2D HUD / cutaway motion graphics for show-overlay.js)
 //   2. Live 3D screen specs attached to `screen_wall` / `booking_desk` / `display_screen` prefabs in world.json
+import { currentAtlas as loadAtlasData } from "../../atlas/current/catalogue.mjs";
 import fs from "node:fs";
 import { timedTracker } from "./tracker-cues.mjs";
 import path from "node:path";
@@ -11,13 +12,7 @@ import { ROOT, readJson } from "../../lib/common.mjs";
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
-let _atlasCache = null;
 const _streetsCache = new Map();
-
-function loadAtlasData() {
-  if (!_atlasCache) _atlasCache = readJson(path.join(ROOT, "channel", "atlas", "atlas.json"), null);
-  return _atlasCache;
-}
 
 function loadCityStreets(cityId) {
   if (!cityId) return null;

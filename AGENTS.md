@@ -1,10 +1,18 @@
-# Agent Instructions (Shared Workspace: Claude Code <-> Antigravity)
+# Agent Instructions (Codex, Claude Code and Antigravity)
 
-- **3-Layer Continuous Live Sync (`Claude Code <-> Antigravity`)**:
+[Start here](agent-system/START_HERE.md) for the workspace, source documents and checks for each task.
+Use the relevant rules in `CLAUDE.md` and owner feedback. A3 suggests reading only. If hooks are unavailable, follow the start page and run the local sync plus `--check` after rule edits.
+
+For feature changes, every agent must apply [A8.1](agent-system/ARCHITECTURE_IMPACT.md) before editing and at handoff, even without hooks. Ordinary story work stays editorial.
+Maintain affected architecture and task guidance in the same implementation under [A8.3](agent-system/ARCHITECTURE_MAINTENANCE.md).
+
+For writing and editorial requests, stay in this project and follow [Script Room](agent-system/domains/script-room.md). Codex reads the resolved room's `AGENTS.md` and `CLAUDE.md` before working there. Use `node agent-system/router/route.mjs story.create` or the current task with `--story H3-E###` for an existing story. Only the room owns drafts and decisions. Keep Part checks internal.
+
+- **Shared rule sources and Antigravity mirrors**:
   1. **System SSOT (`CLAUDE.md`) -> `.agents/rules/claude_part*.md`**: lossless splits of `CLAUDE.md` (each `<= 20 KB`, safely under Antigravity's 24 KB per-file cap), defining all system rules, H2 engine specs, script rules, and workflow contracts.
   2. **Claude Project Owner Feedback (`~/.claude/projects/<slug>/memory/MEMORY.md` + `feedback-*.md`) -> `.agents/rules/claude_feedback_part*.md`**: auto-synced compact index of every `Owner rules (feedback)` entry (including newly added `feedback-*.md` files), so any rule taught in Claude Code immediately reaches Antigravity as an `always_on` rule.
   3. **Live Skills (`.agents/skills/` + `.agents/skills.json`)**: auto-mirrors `~/.claude/skills` (and `.claude/skills` if present) directly into `.agents/skills/<name>/` (native Antigravity workspace discovery on Windows — `hyperframes`, `hyperframes-cli`, `hyperframes-registry`, `media-use` + any future additions; picked up on every new Antigravity session start).
-  - Refreshed automatically on every `SessionStart`, `PreInvocation`, `PostToolUse` edit, and `pipeline/run.mjs` run by `pipeline/sync-agent-rules.mjs`.
+  - `pipeline/sync-agent-rules.mjs` runs at session start and supported edits when project hooks are active, before Antigravity invocations and on `pipeline/run.mjs` runs. For edits outside these hooks, sync explicitly.
 - **Bidirectional Sync Protocol & Subagent Rule (Strictly Enforced)**:
   - NEVER edit `.agents/rules/claude_part*.md`, `.agents/rules/claude_feedback_part*.md`, or `.agents/skills/` directly — any edits there will be overwritten.
   - Whenever updating project rules for either agent, edit `CLAUDE.md` directly (system/engine rules) or Claude's project `memory/` (owner feedback rules) and let hooks refresh automatically (or run `node pipeline/sync-agent-rules.mjs`).

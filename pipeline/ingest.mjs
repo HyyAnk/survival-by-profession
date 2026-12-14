@@ -3,11 +3,12 @@
 // Ingest itself never writes to Drive.
 //
 //   node pipeline/ingest.mjs --file <downloaded.md> --folder E001_doctor_zombie \
-//        [--drive-file-id <id>] [--drive-modified <iso>] [--force]
+//        [--drive-file-id <id>] [--drive-modified <iso>] [--bridge <bridge.json>] [--force]
 import fs from "node:fs";
 import path from "node:path";
 import { EPISODES_DIR, parseArgs, sha, writeJson, ensureDir, log } from "./lib/common.mjs";
 import { parseScript } from "./lib/script.mjs";
+import { scriptSource } from "./lib/script-source.mjs";
 import { checkPlaces, writeUsage } from "./lib/atlas-sites.mjs";
 import { checkContinuity } from "./lib/continuity.mjs";
 import { checkLayout } from "./lib/layout.mjs";
@@ -21,33 +22,17 @@ const md = fs.readFileSync(args.file, "utf8");
 const parsed = parseScript(md);
 const f = parsed.front;
 
-if (String(f.status).toLowerCase() !== "locked") {
-  console.error(`STOP: frontmatter status is "${f.status}", not "locked". The script is not ready for production.`);
-  process.exit(2);
-}
-if (String(parsed.method).startsWith("INVALID:")) {
-  console.error(`STOP: production method is "${parsed.method.slice(8)}" — use H3 for new stories or H2 for finished episodes. Check the ID prefix and method fields.`);
-  process.exit(2);
-}
-// H3 only from 2026-12-10 (owner): a new H2 script is not built any more; --legacy-h2 re-ingests a finished H2 episode
-if (parsed.method !== "H3" && !(parsed.method === "H2" && args["legacy-h2"])) {
-  console.error(`STOP: production_method is ${parsed.method}. Since 2026-12-10 every new story is H3 (CLAUDE.md "H3 ONLY"): ask the owner. Re-ingesting a finished H2 episode: add --legacy-h2.`);
-  process.exit(2);
-}
-// one-video stories (Drive README 2026-10-19) have no episode_id: the story id IS the video id (H2-E003)
-const epId = String(parsed.one_video ? f.story_id : f.episode_id || "").toUpperCase();
-// special episodes (H2-SP01, README 2026-11-19) carry an SP number instead of E###
-if (parsed.one_video ? !(parsed.special ? /^H2-SP\d{2,3}$/ : /^H[23]-E\d{3}$/).test(epId) : !/^(H2-)?E\d{3}(-[12])?$/.test(epId) || /^H/.test(epId) !== /-[12]$/.test(epId)) {
-  console.error(`STOP: bad episode id "${parsed.one_video ? f.story_id : f.episode_id}"`);
+const {id: epId, errors} = scriptSource(parsed, {legacyH2: Boolean(args["legacy-h2"])});
+if (errors.length) {
+  console.error("STOP: " + errors.join("\nSTOP: "));
   process.exit(2);
 }
 
-// zombie world only (owner 2026-12-10: "hệ thống chỉ chuyển riêng cho thế giới zombie")
-if (String(f.world?.id || "").toUpperCase() !== "W01") {
-  console.error(`STOP: world is "${f.world?.id || "?"} ${f.world?.name || ""}". The channel has only the zombie world W01 since 2026-12-10: ask the owner.`);
-  process.exit(2);
+// Validate the optional Script Room package before touching episode files or Atlas usage.
+if (args.bridge) {
+  const {forIngest} = await import("./h3/bridge/packet.mjs");
+  parsed.bridge = forIngest(args.bridge, md, parsed);
 }
-
 const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 const worldShort = slug(f.world?.name).split("_")[0];
 const folder = args.folder || `${epId}_${slug(f.profession?.name)}_${worldShort}`;
