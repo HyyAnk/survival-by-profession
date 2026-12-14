@@ -14,6 +14,7 @@ import { applyFrontage, entranceBoxes } from "./city-frontage.js";
 import { finishFrontage, streetMaterial } from "./street-finish.js";
 import { createStreetLighting } from "./street-lightmap.js";
 import { pickupSign, furnitureBoxes } from "./street-wayfinding.js";
+import { renderJunction } from "./junctions/render.js";
 import { createGround } from "./city-ground.js";
 import { createFarCity } from "./city-far.js";
 import { createLayoutLamps, isWindowWall } from "./city-layout-lights.js";
@@ -105,6 +106,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
     disaster: D,
     colors: { base: base.concrete, lot: (g) => base[GROUND_SLOT[g] || "concrete"], walk: base.sidewalk, road: base.asphalt, line: base.line || "#e8e2c8", water: base.water || "#6f93a6", bed: base.soil || "#6e6250", deck: base.concrete, metalDark: base.metal_dark || "#4b5357", trim: base.trim || "#3a3f42", stone: base.stone || "#a39c8e", lampGlow: base.lamp_glow || "#f6e8b0" },
   });
+  const junction = layout.junction ? renderJunction(layout, G, toon, LIB, base, D) : null;
   const ground = G.group; group.add(ground);
   patchRoadTraces(ground, D, CITY, origin, layout.roads);
   shade = G.shade; if (shade) for (const m of mats.values()) shade.patch(m);
@@ -322,7 +324,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
     seatCache.set(pl.idx, out); return out || {};
   };
   const seatCache = new Map();
-  const colliders = [...(G.bridgeKit?.colliders || []), ...(G.tunnelColliders || []), ...(G.streets?.posts || [])], anchors = [], seenColl = new Set();   // a bridge's own colliders (railings, piers, towers, lamps), not its box
+  const colliders = [...(junction?.colliders || []), ...(G.bridgeKit?.colliders || []), ...(G.tunnelColliders || []), ...(G.streets?.posts || [])], anchors = [], seenColl = new Set();   // a bridge's own colliders (railings, piers, towers, lamps), not its box
   const rotXZ = (x, z, c, s) => [x * c + z * s, -x * s + z * c];   // three.js rotation about +Y
 
   const treeSize = new Map();   // tree placement idx → { y0, bbox } (model frame), recorded as its tile is built
@@ -659,8 +661,9 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
     return n;
   }
   /** Is the point (x, z) inside a building (with a margin)? For blocking and spawn checks. */
-  function blocked(x, z, pad = 0.3) {
+  function blocked(x, z, pad = 0.3, y = junction ? G.surfaceUnder(x, z) : null) {
     for (const cb of colliders) {
+      if (y != null && (cb.y0 > y + 1.8 || cb.y0 + cb.h < y + 0.03)) continue;
       const dx = x - cb.center[0], dz = z - cb.center[1], c = Math.cos(cb.rot), s = Math.sin(cb.rot);
       const lx = dx * c - dz * s, lz = dx * s + dz * c;
       if (Math.abs(lx) <= cb.half[0] + pad && Math.abs(lz) <= cb.half[1] + pad) return cb;
@@ -690,9 +693,9 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
   // painted: grass tufts near a low camera (city-paint.js createTufts); paint.update(camera, t, renderer) once a frame
   const tufts = paint ? createTufts({ root: group, paint, grassHex: base.grass, noInk, toonGrad, weeds: D?.weeds ?? 0, field: weedField(D, CITY), clear, paving }) : null;
   const paintApi = paint ? { look, tufts, setDownwash: (list) => tufts.setDownwash(list), update: (camera, t, renderer, o) => tufts.update(camera, t, renderer, surfaceAt, { ...o, version: o?.version ?? tilesVersion }), stats: () => ({ ...paint.stats, tufts: { ...tufts.stats, count: tufts.count, visible: tufts.mesh.visible } }) } : null;
-  if (G.tunnels?.length && !blackout) glow.set(base.lamp_glow || "#f6e8b0", "lamp_glow");
+  if ((G.tunnels?.length || junction) && !blackout) glow.set(base.lamp_glow || "#f6e8b0", "lamp_glow");
   const setNight = (k) => { street?.setNight(k); lamps?.setNight(k); far?.setNight(k); };
-  return { group, ground, far, streetFinish: !!street, setNight, update, prepare, treesNear, dropItems, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, quays: G.quays, piers: G.piers, stageY: G.stageY, bridges: G.bridges, tunnels: G.tunnels, tunnelAt: G.tunnelAt, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: (t) => { G.setTime(t); far?.setTime(t); }, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade , waterReflect: G.reflect};
+  return { group, ground, far, streetFinish: !!street, setNight, update, prepare, treesNear, dropItems, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, junction, surfaceAt: junction ? (x, z, y) => junction.surfaceAt(x, z, y, surfaceAt(x, z)) : surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, quays: G.quays, piers: G.piers, stageY: G.stageY, bridges: G.bridges, tunnels: G.tunnels, tunnelAt: G.tunnelAt, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: (t) => { G.setTime(t); junction?.setTime?.(t); far?.setTime(t); }, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade , waterReflect: G.reflect};
 }
 
 /** City atmosphere: sky colour, fog that hides the edge of the built area, a far plane that fits it. */

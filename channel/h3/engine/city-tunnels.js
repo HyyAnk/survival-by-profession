@@ -13,6 +13,7 @@
  *   KT.colliders · KT.spots · KT.stats
  */
 
+
 const mix = (a, b, k) => a + (b - a) * k;
 const n2 = (x, z) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
 
@@ -412,6 +413,10 @@ export function createTunnels({ layout, O = [0, 0], raw, heightAt, waterAt, farR
       for (const m of T.mouths) {
         const dx = cx - m.p[0], dz = cz - m.p[1];
         const s = dx * m.dIn[0] + dz * m.dIn[1], lat = Math.abs(-dx * m.dIn[1] + dz * m.dIn[0]);
+        // An oblique portal can straddle an 8 m terrain cell. Remove the sloped
+        // triangles across the aperture, while retaining the level roof above.
+        if (layout.junction?.tunnel?.id === T.id && s >= -7 && s <= 10 && lat <= m.halfW + 3 &&
+            Math.min(p0[1], p1[1], p2[1]) < m.crownY && Math.max(p0[1], p1[1], p2[1]) > m.crownY - T.clearH + 1) return true;
         if (s >= -1.5 && s <= m.depth && lat <= m.halfW && cy < m.crownY + 0.6) return true;
       }
     }
