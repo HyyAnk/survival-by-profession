@@ -26,6 +26,8 @@ Trong Script Room, tra cùng nhiệm vụ bằng `node tools/agent-router.mjs st
 
 Để tìm mã nguồn, nơi sử dụng hoặc hiệu lực của một mục tài liệu, [tra danh mục theo ID](registry/README.md). Chỉ lấy bản ghi liên quan.
 
+**Trước khi đánh giá hoặc sửa tính năng ở kho video**, dùng `git worktree list` để tìm thư mục chính và kiểm tra `git status -sb` tại đó. Trong worktree phụ, chạy `git rev-list --left-right --count main...HEAD`. Số đầu cho biết bao nhiêu commit của `main` còn thiếu. Nếu có chênh lệch, đối chiếu cả các tệp chưa commit trong thư mục chính trước khi chọn bản làm việc. Dựng lại mẫu từ nguồn đã đối chiếu khi kiểm tra kết quả.
+
 **Trước khi ghi**, kiểm tra thư mục gốc, mã tập hoặc đơn vị đang xử lý và thay đổi đã có trong Git. Với yêu cầu qua nhiều khâu, chuyển sang mục tiếp theo khi có đủ đầu vào. Góp ý, duyệt nội dung, khóa tập và xuất bản là những quyết định riêng.
 
 **Khi bàn giao**, nêu bản nguồn đã dùng, đường dẫn kết quả, kiểm tra đã chạy và điểm còn thiếu. Với tập H3, tra `node agent-system/handoff.mjs H3-E###` ở V hoặc `node tools/handoff.mjs H3-E###` ở S. Nếu chỉ đánh giá, nêu bằng chứng và giới hạn của đánh giá.

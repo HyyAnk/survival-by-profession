@@ -428,16 +428,18 @@
       "domain": "h3-engine",
       "repo": "video",
       "status": "active",
-      "purpose": "Ánh sáng, bầu trời và chế độ Film",
+      "purpose": "Ánh sáng, bầu trời, nắng qua cửa và vật liệu nội thất dùng chung cho Film và trình xem Phim trường",
       "entry": "channel/h3/engine/film-look.js",
       "sources": [
         "channel/h3/engine/sky.js", "channel/h3/engine/film-bounce.js", "channel/h3/engine/cine.js",
         "channel/h3/engine/contact-shadow.js", "channel/h3/engine/film-composite.js", "channel/h3/engine/film-scatter.js",
-        "channel/h3/engine/film-surfaces.js", "channel/h3/engine/water-reflect.js"
+        "channel/h3/engine/film-surfaces.js", "channel/h3/engine/water-reflect.js",
+        "channel/h3/engine/window-sun.js", "channel/h3/engine/surface-layers.js",
+        "channel/h3/engine/surface-grain.js", "channel/h3/engine/surface-profile.js", "channel/h3/engine/surface-shader.js"
       ],
-      "read": ["h3-film-upgrade", "h3-v2-lighting"],
+      "read": ["h3-film-upgrade", "h3-v2-lighting", "h3-window-sun", "h3-surface-layers"],
       "dependsOn": [],
-      "verify": "node --test pipeline/h3/film-look.test.mjs"
+      "verify": "node --test pipeline/h3/film-look.test.mjs pipeline/h3/window-sun.test.mjs pipeline/h3/surface-layers.test.mjs"
     },
     "h3.audio": {
       "domain": "h3-engine",
@@ -550,7 +552,7 @@
         "pipeline/h3/venue-pilot2.mjs", "pipeline/h3/venue/"
       ],
       "read": ["world-roadmap", "h3-venue-sets", "venue-brief"],
-      "dependsOn": ["world.kit"],
+      "dependsOn": ["world.kit", "h3.lighting"],
       "verify": "node --test pipeline/h3/venue/catalog.test.mjs",
       "generated": ["docs/h3-venue-list.md"]
     },

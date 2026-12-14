@@ -161,6 +161,8 @@
     "h3-e902-phase75": {"repo":"video","path":"docs/h3-e902-phase75.md","component":"h3.demo","status":"example"},
     "h3-e902-pilot": {"repo":"video","path":"docs/h3-e902-pilot.md","component":"h3.demo","status":"example"},
     "h3-film-upgrade": {"repo":"video","path":"docs/h3-film-upgrade.md","component":"h3.lighting","status":"reference","sections":{"Operation":"active","Verification record":"historical"}},
+    "h3-window-sun": {"repo":"video","path":"docs/h3-window-sun.md","component":"h3.lighting","status":"reference","sections":{"Phạm vi":"active","Kiểm chứng":"historical"}},
+    "h3-surface-layers": {"repo":"video","path":"docs/h3-surface-layers.md","component":"h3.lighting","status":"reference","sections":{"Sử dụng":"active","Bề mặt và môi trường":"active","Kiểm chứng":"historical"}},
     "h3-foot-contact": {"repo":"video","path":"docs/h3-foot-contact.md","component":"h3.motion","status":"active"},
     "h3-fx-roadmap": {"repo":"video","path":"docs/h3-fx-roadmap.md","component":"h3.fx","status":"reference","sections":{"0. Rules":"active","12. Open questions":"proposal"}},
     "h3-hero-sets": {"repo":"video","path":"docs/h3-hero-sets.md","component":"h3.scene-compiler","status":"reference","sections":{"Rules for agents":"active","Next steps":"proposal","Pilot (":"example","Building plans":"reference"}},
