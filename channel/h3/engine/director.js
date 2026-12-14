@@ -330,7 +330,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       cityYaw ? [ox + sx * cCos - sz * cSin, oz + sx * cSin + sz * cCos] : [ox + sx, oz + sz]
     );
     const disasterCfg = resolveDisaster(world.city.disaster);
-    city = createCity({ layout: world.city.data, kit: await loadCityKit(kitBase), toonGrad, noInk: excludeFromOutline, lodDist: world.city.lodDist, signs: world.city.signs !== false,
+    city = createCity({ layout: world.city.data, aerial: world.city.aerial === true, traffic: world.city.traffic === true, kit: await loadCityKit(kitBase), toonGrad, noInk: excludeFromOutline, lodDist: world.city.lodDist, signs: world.city.signs !== false,
       clear: (world.city.clear || []).map(([x, z, r]) => [...sceneToCityXZ(x, z), r]),   // clear: [[x, z, radius]] in scene metres — street pieces left out (room to stage)
       paving: (world.city.paving || []).map(([x,z,X,Z]) => ({
         center: sceneToCityXZ((x+X)/2,(z+Z)/2), width:X-x, depth:Z-z, yaw:-cityYaw,
@@ -594,7 +594,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // Film keeps the ink and shared depth pass. Explicit "cine" retains its separate composer.
   const composer = world.look?.mode === "cine"
     ? createCineComposer(renderer, scene, camera, world.look)
-    : createOutlineComposer(renderer, scene, camera, { excludeFromOutline, inkStrength: world.outline ?? 1, film });
+    : createOutlineComposer(renderer, scene, camera, { excludeFromOutline, inkStrength: world.outline ?? 1, film, aerial: city?.aerial === true });
   if (fxScene && composer.addFxPass) composer.addFxPass(fxScene.overlayPass());   // particles after the AO (fx-scene.js)
   // world.hero = the opt-in hero highlight (hero.js): one figure reads first among the extras and the dead
   const heroFig = world.hero ? figures.get(world.hero.actor || "you") : null;

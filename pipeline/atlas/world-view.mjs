@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import { exec, execSync } from 'node:child_process';
+import { districtData } from './flight/districts.mjs';
 import { ROOT } from './lib.mjs';
 
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -56,6 +57,11 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'), p = decodeURIComponent(url.pathname);
   try {
     if (p === '/' || p === '/index.html') { res.writeHead(302, { location: '/channel/h3/viewer/world.html' }); res.end(); return; }
+    if (p === '/api/districts') {
+      const host = safeName(url.searchParams.get('host')), names = layoutNames();
+      if (!host || !names.includes(host)) return send(res, 404, { error: 'no layout' });
+      return send(res, 200, await districtData(LAYOUTS, host, names));
+    }
     if (p === '/api/layouts') {
       const names = layoutNames(), top = {};
       for (const n of names) { const s = stageOf(n); if (!(s.base in top) || s.stage > top[s.base]) top[s.base] = s.stage; }

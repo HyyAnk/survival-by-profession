@@ -18,6 +18,7 @@ import { corridorGroup } from "./city-corridors.js";
 import { buildLandTrees, KIND as TREE } from "./land-trees.js";
 import { createFarStreets, POST_GEO, CAR_GEO } from "./city-far-lights.js";
 
+import { matchDistricts, districtLevel } from "./city-districts.js";
 const FAR_HEX = "#fdfdfd";   // its own vertex-colour material: never the land rings' "#ffffff" (terrain-shade paints rock on that one's steep faces)
 const PAD = 260;             // city-ground.js: the base lattice covers the layout box + 260 m
 
@@ -156,7 +157,8 @@ export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, 
   const GROUND = { yard: palette.slots.grass, park: "#7fa363", plaza: palette.slots.sidewalk, soil: palette.slots.soil || "#9c8a6c", concrete: palette.slots.concrete, asphalt: "#8a8c8a" };
 
   // ---------- the lots, into 1 km tiles ----------
-  const tiles = new Map();
+  const tiles = new Map(), match = matchDistricts(data.districts ?? []);
+  stats.districtLots = 0;
   let streets = null;   // set at the end (the roads); level-0 tiles are only built from update()
   const N16 = meta.r16 != null ? meta.n16 : I.length;   // v2: the roads follow the lots
   for (let o = 0; o < N16;) {
@@ -168,7 +170,9 @@ export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, 
     let cx = 0, cz = 0; for (const p of P) { cx += p[0]; cz += p[1]; } cx /= n; cz /= n;
     const key = `${Math.floor(cx / tile)},${Math.floor(cz / tile)}`;
     if (!tiles.has(key)) { const [i, j] = key.split(",").map(Number); tiles.set(key, { key, x0: i * tile, z0: j * tile, lots: [], levels: [null, null, null], shown: -1, y: [Infinity, -Infinity] }); }
-    const t = tiles.get(key); t.lots.push({ P, zone, kind, city, hint, seed, c: [cx, cz] }); stats.lots++;
+    const shell = match(P);
+    if (shell) stats.districtLots++;
+    const t = tiles.get(key); t.lots.push({ P, shell, zone, kind, city, hint, seed, c: [cx, cz] }); stats.lots++;
   }
   stats.tiles = tiles.size;
 
@@ -298,6 +302,19 @@ export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, 
     if (lv === 2 && !mix.open) gHex = mix.ground === "yard" ? mixHex(GROUND.yard, roofPitch, L.kind === "houses" ? 0.45 : 0.6) : mixHex(GROUND.concrete, roofFlat, 0.5);
     G.set(0, FK.none, 0);
     G.flat(P, 0, rgb(gHex), ys);
+    if (L.shell) {
+      // Same footprints and tower heights in every level. Only rooftop plant and small houses simplify.
+      for (const b of L.shell.buildings) {
+        const angle = b.rot * Math.PI / 180;
+        const Q = quad([b.x,b.z], [Math.cos(angle),-Math.sin(angle)], b.w, b.d);
+        const glass = b.type.startsWith("office"), house = b.type === "detached_house";
+        const skin = glass ? towerHex(L.city, r) : wallOf("wall_b");
+        const gear = rng(Math.floor(b.x * 13 + b.z * 7));
+        box(G, Q, b.h, skin, house ? roofPitch : roofFlat, house && lv < 2 ? 2 : 0,
+          glass ? FK.office : house ? FK.house : FK.flats, unitsFor(lv, b.h, gear), gear);
+      }
+      return;
+    }
     if (lv < 2 && trees) lotTrees(L, lv, mix, trees);
     if (mix.open) return;
     const [sb0, sb1] = SETBACK[L.zone] || [1, 3];
@@ -449,19 +466,23 @@ export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, 
     if (m) { m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox; t.y = [Math.min(t.y[0], bb.min.y), Math.max(t.y[1], bb.max.y)]; }
   }
   const tmpBox = new THREE.Box3(), v0 = new THREE.Vector3(), v1 = new THREE.Vector3();
-  function levelFor(t, p) {
+  function levelFor(t, p, scale, interactive) {
     const dx = Math.max(t.x0 - p.x, 0, p.x - (t.x0 + tile)), dz = Math.max(t.z0 - p.z, 0, p.z - (t.z0 + tile));
     const d = Math.hypot(dx, dz, Math.max(0, p.y - 40) * 0.6);
-    return { lv: d < lodDist[0] ? 0 : d < lodDist[1] ? 1 : 2, d };
+    return { lv: districtLevel(d / scale, lodDist, interactive ? t.shown : -1), d };
   }
   /** camPos in layout metres; fr = the camera frustum (world), M = the city group's matrixWorld; reach = camera.far */
-  function update(camPos, fr = null, M = null, reach = Infinity) {
+  function update(camPos, fr = null, M = null, reach = Infinity, collect = null, scale = 1, interactive = false) {
     for (const t of tiles.values()) {
-      const { lv, d } = levelFor(t, camPos);
+      const { lv, d } = levelFor(t, camPos, scale, interactive);
       let show = d < reach + tile;
       if (show && fr && M) {
         tmpBox.set(v0.set(t.x0 - 40, (t.y[0] < Infinity ? t.y[0] : -50) - 2, t.z0 - 40), v1.set(t.x0 + tile + 40, (t.y[1] > -Infinity ? t.y[1] : 400) + 200, t.z0 + tile + 40)).applyMatrix4(M);
         show = fr.intersectsBox(tmpBox);
+      }
+      if (collect) {
+        if (show) collect("far/" + t.key + "/" + lv, () => { if (!t.levels[lv]) buildLevel(t, lv); });
+        continue;
       }
       if (!show) { for (const l of t.levels) if (l) l.visible = false; t.shown = -1; continue; }
       if (lv !== t.shown || !t.levels[lv]?.visible) { if (!t.levels[lv]) buildLevel(t, lv); for (let i = 0; i < 3; i++) if (t.levels[i]) t.levels[i].visible = i === lv; t.shown = lv; }

@@ -32,9 +32,10 @@ Opt-in inside `world.city` (absent = intact Day-0 city):
   "clear": [[4.83, 1.93, 12]],
   "disaster": {
     "world": "W01",          // "W01" (zombies) — the only world (owner 2026-12-10)
-    "day": 25,               // 0..60+ — drives severity curve below
-    "seed": 7,               // deterministic seed for clusters & building damage
-    "blackout": true,        // default: day >= 2 ? true : false ("partial" leaves rare generator windows)
+    "day": 25,               // day 1 starts at outbreak hour zero
+    "hour": 6.5,             // optional time within a story day, 06:30 here
+    "seed": 7,               // stable across episodes and independent of set dressing
+    "blackout": true,        // explicit override. Omit for progressive power loss
     "density": {             // optional 0..1 multipliers (default 1.0)
       "traffic": 1.0,        // evacuation pile-ups & abandoned/wrecked/burnt cars
       "debris": 1.0,         // paper, trash, rubble, broken poles, glass spills
@@ -56,14 +57,83 @@ Opt-in inside `world.city` (absent = intact Day-0 city):
 }
 ```
 
-### Severity Curve by `day` (`W01`)
+### V2 D1 | Replaying street history
 
-| `day` | Traffic & Vehicles | Buildings & Power | Street Clutter & Foliage | Bodies / Remains |
-|---|---|---|---|---|
-| **0** | Intact parked `street_kit` cars | Power ON, intact buildings | Clean streets & lush grass | None |
-| **1–3** | Heavy traffic pile-ups, doors ajar (`abandoned`), fresh `wrecked` cars, few `burnt` | `blackout` starts (`day >= 2`), broken shop glass, early `barricaded` doors | Spilled luggage, fresh skid marks, early paper scatter, few downed poles | Fresh `corpse_slump` near crashes/checkpoints |
-| **4–14** | More `wrecked`/`burnt` wrecks, overturned buses, ambulances at clinics/hospitals | `barricaded` fronts, `soot` scorch plumes on 5–10% buildings, crooked signs | Thick paper/trash piles, looted shelves, fallen cables, active smoke plumes | Mix of `corpse_slump` & early `skeleton_clean` |
-| **15–60+** | Mostly `burnt`/`wrecked` hulks, faded/rusted look | 10–15% scorched, rare corner collapses (`level 3`), torn awnings | Grass yellowing, weeds/tufts sprouting in kerbs & road cracks, rubble mounds | Mostly `skeleton_clean` in torn fabric |
+For a continuous sequence, pin the layout revision, world, seed and density. Keep the same list of story sites and change `day`. Day zero keeps the clean atlas. A later visit can be rendered first, with no save file, worker cache or writes to the atlas.
+
+- `city-disaster-sites.js` and `city-disaster-catalog.js` build the same candidate groups in layout space on each load. Solid footprints are reserved before filtering. The stage origin does not rank automatic sites. A clear circle masks a whole intersecting group without shifting its neighbours. Authored sites still bypass clear circles and respect water and occupied footprints.
+- `city-disaster-history.js` selects active groups and members from decay thresholds and building damage, then resolves vehicle condition and remains. Every disaster placement has an `eventId` shared by its group and a unique `memberId`. The numerical `idx` remains a rendering key. The existing decay curve is shared in `city-disaster-clock.js`. Explicit decay overrides still control exposure.
+- Each optional `hotspots[].startDay` is a positive integer. Without it, a site is active from the first disaster visit. At equal start times the input order decides priority. The clock for a dated vehicle starts on its incident day. Burn marks, building damage, street objects and the authored smoke source use the same active list. Authored points are relative to the stage origin.
+- Replacing the layout, generator version, seed or density can establish a new arrangement. Old per-day random scenes are not migrated. Automatic smoke and beacon slots remain a limited visual selection, not permanent scene objects. Existing surface edits use `surfaceEvents` as before.
+
+Example for an episode revisiting the same block on days 1, 3 and 12
+
+```json
+{
+  "day": 12,
+  "seed": 7,
+  "hotspots": [
+    { "kind": "pileup", "at": [18, -12], "dir": 90, "count": 5, "startDay": 1 },
+    { "kind": "burn", "at": [42, 28], "startDay": 3 }
+  ]
+}
+```
+
+Run `node --test "pipeline/h3/apocalypse-*.test.mjs"` for the history, masks, stage offsets, surface traces and day-zero regressions.
+
+### V2 D2 | Local progression in W01
+
+Day 0 is an intact memory. Day 1 at 00:00 is the outbreak origin. Use `world.city.disaster.hour` in [0, 24) on integer days. For example, `{ "day": 2, "hour": 0 }` is 24 hours after onset. A day-only snapshot samples the last minute of that day. Fractional legacy days keep the elapsed-day interpretation. The scene compiler passes the scene clock and gives the city its own `disasterSeed` (default 7). A room seed no longer changes the street history.
+
+Use `world.html?layout=BEL_downtown_w21&exact=1&day=1&outbreakHour=6&hour=18.5` to inspect the first six hours under 18:30 light. The sky slider changes illumination only. Change the URL and reload to select a new disaster time. The time is sampled once per city load. Seeking an animation does not rebuild the world.
+
+An authored hotspot can specify `"startDay": 1, "startHour": 3.5` to begin at 03:30. The defaults are day 1 and hour 0. Activation, age and priority use the combined time. Scripted hotspots bypass automatic local delays. Existing `surfaceEvents` remain day-based.
+
+| Local hours | Disruption | Physical damage |
+| ---: | ---: | ---: |
+| 0 | 0 | 0 |
+| 3 | 0.09 | 0.035 |
+| 6 | 0.24 | 0.10 |
+| 12 | 0.42 | 0.21 |
+| 24 | 0.60 | 0.37 |
+| 48 | 0.73 | 0.50 |
+| 72 | 0.80 | 0.59 |
+| 168 | 0.92 | 0.73 |
+| 288 | 0.97 | 0.85 |
+| 720 | 1 | 1 |
+
+The two curves are story controls, not measured fractions of destroyed buildings. `city-disaster-clock.js` interpolates between knots and inverts them to schedule fixed incidents. `city-disaster-regions.js` samples the nearest lot centre for each 150 m cell aligned with the atlas. The cell keeps a seeded onset variation below 1.5 hours. Downtown uses normal speed, hospitals and transport hubs 1.1x, commercial areas 0.96x, industry 0.88x and residential areas 0.76x after a seven-hour delay. Missing zones use a mixed profile. Weathering and plant growth follow calendar time.
+
+- Traffic remains optional. On enabled routes the moving stream thins, slows and avoids occupied spans. The distant traffic pass stops at 12 hours and the detailed stream at 36 hours. Parked cars depart or turn into a specific incident without a gap.
+- Individual street grids fail during hours 6 to 72. In the detailed layout, windows, lamps, street spill and traffic signals follow the same local supply. Far lighting uses an aggregate fade. The explicit `blackout` override keeps priority. Indoor set lighting follows full blackout or the scene override.
+- `city-disaster-buildings.js` allows severe damage after three local hours. The same building rank is reused throughout. The effect pools retain their existing caps. A full history is regenerated from the same fixed site catalog for every visit.
+- For verification, `city.stats.disaster.buildings` lists counts at levels 1, 2 and 3. `poweredLamps` counts layout lamp sites with power before stage exclusions. `city.stats.trafficCount` counts scheduled vehicles on the selected near route, regardless of the current camera.
+
+Run `node --test "pipeline/h3/apocalypse-*.test.mjs" pipeline/h3/city-night-lod.test.mjs "pipeline/atlas/flight/*.test.mjs"`. The original V1 design sections below describe the initial art targets. The V2 timing contract above takes precedence.
+
+### V2 D3 | Blocked junctions and failed evacuation sites
+
+Automatic incidents use the same city clock, seed and street history as D2. No new episode fields are required. A snapshot samples one outbreak time per city load. Moving the camera or changing the sunlight does not advance the queue.
+
+- `city-evacuation.js` ranks intersections with at least three arms and a major approach at least 4.6 m wide on each side of the centre line. It favours public lots with a corner within 48 m, including plazas, parks, clinics and transit sites. Sites are at least 125 m apart. A lot can host one assembly area.
+- A bus or truck blocks the intersection. Following vehicles arrive in one or two staggered files, with secondary crashes and belongings along the road. The initial impact starts 0.25–9.25 local hours after onset, or 1.3–4.8 hours on an evacuation approach. The D2 clock scales arrival delays and each vehicle ages from its own arrival. A nearby usable lot can receive service vans, collapsed shelters, barriers and discarded luggage. A blocked lot can leave just the road incident.
+- `city-incident-space.js` checks oriented footprints against nearby fixed obstacles and reserved incident members. Nine samples per footprint test road or lot membership, water and deck coverage. The check runs during placement. It approximates model bounds and does not simulate vehicle physics. A stage clear circle masks the entire automatic group, including future members. The original authored hotspot format and start time remain available.
+- Up to `floor(176 × density.traffic)` junction vehicles share the existing 260 automatic road-incident slots. Parked replacements, checkpoints and authored vehicles have separate budgets. Set traffic density to zero to omit automatic junction groups. Debris and figures use their own density controls. Rebuilding an old episode with D3 can change its automatic dressing, so pin the generator revision for matched shots.
+- `city.stats.disaster.junctions` counts active major intersections, `queued` counts vehicles waiting behind the impact and `assembly` counts visible assembly members. `evacuations` counts automatic groups with at least one active assembly member plus active authored evacuation groups. `pileups` includes road and evacuation clusters. Individual placements carry an `incidentRole` alongside their event and member IDs.
+
+For the Langwick view, load `world.html?layout=BEL_downtown_w21&exact=1&mode=fly&cam=177,46,-369,137,25,-390&hour=14&day=1&outbreakHour=6&live=0`. Compare hours 3, 6 and 12, then day 12. Run `node --test pipeline/h3/apocalypse-evacuation.test.mjs` for timing, spatial checks, staging, traffic and density limits.
+
+### V2 D4 | Building fires and partial collapse
+
+The V2 stages supersede the original V1 sequence below. D4 uses the existing episode fields. The layout stays intact. Day zero and a zero damage density both leave building geometry unchanged.
+
+- `city-disaster-buildings.js` combines D2 damage with a deterministic set of ignition sites. Sites belong to actual buildings and use the region clock. Industrial and commercial areas have a higher ignition probability than residential areas. A local search checks nearby sites and arrival times. The effect has a finite radius and uses distance between building centres. It is a narrative approximation without wind, street barriers or a physical fire simulation.
+- A reached building retains at least level 2. Each fire has its own active interval of 11–33 story hours. Vulnerable structures can reach level 3 later. Scripted burn sites retain the immediate 42 m damage radius, the 22 m structural core after three hours and priority in the existing six smoke slots. Scripted smoke can persist after the windows cool. Automatic smoke selects active sites only.
+- `city-fire-skin.js` merges burned surfaces by tile and trace layer count. Local facade coordinates, height and a stable building seed drive the burn pattern. Animation time changes the light behind windows. Changing outbreak time requires a scene reload. The pass runs on all three kit levels. Distant massing and the skyline beyond the detailed layout retain their existing rendering.
+- `city-collapse.js` trims upper floors of eligible midrise, office and apartment towers. It builds exposed columns, partial decks and debris from the remaining volume. Models without a suitable upper section keep the kit's own damage. Ground anchors and horizontal collider extents stay in place. Structural damage is a persistent state, without a simulated collapse animation.
+- `city.stats.disaster.fireReached` counts placed buildings reached by the fire model. `activeFires` is the subset still burning. `buildings` lists counts for damage levels 1 through 3, including D2 damage. Level 3 is not a count of collapsed roofs.
+
+Run `node --test pipeline/h3/apocalypse-architecture.test.mjs` for fixed history, scripted timing, fire selection, LOD geometry and tile integration. Compare daylight and dusk using `world.html?layout=BEL_downtown&mode=fly&cam=246,172,-247,94,53,-405&hour=14&day=12&outbreakHour=18.5&live=0`.
 
 ---
 

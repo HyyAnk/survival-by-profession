@@ -23,7 +23,7 @@ function pack(sites, density) {
   return { pages, tex, density };
 }
 
-function stamp(tex, page, pl, density) {
+function stamp(tex, page, pl, density, powered) {
   const angle = ((pl.rot ?? 0) * Math.PI) / 180,
     c = Math.cos(angle),
     s = Math.sin(angle);
@@ -31,6 +31,7 @@ function stamp(tex, page, pl, density) {
     { width, data } = tex.image;
   // Limit each stamp to the rotated bounds of its source, including the penumbra.
   function draw(cx, cz, hx, hz, reach, channel, power = 1) {
+    if (channel && !powered) return;
     const x = ox + cx * c + cz * s - page.x,
       z = oz + cz * c - cx * s - page.z;
     const rx = Math.abs(c) * hx + Math.abs(s) * hz + reach,
@@ -98,7 +99,7 @@ function patch(mat, atlas, lighting) {
   };
 }
 
-export function createStreetLighting({ sites, density = 4 }, ground, tiles, damage, blackout) {
+export function createStreetLighting({ sites, density = 4 }, ground, tiles, damage, blackout, powerAt) {
   const atlas = pack(sites, density);
   const lighting = { uStreetNight: { value: 0 }, uStreetPower: { value: 0 } };
   const receivers = new Set();
@@ -112,17 +113,18 @@ export function createStreetLighting({ sites, density = 4 }, ground, tiles, dama
     atlas.tex.image.data.fill(0);
     for (const tile of tiles.values())
       for (const pl of tile.items) {
-        if (pl.lightSite != null && !damage.has(pl.idx)) stamp(atlas.tex, atlas.pages[pl.lightSite], pl, density);
+        if (pl.lightSite != null && !damage.has(pl.idx)) stamp(atlas.tex, atlas.pages[pl.lightSite], pl, density, !powerAt || powerAt(pl.at));
       }
     atlas.tex.needsUpdate = true;
   }
   refresh();
   return {
     lighting,
+    unpowered: { ...lighting, uStreetPower: { value: 0 } },
     refresh,
     setNight(k) {
       lighting.uStreetNight.value = k;
-      lighting.uStreetPower.value = blackout ? 0 : k;
+      lighting.uStreetPower.value = blackout && !powerAt ? 0 : k;
     },
   };
 }

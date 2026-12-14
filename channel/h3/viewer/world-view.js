@@ -2,6 +2,9 @@
 // (pipeline/atlas/world-view.mjs serves it; docs/world-ground.md "Viewer").
 //   world.html?layout=BEL_downtown[&mode=walk&cam=x,y,z,tx,ty,tz&hour=18&weather=rain&pin=p003]
 import * as THREE from "../vendor/three.module.js";
+import { createCityFx } from "../engine/city-fx.js";
+import { bindFlight } from "./world-flight.js";
+import { adaptivePreview, preparePreview } from "./world-preview.js";
 import { OrbitControls } from "../vendor/addons/controls/OrbitControls.js";
 import { makeToonGradient } from "../engine/materials.js";
 import { createH3Renderer, createOutlineComposer } from "../engine/renderer.js";
@@ -41,6 +44,7 @@ $("layout").innerHTML = `<optgroup label="Bản chuẩn (W5)">${std.map((l) => o
   + (olds.length ? `<optgroup label="Bản cũ (đang mở)">${olds.map((l) => opt(l, true)).join("")}</optgroup>` : "");
 $("layout").onchange = () => {
   const [name, ex] = $("layout").value.split("|"), u = new URLSearchParams({ layout: name, hour: state.hour, weather: state.weather, ink: state.ink ? 1 : 0 });
+  for (const key of ["preview", "blackout", "day", "outbreakHour", "traffic", "aerial"]) if (q.has(key)) u.set(key, q.get(key));
   if (ex) u.set("exact", "1"); if (state.look === "flat") u.set("look", "flat"); location.search = u.toString();
 };
 $("ver").textContent = CUR ? `${!CUR.latest ? "Bản cũ" : CUR.stage ? "Bản chuẩn" : "Cắt cho tập thử"} · ${stageVi(CUR)} · làm lúc ${madeVi(CUR)} · tự tải lại khi có bản mới` : "";
@@ -53,12 +57,13 @@ $("load").textContent = `Đang tải ${NAME}…`;
 const KIT = new URL("../../atlas/kit/", import.meta.url).href;
 const t0 = performance.now();
 const [layout, kit] = await Promise.all([(await fetch(`../../atlas/build/layout/${NAME}.json`)).json(), loadCityKit(KIT)]);
+const aerial = CUR?.latest && layout.draft?.wave >= 21 && q.get("aerial") !== "0";
 const canvas = document.createElement("canvas"); canvas.tabIndex = 0; $("view").appendChild(canvas);
 const renderer = createH3Renderer(canvas);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.3, 2000);
 const noInk = [];
-const composer = createOutlineComposer(renderer, scene, camera, { excludeFromOutline: noInk, inkStrength: 1 });
+const composer = createOutlineComposer(renderer, scene, camera, { excludeFromOutline: noInk, inkStrength: 1, aerial });
 const toonGrad = makeToonGradient();
 applyCityAtmosphere(scene, camera, layout.terrain ? { near: 1200, far: 22000 } : { near: 330, far: 1450 });
 // the baked terrain shade (pipeline/atlas/terrain-shade-build.mjs); missing → the horizon is baked at load, no fine normals
@@ -69,18 +74,33 @@ const shadeFile = !layout.terrain ? null : await (async () => {
 // the far city (pipeline/atlas/far-city-build.mjs → city-far.js, 2026-12-10): every lot round the area out to the horizon,
 // so a high camera sees whole cities; ?far=0 = off (before / after)
 let farMiss = 0;
+const districts = aerial && q.get("far") !== "0"
+  ? fetch("/api/districts?host=" + encodeURIComponent(NAME), { signal: AbortSignal.timeout(12000) })
+    .then(response => { if (!response.ok) throw Error(response.status); return response.json(); })
+    .catch(error => { console.warn("District shells unavailable", error); return []; })
+  : Promise.resolve([]);
 const farFile = !layout.terrain || q.get("far") === "0" ? null : await (async () => {
-  try { const base = `../../atlas/build/far/${NAME}`, [m, b] = await Promise.all([fetch(`${base}.json`), fetch(`${base}.bin`)]); if (m.ok && b.ok) return { meta: await m.json(), bytes: new Uint8Array(await b.arrayBuffer()) }; farMiss = m.status; return null; } catch { farMiss = -1; return null; }
+  try { const base = `../../atlas/build/far/${NAME}`, [m, b] = await Promise.all([fetch(`${base}.json`), fetch(`${base}.bin`)]); if (m.ok && b.ok) return { meta: await m.json(), bytes: new Uint8Array(await b.arrayBuffer()), districts: await districts }; farMiss = m.status; return null; } catch { farMiss = -1; return null; }
 })();
 // no far city = only the 1.6 km area from high up (owner 2026-12-11: "vẫn chỉ thấy một góc khuyết thiếu"): a server window
 // started before the far city existed does not serve build/far (404) — say so instead of a silent cut-off map
 if (farMiss) { const w = document.createElement("div"); w.className = "hint"; w.style.cssText = "color:#ff8a7a;font-weight:600";
   w.textContent = "Thiếu phố xa — bay cao sẽ chỉ thấy một góc. Thường là cửa sổ đen \"Xem Thế Giới\" đang chạy bản cũ: đóng nó rồi bấm đúp lại Mo The Gioi.bat. Nếu vẫn thiếu: chạy node pipeline/atlas/far-city-build.mjs.";
   $("ver").after(w); }
-const disaster = q.get("blackout") === "1" ? { day: 0, blackout: true } : null;
-const city = createCity({ layout, disaster, kit, toonGrad, noInk, look: state.look, farCity: farFile, massGlow: true, terrainShade: !!layout.terrain && q.get("tshade") !== "0", terrainFile: shadeFile && shadeFile !== true ? shadeFile : null, landTrees: q.get("ltrees") !== "0", landRocks: q.get("lrocks") !== "0", waterReflect: q.get("wrefl") !== "0" });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
+const day = Math.min(365, Math.max(0, Number(q.get("day")) || 0));
+// Sky controls remain independent so different story hours can be inspected under identical light.
+const outbreakHour = q.has("outbreakHour") ? Number(q.get("outbreakHour")) : null;
+if (outbreakHour != null && (!(outbreakHour >= 0 && outbreakHour < 24) || !Number.isInteger(day))) {
+  throw new Error("outbreakHour must be in [0, 24) with an integer day");
+}
+const disaster = day || q.get("blackout") === "1" ? {
+  day, ...(outbreakHour != null ? { hour: outbreakHour } : {}),
+  ...(q.get("blackout") === "1" ? { blackout: true } : {}),
+} : null;
+const city = createCity({ layout, disaster, aerial, traffic: aerial && q.get("traffic") !== "0", kit, toonGrad, noInk, look: state.look, farCity: farFile, massGlow: true, terrainShade: !!layout.terrain && q.get("tshade") !== "0", terrainFile: shadeFile && shadeFile !== true ? shadeFile : null, landTrees: q.get("ltrees") !== "0", landRocks: q.get("lrocks") !== "0", waterReflect: q.get("wrefl") !== "0" });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
 scene.add(city.group);
 city.prepare();
+const ambient = createCityFx({ scene, city, noInk });
 const loadMs = Math.round(performance.now() - t0);
 const [W, D] = layout.size_m;
 
@@ -116,7 +136,7 @@ const start = (() => {   // URL camera, else a pavement near the centre
 camera.position.set(...start.pos); fly.target.set(...start.look); fly.update();
 
 function setMode(mode) {
-  if (mode === state.mode && mode === "fly" && fly.enabled) return;
+  if (mode === state.mode && mode === "fly" && fly.enabled && $("modeHint").textContent) return;
   if (mode === "walk") {
     const t = fly.target, [x, z] = freeNear(t.x, t.z);
     Object.assign(walker, { x, z, y: ground(x, z) + EYE, pitch: 0, yaw: Math.atan2(t.x - camera.position.x, t.z - camera.position.z) });
@@ -261,12 +281,15 @@ const layerSeen = new Set();
 const matKey = new Map();   // material -> the city's material key ("~mass" = a massing stand-in); grows as tiles load
 function layerKey(o) {   // a readable group: tiles (merged by material) split into real models / massing, the ground by part
   const chain = []; for (let p = o; p && p !== city.group; p = p.parent) chain.unshift(p.name || "");
+  if (chain[0] === "city:traffic") return "xe lưu thông";
   if (chain[0] === "city:far") return "thành phố xa";
   if (chain[0] === "city:layout:lights") return "nhà, cây, xe, đồ vật";
   if (/^tile:/.test(chain[0])) { const m = Array.isArray(o.material) ? o.material[0] : o.material; return String(matKey.get(m) || "").includes("~mass") ? "nhà: khối giản lược" : "nhà, cây, xe, đồ vật"; }
   const leaf = chain[chain.length - 1] || o.type, all = chain.join(" ");
   if (/bridge/i.test(all)) return "cầu";
   if (/quay|deck|bollard|pier/i.test(all)) return "bến cảng, kè";
+  if (/^groundTrees/.test(leaf) || all.includes("landTrees")) return "cây nền";
+  if (/tufts/i.test(leaf)) return "cỏ";
   if (chain[1] === "streets") return `đường: ${leaf.split(":")[1] || leaf}`;
   if (/^water/.test(leaf)) return "nước";
   if (/horizon/.test(leaf)) return "đất/nước chân trời";
@@ -335,6 +358,7 @@ function drawPins() {
   const showFixed = $("showFixed").checked, vis = pins.filter((p) => showFixed || p.status !== "fixed");
   for (const p of vis) pinGroup.add(pinSprite(p));
   const open = pins.filter((p) => p.status !== "fixed").length;
+  $("pins").hidden = vis.length === 0;
   $("pinsT").textContent = `Ghim ở ${NAME}: ${open} chưa sửa${pins.length - open ? ` · ${pins.length - open} đã sửa` : ""}`;
   $("pinList").innerHTML = vis.slice().reverse().map((p) => `<div class="pin ${p.status}" data-id="${p.id}">
       ${p.thumb ? `<img src="/channel/atlas/review/${p.thumb}" data-go="${p.id}" title="Tới chỗ này">` : ""}
@@ -405,17 +429,29 @@ setHour(state.hour);
 
 // ---------- the loop ----------
 let last = performance.now(), fps = 0, hudT = 0, urlT = 0;
-function renderFrame(now) {
+const preview = adaptivePreview(renderer, camera, q.get("preview") || "auto");
+$("quality").value = preview.mode;
+$("quality").onchange = () => {
+  preview.mode = $("quality").value;
+  q.set("preview", preview.mode);
+  $("ink").disabled = preview.mode === "fast";
+};
+$("ink").disabled = preview.mode === "fast";
+function renderFrame(now, interactive = false) {
+  const fast = preview.update(now, !interactive);
   city.setTime?.(now / 1000);
-  city.update(camera);
-  city.paint?.update(camera, now / 1000, renderer);
+  city.update(camera, true, fast);
+  if (fast && city.paint?.tufts) city.paint.tufts.mesh.visible = false;
+  else city.paint?.update(camera, now / 1000, renderer);
   sky.update(skyT(now), camera); composer.setFog?.(scene.fog.near, scene.fog.far);
-  if (state.ink) composer.render(); else renderer.render(scene, camera);
+  ambient?.update(now / 1000, camera, sky.stateAt?.(skyT(now))?.wind);
+  if (state.ink && !fast) composer.render();
+  else preview.draw(scene, fast, now);
 }
 function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; fps = fps * 0.92 + (1 / Math.max(dt, 1e-3)) * 0.08;
-  if (state.mode === "walk") stepWalk(dt); else stepFly(dt);
-  renderFrame(now);
+  if (!flight.tick(now)) { if (state.mode === "walk") stepWalk(dt); else stepFly(dt); }
+  renderFrame(now, true);
   if (now - hudT > 250) {
     hudT = now; drawMini();
     const at = state.mode === "walk" ? camera.position : fly.target, gy = ground(at.x, at.z);
@@ -425,7 +461,7 @@ function loop(now) {
     urlT = now; const t = state.mode === "walk" ? camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10)) : fly.target;
     const u = new URLSearchParams({ layout: NAME, mode: state.mode, cam: [...camera.position.toArray(), ...t.toArray()].map((v) => v.toFixed(1)).join(","), hour: state.hour, weather: state.weather });
     if (!state.ink) u.set("ink", "0"); if (state.look === "flat") u.set("look", "flat"); if (layerOff.size) u.set("hide", [...layerOff].join(",")); if (EXACT) u.set("exact", "1");
-    for (const key of ["puddles", "blackout"]) if (q.has(key)) u.set(key, q.get(key));
+    for (const key of ["puddles", "blackout", "preview", "day", "outbreakHour", "traffic", "aerial"]) if (q.has(key)) u.set(key, q.get(key));
     history.replaceState(null, "", `?${u}`);
   }
   requestAnimationFrame(loop);
@@ -436,8 +472,11 @@ setMode(state.mode);
 if (q.get("mode") === "walk" && q.get("cam")) { const c = q.get("cam").split(",").map(Number); Object.assign(walker, { x: c[0], z: c[2], y: c[1], yaw: Math.atan2(c[3] - c[0], c[5] - c[2]), pitch: Math.atan2(c[4] - c[1], Math.hypot(c[3] - c[0], c[5] - c[2])) }); }
 if (q.get("pin")) showPin(pins.find((p) => p.id === q.get("pin")));
 $("load").style.display = "none";
-window.__world = { NAME, loadMs, stats: city.stats, layers: () => [...layerSeen], city, scene, camera, fly, walker, state, renderer, renderFrame };
-requestAnimationFrame(loop);
+window.__world = { NAME, loadMs, preview, prepareRoute: (samples, options) => preparePreview(window.__world, samples, options), stats: city.stats, layers: () => [...layerSeen], city, scene, camera, fly, walker, state, renderer, renderFrame };
+const flight = bindFlight(window.__world, setMode);
+window.__world.flight = flight;
+if (q.get("capture") !== "1") requestAnimationFrame(loop);
+else renderFrame(0);
 
 // ---------- always the newest version: reload when the layout is rewritten, a newer version appears or the kit changes ----------
 // (the URL already carries the camera, so a reload comes back to the same view; a change is taken once it has been still for one
@@ -445,7 +484,9 @@ requestAnimationFrame(loop);
 // (world-shot.mjs: a still must not be reloaded away while another session writes a kit model)
 if (q.get("live") !== "0") {
   const stampNow = async () => { try { return await (await fetch("/api/stamp", { cache: "no-store" })).json(); } catch { return null; } };
-  const key = (s) => s && JSON.stringify([s.kit, s.layouts[NAME], EXACT ? 0 : Object.keys(s.layouts).filter((n) => n.startsWith(CUR?.base ?? NAME)).sort()]);
+  const key = (s) => s && JSON.stringify([s.kit, s.layouts[NAME],
+    aerial ? Object.entries(s.layouts).filter(([name]) => name.startsWith(layout.city + "_")).sort()
+      : EXACT ? 0 : Object.keys(s.layouts).filter((n) => n.startsWith(CUR?.base ?? NAME)).sort()]);
   let seen = key(await stampNow()), pending = null;
   const reload = () => { $("load").style.display = "flex"; $("load").textContent = "Có bản mới — đang tải lại…"; location.reload(); };
   setInterval(async () => {

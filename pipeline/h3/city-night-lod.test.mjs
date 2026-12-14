@@ -96,3 +96,20 @@ test("stand-in buildings light under the same sky and obey full blackout", () =>
     }
   }
 });
+
+test("a local outage separates identical window materials and lamp batches across LODs", () => {
+  const shifted = pl => ({ ...pl, at: [pl.at[0] + 300, pl.at[1]] });
+  const layout = { city: "BEL", size_m: [900, 300], roads: [], lots: [], mass: [],
+    place: [shop, lamp, shifted(shop), shifted(lamp)] };
+  const disaster = { day: 2, hour: 0, density: { traffic: 0, debris: 0, damage: 0, bodies: 0 } };
+  const { city, view, lamps } = fixture({ layout, disaster });
+  assert.equal(city.stats.disaster.poweredLamps, 1);
+  assert.equal(city.stats.disaster.totalLamps, 2);
+  assert.ok(lamps);
+  for (const [x,y,glowKind] of [[175,10,"glass"], [175,1350,"facade"], [175,10,"glass"]]) {
+    const dark = view(x,y);
+    const live = city.tiles.get("2,0");
+    assert.equal(glowing(dark, glowKind).length, 0);
+    assert.ok(glowing(live.levels[live.shown], glowKind).length);
+  }
+});

@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Xem Thế Giới</title>
 <style>
   html, body { margin: 0; height: 100%; background: #15181b; color: #e8e6e0; font: 13px "Segoe UI", Arial, sans-serif; overflow: hidden; }
@@ -32,39 +33,52 @@
   #err { position: absolute; left: 300px; bottom: 10px; right: 260px; white-space: pre-wrap; color: #ff8a8a; font: 12px Consolas, monospace; display: none; background: rgba(0,0,0,.8); padding: 8px; cursor: pointer; }
   kbd { background: #333a40; border-radius: 3px; padding: 0 4px; font: 11px Consolas, monospace; }
 </style>
+<link rel="stylesheet" href="./world-flight.css">
 </head>
 <body>
 <div id="view"><div id="cross"></div></div>
 <div id="side">
   <h1>Xem Thế Giới</h1>
-  <select id="layout"></select>
+  <select id="layout" aria-label="Khu vực"></select>
   <div class="hint" id="ver"></div>
   <h3>Cách xem</h3>
   <div class="row"><button id="mFly" class="on">Bay</button><button id="mWalk">Đi bộ</button></div>
+  <button id="flight" hidden>Bay qua Bellhaven</button>
+  <output id="flightStatus" aria-live="polite"></output>
+  <progress id="flightProgress" aria-label="Chuẩn bị đường bay" hidden></progress>
   <div class="hint" id="modeHint"></div>
+  <div id="touchHint" class="hint">Kéo để xoay, chụm hai ngón để thu phóng</div>
   <h3>Đi tới</h3>
-  <input id="search" type="search" list="places" placeholder="tên phố, cửa hàng, cầu, ghim…"><datalist id="places"></datalist>
-  <div class="hint">Hoặc bấm vào bản đồ nhỏ ở góc dưới.</div>
+  <input id="search" aria-label="Đi tới" type="search" list="places" placeholder="tên phố, cửa hàng, cầu, ghim…"><datalist id="places"></datalist>
+
   <h3>Giờ và thời tiết</h3>
-  <div class="row"><input id="hour" type="range" min="0" max="23.5" step="0.5" value="12"><span id="hourT" style="flex:0 0 46px;text-align:right">12:00</span></div>
-  <select id="weather" style="margin-top:6px"></select>
-  <h3>Lớp hiển thị</h3>
+  <div class="row"><input id="hour" aria-label="Giờ" type="range" min="0" max="23.5" step="0.5" value="12"><span id="hourT" style="flex:0 0 46px;text-align:right">12:00</span></div>
+  <select id="weather" aria-label="Thời tiết" style="margin-top:6px"></select>
+  <h3>Chất lượng xem</h3>
+  <select id="quality" aria-label="Chất lượng xem">
+    <option value="auto">Tự động theo chuyển động</option>
+    <option value="fast">Nhanh · 720p không viền</option>
+    <option value="quality">Chi tiết · 1080p</option>
+  </select>
+  <details><summary>Lớp hiển thị</summary>
   <div id="layers"></div>
   <label style="display:block;margin-top:6px"><input type="checkbox" id="ink" checked> Viền mực (tắt cho mượt hơn)</label>
   <label style="display:block;margin-top:6px" title="Cỏ, đất, vỉa hè, tán cây kiểu tranh vẽ (đã duyệt 2026-12-10); bỏ chọn = kiểu phẳng cũ"><input type="checkbox" id="look" checked> Kiểu tranh vẽ</label>
   <label style="display:block;margin-top:6px" title="Bóng núi theo giờ (mọi hướng nắng), thung lũng tối hơn, vách dốc thành đá phân tầng (đã duyệt 2026-12-10); bỏ chọn = tắt"><input type="checkbox" id="tshade" checked> Bóng địa hình</label>
-  <h3>Review</h3>
-  <button id="pinBtn" style="width:100%">📍 Ghim một chỗ cần sửa  <kbd>P</kbd></button>
+  </details>
+  <h3>Ghim</h3>
+  <button id="pinBtn" style="width:100%">Ghim vị trí <kbd>P</kbd></button>
   <label style="display:block;margin-top:6px"><input type="checkbox" id="showFixed"> Hiện cả ghim đã sửa</label>
-  <div class="hint">Ghim lưu vào <code>channel/atlas/review/&lt;thành phố&gt;.json</code>, kèm toạ độ, góc máy và một ảnh nhỏ. Nói với Claude "xem ghim mới" là đủ.</div>
+
+  <footer id="credit"><span class="desktop">Develop - Design - Deliver by HyyAnk | Dư Ngọc Minh Hoàng</span><span class="mobile">HyyAnk | Dư Ngọc Minh Hoàng</span></footer>
 </div>
 <div id="hud"></div>
 <canvas id="mini" width="240" height="240"></canvas>
 <div id="pins"><b id="pinsT">Ghim</b><div id="pinList"></div></div>
-<div id="note"><b id="noteT">Ghim mới</b><textarea id="noteText" placeholder="Chỗ này sai gì? (ví dụ: nhà đè lên vỉa hè, biển quay ngược…)"></textarea>
+<div id="note"><b id="noteT">Ghim mới</b><textarea id="noteText" aria-label="Ghi chú" placeholder="Chỗ này sai gì? (ví dụ: nhà đè lên vỉa hè, biển quay ngược…)"></textarea>
   <div class="row"><button id="noteSave" class="on">Lưu ghim</button><button id="noteCancel">Huỷ</button></div></div>
 <div id="load">Đang tải…</div>
-<div id="err" title="Bấm để ẩn" onclick="this.style.display='none';this.textContent=''"></div>
+<button id="err" aria-label="Đóng thông báo lỗi" onclick="this.style.display='none';this.textContent=''"></button>
 <script type="module" src="./world-view.js"></script>
 </body>
 </html>

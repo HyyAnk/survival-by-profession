@@ -560,7 +560,7 @@ function buildOutdoorSet({ prefabs, marks, category, zones, atlasSite, seed = 1,
 /**
  * Compile an H3 set layout into 3D world geometry, Atlas hooks, interactive doors, and motion marks.
  */
-export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], seed = 1, site = null, place = "", look = "", bar = "", homeCity = null, day = 0, worldId = "W01", blackout = undefined, sceneText = "", hotspots = [], weather = null, cityAnchor = null, roadSpan = null } = {}) {
+export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], seed = 1, site = null, place = "", look = "", bar = "", homeCity = null, day = 0, worldId = "W01", disasterSeed = 7, blackout = undefined, sceneText = "", hotspots = [], weather = null, cityAnchor = null, roadSpan = null } = {}) {
   const atlasSite = resolveAtlasSite({ site, homeCity, place, look, bar });
   const L = enrichLayout(layout0, { place, look, bar, atlasSite });
   const WALL_H = L.storey ? L.storey.height - 0.15 : DEFAULT_HEIGHT;
@@ -577,7 +577,8 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
     ? {
         world: worldId || "W01",
         day: numDay,
-        seed: (Number(seed) || 7) | 0,
+        ...(numDay > 0 && Number.isInteger(numDay) ? { hour: ((hour % 24) + 24) % 24 } : {}),
+        seed: disasterSeed,
         ...(blackout !== undefined ? { blackout } : {}),
         ...(Array.isArray(hotspots) && hotspots.length ? { hotspots } : {}),
       }

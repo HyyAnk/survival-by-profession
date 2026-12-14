@@ -1,3 +1,4 @@
+import { aerialLight, tintCitySky, aerialHaze } from "./city-atmosphere.js";
 import { CLOUD_FIELD, cloudUniforms, setClouds } from "./land-atmosphere.js";
 import * as THREE from "../vendor/three.module.js";
 import { createWaterReflect } from "./water-reflect.js";
@@ -593,13 +594,17 @@ ${figure ? FIGURE_FRAG(streetsOnly) : GROUND_FRAG(mat.userData.streetReflect && 
       sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", `${PUDDLE_REFL_FRAG}
         #include <opaque_fragment>`);
     }
+    if (mat.userData.cityAir) sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", aerialHaze + "\n#include <opaque_fragment>");
     if (glowU) sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         {
           ${glowGlsl(glow)}
-          totalEmissiveRadiance += uSbpGlowCol * uSbpGlow * lit;
+          ${mat.userData.cityAir && glow !== "lamp_glow" ? `vec2 suite = floor(vSbpWPos.xz / 8.0) + floor(vSbpWPos.y / 3.4) * 1.63;
+          vec3 roomLight = mix(uSbpGlowCol, vec3(0.44,0.72,1.0), smoothstep(0.54,0.94,sbpHash(suite)));
+          totalEmissiveRadiance += roomLight * uSbpGlow * lit * (0.48 + 0.52 * sbpHash(suite + 8.0));` :
+          "totalEmissiveRadiance += uSbpGlowCol * uSbpGlow * lit;"}
         }`);
   };
-  mat.customProgramCacheKey = () => `sbpSky:${figure ? (streetsOnly ? "streetFig" : "fig") : ""}:${usePuddleRefl ? "pr" : mat.userData.streetReflect ? "sheen" : ""}:${glow || ""}:${prevKey ? prevKey() : ""}`;
+  mat.customProgramCacheKey = () => `sbpSky:${mat.userData.cityAir ? "air" : ""}:${figure ? (streetsOnly ? "streetFig" : "fig") : ""}:${usePuddleRefl ? "pr" : mat.userData.streetReflect ? "sheen" : ""}:${glow || ""}:${prevKey ? prevKey() : ""}`;
   mat.needsUpdate = true;
 }
 
@@ -610,6 +615,7 @@ ${figure ? FIGURE_FRAG(streetsOnly) : GROUND_FRAG(mat.userData.streetReflect && 
  */
 export function createSky({ scene, camera, renderer, spec, excludeFromOutline, city = null, figureRoots = [], duration = 60 }) {
   const indoor = !!spec.indoor;
+  const aerial = city?.aerial && !indoor;
   const at = makeTimeline(spec);
   const intensity = spec.intensity ?? 1;
   const sunSpec = spec.sun || {};
@@ -692,6 +698,7 @@ export function createSky({ scene, camera, renderer, spec, excludeFromOutline, c
     for (const [k, m] of city.materials) {
       if (m.userData.sbpSky) continue;
       const g = city.glow?.get(String(k).replace(/:vc$/, "")) || (String(k).includes("~mass") ? "facade" : null);
+      if (aerial) m.userData.cityAir = true;
       if (useGround || g) patchMaterial(m, G, g, false, city.streetFinish);
       if (m.userData.sbpGlow) glowMats.push(m);
     }
@@ -754,6 +761,8 @@ export function createSky({ scene, camera, renderer, spec, excludeFromOutline, c
     const s = at(t);
     hourLight(s.hour, L);
     const { dir, elev } = sunDirection(s.hour, sunSpec.yaw ?? 0, sunV);
+    const gradient = aerial ? aerialLight(elev, s.grey) : null;
+    if (gradient) tintCitySky(L, gradient);
     const day = sstep(-6, 6, elev), night = 1 - sstep(-10, -2, elev);
     const sunK = sstep(-2, 3, elev), moonK = 1 - sstep(-10, -5, elev);
     moonV.set(-dir.x * 0.55, 0.78, -dir.z * 0.55 + 0.25).normalize();
@@ -854,7 +863,7 @@ export function createSky({ scene, camera, renderer, spec, excludeFromOutline, c
     G.uSbpSky.value.copy(fogC).lerp(L.zen, 0.35).multiplyScalar(0.85);
     G.uSbpSnowCol.value.set("#eef3f8");
     const glowK = clamp01(night * 1.0 + (1 - day) * 0.4 + dim * 0.25 * (1 - day * 0.5));
-    const nightStrength = sstep(0.25, 0.85, glowK);
+    const nightStrength = Math.max(sstep(0.25, 0.85, glowK), gradient?.windows ?? 0);
     for (const m of glowMats) {
       const g = m.userData.sbpGlow;
       g.u.uSbpGlow.value = (g.kind === "lamp_glow" ? 1.6 : g.kind === "glass_shop" ? 0.85 : g.kind === "facade" ? 0.75 : g.kind === "far" ? 0.7 : 0.6) * nightStrength;

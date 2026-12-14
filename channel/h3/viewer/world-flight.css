@@ -1,0 +1,27 @@
+#side summary { cursor:pointer; padding:12px 0; color:#b9ccda; }
+#touchHint { display:none; }
+@media (pointer:coarse) {
+  #modeHint { display:none; }
+  #mFly.on ~ #mWalk { opacity:0.85; }
+  #side:has(#mFly.on) #touchHint { display:block; }
+}
+#flight { margin-top: 8px; width:100%; min-height: 36px; background:#225a71; }
+#flightStatus:not(:empty) { display:block; margin-top:6px; }
+#flightProgress { width:100%; accent-color:#7cd6d4; }
+#credit { margin:20px 0 4px; color:#a5b0bb; font-size:11px; line-height:1.5; }
+#credit .mobile { display:none; }
+#side button:focus-visible, #side select:focus-visible, #side input:focus-visible { outline:2px solid #86dacf; outline-offset:2px; }
+@media (max-width: 720px) {
+  #side { top:44%; width:100%; padding:12px 16px 22px; }
+  #view, #load { inset:0 0 56%; }
+  #view canvas { width:100%; object-fit:contain; touch-action:none; }
+  #hud { top:4px; left:4px; font-size:10px; max-width:90vw; overflow:hidden; }
+  #mini { width:70px; height:70px; bottom:calc(56% + 5px); right:6px; }
+  #pins { top:auto; bottom:56%; max-height:22%; max-width:60%; right:84px; }
+  #note { width:calc(100% - 50px); box-sizing:border-box; }
+  #err { left:8px; right:8px; bottom:56%; max-height:30%; overflow:auto; }
+  #credit .desktop { display:none; }
+  #credit .mobile { display:inline; }
+  #side button, #side select, #side input[type=search] { min-height:40px; }
+  #side label { min-height:32px; }
+}

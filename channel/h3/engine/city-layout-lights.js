@@ -9,11 +9,12 @@ export function isWindowWall(slot, model) {
 
 // Use the posts that survived the layout's omit/clear/road checks. A single batch survives
 // tile switches. At this distance one point at the centre of a post also covers twin arms.
-export function createLayoutLamps(tiles, surfaceAt) {
+export function createLayoutLamps(tiles, surfaceAt, powerAt) {
   const posts = [], offsets = new Map();
   const warm = new THREE.Color("#ffbc70"), pale = new THREE.Color("#ffd69a");
   for (const tile of tiles.values()) for (const pl of tile.items) {
     if (pl.m !== "street_kit" || pl.p?.piece !== "lamp") continue;
+    if (powerAt && !powerAt(pl.at)) continue;
     const [x, z] = pl.at, seed = pl.p.seed ?? pl.idx, color = seed % 3 ? warm : pale;
     // The detailed streets have closer posts, often in pairs across a narrow road.
     const power = 0.4 + (Math.abs(seed) % 17) * 0.015;
