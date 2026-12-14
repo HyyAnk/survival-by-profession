@@ -52,7 +52,7 @@ function boardOpening(p, doors) {
   const parts = [.21,.49,.75].map((u,i)=>({
     id:p.id+"_board_"+i, k:"box", p:[x+offset*Math.sin(yaw),y+height*(u-(door&&!shutter?0:.5)),z+offset*Math.cos(yaw)],
     s:size, c:["#956a44","#bb9566","#825739"][i] }));
-  return { id:p.id+"_boards",type:"dressing",parts,cut:"keep",
+  return { id:p.id+"_boards",type:"dressing",parts,cut:"keep",blocksSun:true,
     colliders:parts.map(({p:at,s})=>({p:at,s,...(door ? {barricadeFor:p.id} : {})})) };
 }
 

@@ -7,6 +7,8 @@ import {$} from './ui.js';
 export function createViewer() {
   const canvas=document.querySelector('canvas');
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFShadowMap;
   renderer.setPixelRatio(Math.min(1.7,window.devicePixelRatio));
   const camera=new THREE.PerspectiveCamera(65,1,.035,1000);
   const orbit=new OrbitControls(camera,canvas);

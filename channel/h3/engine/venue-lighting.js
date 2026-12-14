@@ -6,6 +6,9 @@ export function applyVenueLighting(world, { hour, weather, power }) {
   const underground = !!world.underground;
   const windows = world.prefabs.filter(p => p.type === "window_frame" && p.clear !== false);
   const lamps = world.prefabs.filter(isLamp);
+  if (world.lighting && !underground && !world.outdoor && windows.length) {
+    world.lighting = { ...world.lighting, hour, weather, blackout: power === "blackout" };
+  }
   for (const p of lamps) p.off = !mains;
   if (!mains) for (const p of world.prefabs) {
     if (p.type==="kit_item" && p.item==="workstation" && p.params?.state!=="broken")
@@ -29,7 +32,7 @@ export function applyVenueLighting(world, { hour, weather, power }) {
     for (const w of windows.slice(0,3)) {
       const [x,y,z] = w.pos, yaw = w.rotY || 0;
       lights.push({ type:"point", pos:[x+.45*Math.sin(yaw),y,z+.45*Math.cos(yaw)],
-        intensity:daylight * 6, color:"#ffefce", distance:7 });
+        windowId:w.id, intensity:daylight * 6, color:"#ffefce", distance:7 });
     }
   }
   if (mains) {

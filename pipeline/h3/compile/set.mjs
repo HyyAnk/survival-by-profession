@@ -1237,6 +1237,7 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
   if (isBlackout) lighting.blackout = true;
   const skyColorBg = hour >= 20 || hour < 5 ? "#0c131c" : (hour < 7 || hour >= 17 ? "#3a4554" : "#cfe2ec");
   const skyWeather = weather || inferSkyWeather(bar, sceneText, numDay);
+  if (!L.outdoor && !hasCity && prefabs.some(p => p.type === "window_frame")) lighting.weather = skyWeather;
   const world = {
     name,
     category: L.category,
@@ -1248,6 +1249,7 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
     rooms: Object.fromEntries(zList.map((z) => [
       z.id,
       { level: 0, box: [[z.x0, z.y0, z.z0], [z.x1, z.y0 + z.h, z.z1]], ...(studioFronts.has(z.id) ? { studioFront: true } : {}),
+        ...(z.outdoor ? { outdoor: true } : {}),
         ...(z.corridorSide ? { corr: z.corridorSide, show: OPPOSITE_SIDE[z.corridorSide] } : {}) },
     ])),
     lighting,

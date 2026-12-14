@@ -32,11 +32,11 @@ function addBox(parent, w, h, d, mat, x, y, z, { cast = true, receive = true } =
   return m;
 }
 
-export function createPrefabContext(scene, textures, toonGrad, colliders, excludeFromOutline, film = null) {
+export function createPrefabContext(scene, textures, toonGrad, colliders, excludeFromOutline, film = null, surface = film ? filmSurface : null) {
   const inkMat = new THREE.MeshBasicMaterial({ color: 0x0e1013 });
-  const darkMetalMat = film ? filmSurface("steel", { color: 0x475861 }) : new THREE.MeshToonMaterial({ color: 0x3b484c, gradientMap: toonGrad });
+  const darkMetalMat = surface ? surface("steel", { color: 0x475861 }) : new THREE.MeshToonMaterial({ color: 0x3b484c, gradientMap: toonGrad });
   const darkInteriorMat = new THREE.MeshBasicMaterial({ color: 0x0e1518 });
-  const glassMat = film ? filmSurface("glass", { map: makeWiredGlassTexture(), opacity: 0.64 }) : new THREE.MeshBasicMaterial({
+  const glassMat = surface ? surface("glass", { map: makeWiredGlassTexture(), opacity: 0.64 }) : new THREE.MeshBasicMaterial({
     map: makeWiredGlassTexture(),
     transparent: true,
     opacity: 0.56,
@@ -44,7 +44,7 @@ export function createPrefabContext(scene, textures, toonGrad, colliders, exclud
     side: THREE.DoubleSide,
   });
 
-  const clearGlassMat = film ? filmSurface("glass", { color: 0xd4eaf2, opacity: 0.19 }) : new THREE.MeshBasicMaterial({
+  const clearGlassMat = surface ? surface("glass", { color: 0xd4eaf2, opacity: 0.19 }) : new THREE.MeshBasicMaterial({
     color: 0xd4eaf2,
     transparent: true,
     opacity: 0.24,
@@ -74,7 +74,7 @@ export function createPrefabContext(scene, textures, toonGrad, colliders, exclud
     glassMat,
     clearGlassMat,
     toonMat,
-    surface: (kind, opts) => film ? filmSurface(kind, opts) : toonMat(opts),
+    surface: surface ?? ((kind, opts) => toonMat(opts)),
     getTex,
   };
 }

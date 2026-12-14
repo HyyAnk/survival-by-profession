@@ -24,7 +24,7 @@ import { addComponent, installComponent } from "../venue/components.mjs";
 import { venues, venueSignature } from "../venue/registry.mjs";
 import path from "node:path";
 import { hash32 } from "../../../channel/atlas/kit/kit.mjs";
-import { ageDressing, dressingStateAt } from "./dressing-age.mjs";
+import { ageDressing, dressingStateAt, surfaceState } from "./dressing-age.mjs";
 import { addInteriorDetail } from "./interior-detail.mjs";
 
 export const DRESSING_VERSION = 7;
@@ -563,6 +563,7 @@ export function dressStage({ world, views = [], avoid = [], file, stateFile = nu
   const walls = (world.prefabs || []).filter((p) => p.type === "wall_box" && Array.isArray(p.size) && p.pos && p.pos[1] - p.size[1] / 2 <= 0.2 && p.size[1] >= 1.2);
   const wallById = new Map(walls.map((w) => [w.id, w]));
   const holds = (w, p) => w && wallAt([w], p) === w;
+  if (!world.outdoor) world.surfaceState = surfaceState(zones, seed, disaster, aging && state.aging !== false);
   const wear = aging && state.aging !== false && disaster?.day > 0 && disaster.decay > 0
     ? ageDressing(world.prefabs, { disaster, zones, seed }) : null;
   const removed = new Set(state.remove || []);

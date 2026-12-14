@@ -157,6 +157,7 @@ export function samplePath(waypoints, t) {
 
 function buildLights(scene, lightSpecs = [], prefabsById) {
   const flickerLights = [];
+  let keyDir = null;
   for (const sp of lightSpecs) {
     if (sp.type === "hemisphere") {
       scene.add(new THREE.HemisphereLight(hexOrNum(sp.sky, 0xc8dedd), hexOrNum(sp.ground, 0x3b494c), sp.intensity ?? 0.92));
@@ -179,10 +180,12 @@ function buildLights(scene, lightSpecs = [], prefabsById) {
         if (sp.normalBias != null) dl.shadow.normalBias = sp.normalBias;   // opt-in: no saw-tooth acne on walls the sun grazes (a bridge parapet)
         if (sp.shadowRadius != null) dl.shadow.radius = sp.shadowRadius;
       }
+      if (sp.id === "keyDir") keyDir = dl;
       scene.add(dl, dl.target);
     } else if (sp.type === "point") {
       const pl = new THREE.PointLight(hexOrNum(sp.color, 0xffffff), sp.intensity ?? 1.0, sp.distance ?? 10, sp.decay ?? 2);
       pl.position.set(...sp.pos);
+      if (sp.windowId) pl.userData.windowId = sp.windowId;
       scene.add(pl);
       if (sp.flickerOnBoom) {
         flickerLights.push({
@@ -213,7 +216,7 @@ function buildLights(scene, lightSpecs = [], prefabsById) {
       scene.add(sl, sl.target);
     }
   }
-  return flickerLights;
+  return { flickerLights, keyDir };
 }
 
 function evalCurve(kind, k) {
@@ -308,7 +311,15 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // world.sky (sky.js, opt-in) makes the sun / moon and the sky light: world.lights then keeps only its lamps
   const skyLights = world.sky && world.sky.lights !== false;
   const lightSpecs = balanceFilmLights(world.lights || [], film);
-  const flickerLights = buildLights(scene, lightSpecs.filter((l) => !skyLights || (l.type !== "hemisphere" && l.type !== "directional")), prefabsById);
+  const { flickerLights, keyDir } = buildLights(scene, lightSpecs.filter((l) => !skyLights || (l.type !== "hemisphere" && l.type !== "directional")), prefabsById);
+
+  const windowSun = keyDir && film && !film.outdoor && world.prefabs?.some(p => p.type === "window_frame")
+    ? (await import("./window-sun.js")).createWindowSun(world, scene, prefabInstances, keyDir)
+    : null;
+
+  const surfaces = film && !film.outdoor && world.look?.surfaceLayers !== false
+    ? (await import("./surface-layers.js")).installSurfaceLayers(world, prefabInstances)
+    : null;
 
   // World Atlas city (W7, docs/world-loader.md, opt-in): world.city = { layout, data, origin: [x, z], fog: { near, far },
   // sky, lodDist, signs } — the layout's point `origin` sits at the scene origin. Its buildings become oriented colliders.
@@ -541,7 +552,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   let sky = null;
   if (world.sky) {
     const { createSky } = await import("./sky.js");
-    sky = createSky({ scene, camera, renderer, spec: world.sky, excludeFromOutline, city, figureRoots: [...figures.values()].map((f) => f.root), duration: sceneSpec.duration ?? 72.25 });
+    sky = createSky({ scene, camera, renderer, spec: windowSun?.skySpec ?? world.sky, excludeFromOutline, city, figureRoots: [...figures.values()].map((f) => f.root), duration: sceneSpec.duration ?? 72.25 });
   }
   let cityFx = null;
   if (city && city.disaster?.day > 0) {
@@ -1414,7 +1425,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     if (!contactLights) { contactLights = []; scene.traverse((o) => { if (o.isLight) contactLights.push(o); }); }
     // A wet scene can render its reflection or precipitation map inside sky.update.
     // Otherwise select shadow casters after the sky has positioned this frame's sun.
-    const weather = crowdRenderer && sky?.stateAt(t);
+    const weather = sky?.stateAt(t);
+    windowSun?.update(t, weather);
+    surfaces?.update(weather);
     const otherView = !!(city?.waterReflect?.enabled || world.sky?.puddleReflect || weather?.rain > .001 || weather?.snow > .001);
     if (otherView) crowdRenderer?.apply(t, camera.position, camera, renderer.domElement.height, { secondaryView: true });
     city?.setTime?.(t);   // the water's streaks / foam move with the timeline (seekable)
@@ -1433,7 +1446,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     if (sky) {   // after the camera: rain / snow wrap round it
       sky.update(t, camera);
       composer.setFog?.(scene.fog.near, scene.fog.far);
-      composer.setSky?.(sky.stateAt(t));
+      composer.setSky?.(weather);
     }
     if (!otherView) crowdRenderer?.apply(t, camera.position, camera, renderer.domElement.height, {
       lights: renderer.shadowMap.enabled ? contactLights : [],
@@ -1460,6 +1473,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     cityTrees,   // trees left out of the camera's way (gates / reports)
     renderAt,
     dispose() {
+      surfaces?.dispose();
       lookCtrl.dispose();
       composer.dispose();
       heroFx?.dispose();

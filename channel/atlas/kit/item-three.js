@@ -162,6 +162,7 @@ export function buildItem(THREE, { mod, meta, palette, LIB, toon, params = {}, l
     for (const [slot, { pos, nrm }] of Object.entries(meshBySlotN(r, node))) {
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
       const m = new THREE.Mesh(geo, material(slot, col[slot] || '#ff00ff')); m.castShadow = !CLEAR.has(slot); m.receiveShadow = true; g.add(m);
+      if (meta?.id === 'furniture') m.userData.finishSlot = slot;
       created.push({ slot, mesh: m });
     }
     return created;
