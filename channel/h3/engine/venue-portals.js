@@ -1,7 +1,7 @@
 import { fraction, initialDoor, isDoor } from "./venue-route.js";
 
 // Keep the portal in the wall's own frame. Local horizontal +X maps to world -Z on side walls.
-function apertures(world) {
+export function apertures(world) {
   return world.prefabs.flatMap((wall,i)=>{
     if(wall.type!=="wall_box" || !wall.openings) return [];
     const n=wall.size[0]>=wall.size[2]?2:0, a=2-n;

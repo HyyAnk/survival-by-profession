@@ -20,6 +20,8 @@ export function checkFilmLook(world) {
     else range(`${key}.${prop}`, spec[prop], max);
   }
   if (look.extendSet !== undefined && typeof look.extendSet !== "boolean") errors.push("world.look.extendSet must be boolean");
+  if (look.windowSun !== undefined && typeof look.windowSun !== "boolean") errors.push("world.look.windowSun must be boolean");
+  if (look.surfaceLayers !== undefined && typeof look.surfaceLayers !== "boolean") errors.push("world.look.surfaceLayers must be boolean");
   const lighting = look.lightingV2;
   if (lighting !== undefined && lighting !== false) {
     if (!lighting || typeof lighting !== "object" || Array.isArray(lighting)) {

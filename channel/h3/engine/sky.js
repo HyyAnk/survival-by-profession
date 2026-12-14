@@ -178,7 +178,7 @@ function hourLight(h, out) {
 }
 const _tmpC = new THREE.Color();
 
-function sunDirection(h, yawDeg, out) {
+export function sunDirection(h, yawDeg, out) {
   const u = (h - RISE) / (SET - RISE);
   const e = THREE.MathUtils.degToRad(MAX_ELEV) * Math.sin(Math.PI * u);
   const az = Math.PI * u;   // east (+x) at sunrise, south (+z) at noon, west (−x) at sunset
@@ -557,7 +557,8 @@ function glowGlsl(glow) {
 }
 
 function patchMaterial(mat, U, glow, figure = false, streetsOnly = false) {
-  if (!mat || mat.userData.sbpSky || !GROUND_PATCHABLE.has(mat.type)) return;
+  // Interior layers receive local ingress at unglazed openings, never the street's blanket wetness.
+  if (!mat || mat.userData.indoorLayers || mat.userData.sbpSky || !GROUND_PATCHABLE.has(mat.type)) return;
   mat.userData.sbpSky = true;
   const usePuddleRefl = !figure && !!U.uSbpPRefl && (!streetsOnly || !!mat.userData.streetReflect);
   const glowU = glow ? { uSbpGlow: { value: 0 }, uSbpGlowCol: { value: new THREE.Color(GLOW_COL[glow] || "#ffcf8a") } } : null;

@@ -83,6 +83,18 @@ function ageShell(prefabs, { day, decay, zones, seed }) {
   return count;
 }
 
+// Store the location clock on the stage copy only. No camera-filtered parts or
+// shader-specific parameters enter the canonical dressing pool.
+export function surfaceState(zones, seed, disaster, enabled) {
+  const kinds = {};
+  for (const [id, zone] of zones ?? []) {
+    if (!zone.outdoor && zone.kind) kinds[id] = zone.kind;
+  }
+  const day = disaster?.day ?? 0;
+  const disabled = !enabled || disaster?.aging === false;
+  return { seed, day, decay: !disabled && day > 0 ? disaster.decay ?? 0 : 0, kinds, disabled };
+}
+
 function ageMark(p, wear, variation) {
   const touch = CONTACT.has(p.t);
   if (!touch && !DAMP.has(p.t)) return false;

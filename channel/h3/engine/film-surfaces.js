@@ -9,7 +9,9 @@ const SURFACES = {
 };
 
 export function filmSurface(kind, options) {
-  return new THREE.MeshPhongMaterial({ ...SURFACES[kind], ...options });
+  const material = new THREE.MeshPhongMaterial({ ...SURFACES[kind], ...options });
+  material.userData.h3Surface = kind;
+  return material;
 }
 
 // A luminous ribbed diffuser. Static texture shared by this scene's door fixtures.

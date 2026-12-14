@@ -9,6 +9,10 @@ import {applyPoseState} from '../../../h3/engine/rig.js';
 import {evalStandAlert} from '../../../h3/engine/anim.js';
 import {applyVenueLighting} from '../../../h3/engine/venue-lighting.js';
 import {venueRuntime} from '../../../h3/engine/venue-runtime.js';
+import {filmSurface} from '../../../h3/engine/film-surfaces.js';
+import {installSurfaceLayers} from '../../../h3/engine/surface-layers.js';
+import {createWindowSun} from '../../../h3/engine/window-sun.js';
+import {setCutHidden} from '../../../h3/engine/cutaway.js';
 import {createSky} from '../../../h3/engine/sky.js';
 import {movingExterior} from '../../../h3/engine/venue-vessel.js';
 import {isDoor} from '../../../h3/engine/venue-route.js';
@@ -23,7 +27,9 @@ function addLight(scene,light) {
     lamp.target.position.set(...target);
     scene.add(lamp.target);
   }
+  if(light.windowId) lamp.userData.windowId=light.windowId;
   scene.add(lamp);
+  return lamp;
 }
 function addFigure(scene,stage,toonGrad) {
   const inkMat=new THREE.MeshBasicMaterial({color:0x0b0d10});
@@ -40,6 +46,7 @@ function addFigure(scene,stage,toonGrad) {
 function dispose(scene) {
   const resources=new Set();
   scene.traverse(obj=>{
+    if(obj.isLight && obj.shadow) resources.add(obj.shadow);
     if(obj.geometry) resources.add(obj.geometry);
     for(const mat of [obj.material].flat().filter(Boolean)) {
       resources.add(mat);
@@ -61,11 +68,19 @@ export async function buildScene({stage,room},opts,current) {
   world.venueEnvironment={...opts};
   applyVenueLighting(world,opts);
   scene.background=new THREE.Color(world.background);
-  for(const light of world.lights) addLight(scene,light);
+  let keyDir;
+  for(const light of world.lights) {
+    const lamp=addLight(scene,light);
+    if(light.id==='keyDir') keyDir=lamp;
+  }
   const grad=makeToonGradient(), colliders=createWorldColliders();
-  const ctx=createPrefabContext(scene,textures,grad,colliders,[]);
+  // Match Film finishes without enabling its shot-specific alarm and lamp logic.
+  const finish=!world.outdoor && world.look?.surfaceLayers!==false ? filmSurface : null;
+  const ctx=createPrefabContext(scene,textures,grad,colliders,[],null,finish);
   Object.assign(ctx,{itemsApi,itemKit,wallCap:world.wallCap});
   const {built,byId}=buildWorldPrefabs(ctx,world.prefabs);
+  const sun=createWindowSun(world,scene,built,keyDir);
+  const surfaces=installSurfaceLayers(world,built);
   const roof=[], walls=[];
   built.forEach((inst,i)=>{
     inst.update?.(1,null);
@@ -79,11 +94,16 @@ export async function buildScene({stage,room},opts,current) {
   const shot=structuredClone(stage.scene.camera.shots[room==='lobby'?1:0]);
   if (room==='lobby') shot.pos0=shot.pos0.map((p,i)=>i===1?p:p*.84+shot.look0[i]*.16);
   // Single-frame preview. Explicit room shelter masks keep precipitation outside.
-  const sky=world.sky && createSky({scene,spec:{...world.sky,lights:false},excludeFromOutline:[],figureRoots:[figure]});
+  const sky=world.sky && createSky({scene,spec:{...(sun?.skySpec ?? world.sky),lights:false},excludeFromOutline:[],figureRoots:[figure]});
   if (world.vessel) movingExterior(scene,world.vessel)(1);
-  return {scene,shot,world,room,update:camera=>sky?.update(1,camera),dispose:()=>dispose(scene),setVisible(options) {
-    for(const obj of walls) obj.visible=options.walls;
-    for(const obj of roof) obj.visible=options.roof;
+  return {scene,shot,world,room,update:camera=>sky?.update(1,camera),dispose:()=>{surfaces?.dispose();dispose(scene);},setVisible(options) {
+    if(sun) {
+      setCutHidden(walls,!options.walls,true);
+      setCutHidden(roof,!options.roof,true);
+    } else {
+      for(const obj of walls) obj.visible=options.walls;
+      for(const obj of roof) obj.visible=options.roof;
+    }
     figure.visible=options.figure;
   }};
 }

@@ -531,13 +531,13 @@ export function createCutter(world, camShots, instances, camsOf = null) {
     get extendedFloor() { return visible.some(mesh => mesh.name === "cutaway:floor_plane"); },
     apply(shotIndex) {
       const next = sets[shotIndex] || new Set();
-      const keepShadow = camShots[shotIndex]?.cut?.shadows === true; // cut.shadows: true = the hidden things still cast shadows
+      const keepShadow = camShots[shotIndex]?.cut?.shadows; // Explicit false also opens the set to sunlight.
       if (next === current && keepShadow === currentShadow) return;
       for (const mesh of visible) mesh.visible = false;
       visible = extensions[shotIndex] ?? [];
       for (const mesh of visible) mesh.visible = true;
       for (const i of current) if (!next.has(i) || keepShadow !== currentShadow) setCutHidden(instances[i]?.objects, false);
-      for (const i of next) if (!current.has(i) || keepShadow !== currentShadow) setCutHidden(instances[i]?.objects, true, keepShadow);
+      for (const i of next) if (!current.has(i) || keepShadow !== currentShadow) setCutHidden(instances[i]?.objects, true, keepShadow ?? instances[i]?.sunBlocker);
       current = next;
       currentShadow = keepShadow;
     },
