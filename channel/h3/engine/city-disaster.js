@@ -39,6 +39,8 @@ export function resolveDisaster(spec) {
     debris: clamp01(d.debris ?? 1),
     damage: clamp01(d.damage ?? 1),
     bodies: clamp01(d.bodies ?? 1),
+    zombies: clamp01(d.zombies ?? 1),
+    shelters: clamp01(d.shelters ?? 1),
   };
   const fxSpec = spec.fx || {};
   const fx = {
@@ -111,9 +113,9 @@ export function validateDisasterSpec(spec, where = "world.city.disaster") {
     if (typeof spec.density !== "object" || Array.isArray(spec.density)) {
       errors.push(`${where}.density must be an object`);
     } else {
-      for (const k of ["traffic", "debris", "damage", "bodies"]) {
+      for (const k of ["traffic", "debris", "damage", "bodies", "zombies", "shelters"]) {
         const v = spec.density[k];
-        if (v != null && (typeof v !== "number" || v < 0 || v > 1)) {
+        if (v != null && (!Number.isFinite(v) || v < 0 || v > 1)) {
           errors.push(`${where}.density.${k} must be a number in 0..1`);
         }
       }

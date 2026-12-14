@@ -55,7 +55,8 @@ function exposure(sites, [x,z], local, elapsed, seed) {
   }
   if (!Number.isFinite(start)) return null;
   const age = elapsed - start;
-  return { start, age, active: age < 11 + 22*resistance, collapsed: elapsed >= collapse };
+  const lifetime = 11 + 22*resistance;
+  return { start, age, lifetime, active: age < lifetime, collapsed: elapsed >= collapse };
 }
 
 export function structureHistory(layout, disaster, regionAt, origin) {
@@ -85,27 +86,34 @@ export function damageHistory(...args) {
   return structureHistory(...args).levels;
 }
 
-// Reuse the existing six plume slots. Burned-out shells no longer emit forever.
-export function smokeSources(layout, d, fires, [ox,oz], surfaceAt, omitted) {
+// The six authored slots retain priority. Cluster active neighbours around the
+// tallest visible source, independent of camera position and tile streaming.
+export function smokeSources(layout, d, fires, [ox,oz], surfaceAt, omitted, limit = 6) {
   const sources = [];
-  const add = (x,z,height,w) => {
+  function add(x,z,height,w,priority) {
     const ground = surfaceAt(x,z);
-    sources.push({ x, y: (Number.isFinite(ground) ? ground : 0) + height, z, w });
-  };
-  for (const h of d.hotspots) if (h.kind === "burn" && sources.length < 6) {
-    add(h.at[0]+ox, h.at[1]+oz, 4, Math.max(1.8, (h.radius || 20)*.14));
+    sources.push({ x, y: (Number.isFinite(ground) ? ground : 0) + height, z, w, priority });
+  }
+  for (const h of d.hotspots) if (h.kind === "burn" && sources.length < Math.min(6,limit)) {
+    add(h.at[0]+ox, h.at[1]+oz, 4, Math.max(1.8,(h.radius || 20)*.14), true);
   }
   const candidates = [];
   for (const [idx, fire] of fires) {
-    if (!fire.active) continue;
-    const pl = layout.place[idx], [x,z] = pl.at;
-    const dist = Math.hypot(x-ox,z-oz);
-    if (dist <= 900 && !omitted(pl, idx)) candidates.push({ pl, x, z, dist });
+    const pl = layout.place[idx];
+    if (!fire.active || omitted(pl,idx)) continue;
+    const [x,z] = pl.at, floors = pl.p?.floors ?? 2;
+    const height = Math.max(5, floors*3.25*(fire.collapsed ? .64 : 1));
+    const strength = Math.min(1,(fire.age ?? 4)/2+.38);
+    candidates.push({ x, z, height, strength });
   }
-  for (const { pl, x, z } of candidates.sort((a,b) => a.dist-b.dist)) {
-    if (sources.length >= 6) break;
-    if (sources.some(b => Math.hypot(b.x-x,b.z-z) < 52)) continue;
-    add(x,z, Math.max(6,(pl.p?.floors ?? 2)*3.4), 2.6);
+  candidates.sort((a,b) => b.height-a.height || a.x-b.x || a.z-b.z);
+  for (const { x,z,height,strength } of candidates) {
+    const neighbour = sources.find(p => Math.hypot(p.x-x,p.z-z) < 60);
+    if (neighbour) {
+      if (!neighbour.priority) neighbour.w = Math.min(6.4,neighbour.w+.42*strength);
+    } else if (sources.length < limit) {
+      add(x,z,height, (2.35+Math.min(2.6,height/36))*(.7+.3*strength), false);
+    }
   }
   return sources;
 }

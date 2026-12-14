@@ -30,6 +30,17 @@ test('Film stages keep aliases and use identical released layouts, roads, distan
     'maritime/harbor',
     'junctions/render',
     'city-disaster-history',
+    'city-disaster-lod',
+    'city-disaster-sky',
+    'city-smoke',
+    'city-population',
+    'city-walkers',
+    'city-reclamation',
+    'city-patina',
+    'city-wild-plants',
+    'city-shelters',
+    'city-street-damage',
+    'city-surface-damage',
   ])
     assert.ok(fs.existsSync(path.join(assets, 'h3', module + '.js')), module);
   for (const alias of aliases) {

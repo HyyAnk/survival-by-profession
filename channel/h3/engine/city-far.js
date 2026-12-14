@@ -124,8 +124,9 @@ function obb(P) { // the box of the longest edge's axis round the polygon
  * @param {object} o.palette     the City Kit palette (slots + themes per city)
  * @param {object} [o.ringHeight] Height on the rendered landscape triangles
  */
+import { distantDisaster } from "./city-disaster-sky.js";
 import { distantKind } from './city-skyline.js';
-export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, ringHeight, noInk = [], glow = null, lights = true, traffic = true, lodDist = [1200, 4500], tile = 1000 }) {
+export function createFarCity({ data, layout, disaster, regionAt, heightAt, waterAt, toon, palette, ringHeight, noInk = [], glow = null, lights = true, traffic = true, lodDist = [1200, 4500], tile = 1000 }) {
   const meta = data.meta, I = new Int16Array(data.bytes.buffer, data.bytes.byteOffset, data.bytes.byteLength >> 1);
   const [W, D] = layout.size_m;
   const group = new THREE.Group(); group.name = "city:far";
@@ -172,16 +173,22 @@ export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, 
     if (!tiles.has(key)) { const [i, j] = key.split(",").map(Number); tiles.set(key, { key, x0: i * tile, z0: j * tile, lots: [], levels: [null, null, null], shown: -1, y: [Infinity, -Infinity] }); }
     const shell = match(P);
     if (shell) stats.districtLots++;
-    const t = tiles.get(key); t.lots.push({ P, shell, zone, kind, city, hint, seed, c: [cx, cz] }); stats.lots++;
+    const lot = { P, shell, zone, kind, city, hint, seed, c: [cx, cz] };
+    if (disaster?.day) lot.open = !!mixFor(distantKind(layout,lot),zone).open;
+    tiles.get(key).lots.push(lot); stats.lots++;
   }
   stats.tiles = tiles.size;
+  const damage = distantDisaster(tiles,layout,disaster,surf,wet,regionAt);
+  if (damage) Object.assign(stats, { burnedLots: damage.burned, darkLots: damage.dark, smoke: damage.smoke.length });
 
   // ---------- geometry ----------
   function builder() {
+    let outage = false, soot = 0;
+    function beginLot(lot) { outage = lot.outage; soot = lot.scorch ?? 0; }
     const pos = [], nrm = [], cl = [], fb = [], fe = [], cur = [0, 0, 0], NOE = [-1, 0, 0];
     const tri = (a, b, c, n, cc, ea = NOE, eb = NOE, ec = NOE) => { pos.push(...a, ...b, ...c); fe.push(...ea, ...eb, ...ec); for (let k = 0; k < 3; k++) { nrm.push(...n); cl.push(...cc); fb.push(...cur); } };
     /** what the next faces are: the building's ground height, its facade kind (FK), a random number of its own */
-    const set = (base, kind, seed) => { cur[0] = base; cur[1] = kind; cur[2] = seed; };
+    const set = (base, kind, seed) => { cur[0] = base; cur[1] = outage ? -kind : kind; cur[2] = seed; };
     /** a convex face (3–4 points) turned to face `want` (its winding and normal follow, whatever order the points came in) */
     const face = (pts, want, cc, ex = null) => {   // ex: per point (u, length, top) of a wall
       const [a, b, c] = pts, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
@@ -193,6 +200,9 @@ export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, 
     /** a prism over footprint Q from y0 to y1; gable > 0: Q is a quad, the ridge (gable m over y1) along its first edge */
     const prism = (Q, y0, y1, wallHex, roofHex, gable = 0) => {
       const wall = rgb(wallHex), side = shadeHex(wallHex, 0.88), roof = rgb(roofHex), m = Q.length;
+      if (soot) for (const colour of [wall,side,roof]) {
+        for (let k = 0; k < 3; k++) colour[k] *= 1-soot;
+      }
       let cx = 0, cz = 0; for (const p of Q) { cx += p[0]; cz += p[1]; } cx /= m; cz /= m;
       for (let i = 0; i < m; i++) {
         const a = Q[i], b = Q[(i + 1) % m], out = [(a[0] + b[0]) / 2 - cx, 0, (a[1] + b[1]) / 2 - cz];
@@ -231,7 +241,7 @@ export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, 
       m.userData.inkMask = "land"; noInk.push(m);   // ink-free like the land rings
       return m;
     };
-    return { prism, flat, mesh, set, count: () => pos.length / 9 };
+    return { prism, flat, mesh, set, beginLot, count: () => pos.length / 9 };
   }
 
   // a box on the land: base = the lowest ground corner (sunk 0.4 m), top = the highest + h; fk = its facade (FK);
@@ -288,6 +298,7 @@ export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, 
   }
 
   function lotGeometry(G, L, lv, trees) {
+    G.beginLot(L);
     const r = rng(L.seed + 1), mix = mixFor(distantKind(layout,L), L.zone);
     // A mountain observatory occupies a small platform, not the entire sloping reserve.
     const P = L.kind === "@observatory" ? quad(L.c, [1,0], 42, 35) : L.P;
@@ -493,13 +504,14 @@ export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, 
   if (meta.r16) {
     const roads = [];
     for (let o = N16; o < I.length;) { const n = I[o], P = []; for (let k = 0; k < n; k++) P.push([I[o + 3 + 2 * k], I[o + 4 + 2 * k]]); roads.push({ cls: meta.road_cls[I[o + 1]], closed: !!I[o + 2], P }); o += 3 + 2 * n; }
-    farLights = createFarStreets({ roads, groundAt: surf, waterAt, lights, traffic, tile });
+    farLights = createFarStreets({ roads, groundAt: surf, waterAt, lights, traffic, tile, powerAt: damage?.powerAt });
     group.add(farLights.group); noInk.push(farLights.group);
+    stats.poweredLamps = farLights.stats.poweredLamps;
     stats.lamps = farLights.stats.lamps; stats.cars = farLights.stats.cars;
   }
   streets = farLights;
   const setTime = (t) => farLights?.setTime(t), setNight = (k) => { MAT.userData.farNight.value = k; farLights?.setNight(k); };
-  return { group, update, setTime, setNight, lights: farLights, stats, tiles };
+  return { group, update, setTime, setNight, lights: farLights, stats, tiles, smoke: damage?.smoke ?? [] };
 }
 
 function mixHex(a, b, k) { const A = new THREE.Color(a), Bc = new THREE.Color(b); return "#" + A.lerp(Bc, k).getHexString(); }
@@ -526,7 +538,7 @@ float farHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx 
 const FACADE_FRAG = /* glsl */ `
   float farLit = 0.0;
   {
-    float k = floor(vFarK + 0.5), vert = 1.0 - smoothstep(0.3, 0.5, abs(vFarNy));
+    float k = floor(abs(vFarK) + 0.5), vert = 1.0 - smoothstep(0.3, 0.5, abs(vFarNy));
     if (k > 0.5 && vert > 0.5 && vFarH > 0.0) {
       // per kind: column spacing, window width (share), storey height, sill / head (share of the storey), glass strength
       float sp = 3.0, ww = 0.46, fl = 3.2, y0 = 0.32, y1 = 0.76, gs = 0.72, pl = 0.38;
@@ -565,7 +577,8 @@ const FACADE_FRAG = /* glsl */ `
       float occ = step(0.25, fract(vFarS * 7.13 + 0.37));
       float on = step(1.0 - mix(pl, 0.8, shop), farHash(id + vec2(vFarS * 131.0, floor(vFarU / 60.0))));
       float farPch = step(0.55, farHash(floor(c / vec2(3.0, 2.0)) + vFarS * 53.0));
-      farLit = mix(win * on, cover * pl * 0.55 * farPch, fade) * vert * occ;
+      // A negative facade kind retains daylight windows but has no grid supply.
+      farLit = mix(win * on, cover * pl * 0.55 * farPch, fade) * vert * occ * step(0.0, vFarK);
     }
     // ---- reading the blocks apart (owner 2026-12-11: some buildings melted into the scene round them, at night most) ----
     vec3 farMoon = vec3(0.0);   // at night a faint cool light on what faces the sky: roofs, parapets, the lit side

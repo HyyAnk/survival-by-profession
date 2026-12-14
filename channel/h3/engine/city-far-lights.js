@@ -28,10 +28,10 @@ const CAR_COLS = ["#d9dcdf", "#2f3338", "#8b9096", "#f2f2ef", "#7a1f1f", "#1f3b6
 
 const rng = (seed) => { let a = (seed * 2654435761) >>> 0 || 1; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
-export function createFarStreets({ roads, groundAt, waterAt = null, lights = true, traffic = true, tile = 1000, seed = 11 }) {
+export function createFarStreets({ roads, groundAt, waterAt = null, lights = true, powerAt = null, traffic = true, tile = 1000, seed = 11 }) {
   const r = rng(seed);
   const group = new THREE.Group(); group.name = "city:far:lights";
-  const stats = { lamps: 0, cars: 0, roads: roads.length, posts: 0, parked: 0 };
+  const stats = { lamps: 0, poweredLamps: 0, cars: 0, roads: roads.length, posts: 0, parked: 0 };
   const yAt = (x, z) => { const g = groundAt(x, z); const w = waterAt?.(x, z); return w && w.level > g ? w.level + 0.6 : g; };   // a bridge: over the water
   const tkey = (x, z) => `${Math.floor(x / tile)},${Math.floor(z / tile)}`;
   const byTile = new Map(), at = (k) => { let v = byTile.get(k); if (!v) byTile.set(k, (v = { lamps: [], roads: new Set() })); return v; };
@@ -60,6 +60,9 @@ export function createFarStreets({ roads, groundAt, waterAt = null, lights = tru
           const dead = r() < 0.05;                                      // a dead lamp here and there (the post stays)
           const x = q.x - q.dz * off * sd, z = q.z + q.dx * off * sd;
           col.set(hex).multiplyScalar(dead ? 0 : 0.8 + r() * 0.35);
+          // Keep the same posts and random draws across outages.
+          if (lights && !dead && (!powerAt || powerAt(x,z))) stats.poweredLamps++;
+          else col.setRGB(0,0,0);
           at(tkey(x, z)).lamps.push(lamp.length / 8);
           lamp.push(x, yAt(x, z), z, Math.atan2(q.dz * sd, -q.dx * sd), col.r, col.g, col.b, both ? 3.2 : 2.6);
         }

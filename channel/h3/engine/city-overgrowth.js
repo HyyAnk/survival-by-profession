@@ -1,6 +1,17 @@
-// The approved tuft mask already excludes roofs, water and the acting area's clear discs.
-// Vary only the weeds it admits. The local grid is in layout metres, before the scene pivot.
 import { hash32 } from "../../atlas/kit/kit.mjs";
+
+// Calendar exposure continues after D1 damage has saturated. A broken street
+// does not instantly become a mature garden when decay is overridden.
+export function reclamation(d) {
+  if (!d?.aging || d.world !== "W01" || !d.day || d.elapsedHours <= 14*24) return null;
+  const days = d.elapsedHours / 24;
+  const ramp = (start,end) => Math.max(0,Math.min(1,(days-start)/(end-start)));
+  const rust = d.decay * (.35*ramp(14,55)+.4*ramp(55,155)+.25*ramp(155,365));
+  const growth = d.weeds * (.32*ramp(14,60)+.34*ramp(60,165)+.34*ramp(165,365));
+  const vines = d.weeds * (.38*ramp(35,110)+.62*ramp(110,365));
+  if (!(rust || growth)) return null;
+  return { rust, growth, vines };
+}
 
 export function weedField(disaster, city) {
   if (!disaster?.aging || !(disaster.day > 0 && disaster.weeds > 0)) return null;

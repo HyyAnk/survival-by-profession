@@ -7,12 +7,12 @@ const panes = new Set(["glass", "glass_shop", "glass_dark", "screen_off"]);
 
 // Local coordinates survive tile merging. The same burn pattern follows a facade through
 // all three LODs, even when the distant kit model no longer draws individual windows.
-export function burnBatch(lod) {
+export function burnBatch(lod, climbing = false) {
   const batches = new Map();
   function append(slot, mesh, hex, at, c, s, profile, marks) {
     if (!hex || !surfaces.has(slot)) return false;
     const key = marks?.length ?? 0;
-    if (!batches.has(key)) batches.set(key, surfaceBatch(lod));
+    if (!batches.has(key)) batches.set(key, surfaceBatch(lod, climbing));
     batches.get(key).append(slot, mesh, hex, at, c, s, profile, marks);
     return true;
   }
@@ -25,9 +25,9 @@ export function burnBatch(lod) {
   return { append, finish };
 }
 
-function surfaceBatch(lod) {
+function surfaceBatch(lod, climbing) {
   const pos = [], nrm = [], colors = [], data = [];
-  const tint = new THREE.Color(), stamps = [];
+  const tint = new THREE.Color(), stamps = [], feet = climbing ? [] : null;
   function append(slot, mesh, hex, at, c, s, profile, marks) {
     if (marks) stamps.push(marks);
     const { width, depth, height, seed, active, severe } = profile;
@@ -44,6 +44,8 @@ function surfaceBatch(lod) {
       const u = side ? z/depth : x/width;
       const shift = side ? (nx > 0 ? .38 : .71) : (nz > 0 ? 0 : .19);
       const flags = (lod === 2 ? 16 : 0) + (active ? 8 : 0) + (severe ? 4 : 0) + (roof ? 2 : pane ? 1 : 0);
+      // Negative for active fires, above climbing height for roof surfaces.
+      feet?.push(active ? -1 : roof ? 16 : y);
       data.push(u, roof ? .5+z/depth : y/height, offset+shift, flags);
     }
   }
@@ -53,6 +55,7 @@ function surfaceBatch(lod) {
     for (const [name, array, size] of [["position",pos,3],["normal",nrm,3],["color",colors,3],["burnData",data,4]]) {
       geo.setAttribute(name,new THREE.Float32BufferAttribute(array,size));
     }
+    if (feet) geo.setAttribute("patinaHeight",new THREE.Float32BufferAttribute(feet,1));
     if (stamps.length) attachTraces(geo, stamps);
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo,material);

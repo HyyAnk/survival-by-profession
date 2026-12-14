@@ -46,7 +46,7 @@ export function generateDisasterPlacements(options) {
   const stats = { replacedCars: 0, burntTrees: 0, checkpoints: 0, pileups: 0, vehicles: 0, debris: 0, remains: 0 };
   if (!disaster || disaster.day <= 0) return { skipIdx, items, stats };
 
-  Object.assign(stats, { junctions: 0, evacuations: 0, queued: 0, assembly: 0 });
+  Object.assign(stats, { junctions: 0, evacuations: 0, queued: 0, assembly: 0, fallenLamps: 0, burstHydrants: 0, damagedFurniture: 0, lootedShops: 0 });
   const { events, parking } = planDisasterSites(options);
   const regionAt = options.regionAt ?? createRegions(options.layout, disaster);
   // A parked car either departs or becomes a wreck. Keep its original mesh until
@@ -56,6 +56,8 @@ export function generateDisasterPlacements(options) {
     if (!replacements.has(idx) && !overlaps(clear, pl.at, 1) && disaster.elapsedHours >= departureHour(pl.at, regionAt(pl.at))) skipIdx.add(idx);
   }
   for (const event of events) {
+    const source = event.kind === "fixture" ? event.replaces : event.building;
+    if (source != null && options.isOmittedPlace?.(options.layout.place[source], source)) continue;
     const region = regionAt(event.at);
     const start = incidentHour(event, region, disaster);
     if (start > disaster.elapsedHours || masked(event, clear)) continue;
@@ -78,6 +80,13 @@ export function generateDisasterPlacements(options) {
     }
     if (before === items.length) continue;
     if (event.replaces != null) skipIdx.add(event.replaces);
+    if (event.kind === "fixture") {
+      const piece = items[before].p.piece;
+      if (piece === "fallen_pole") stats.fallenLamps++;
+      else if (piece === "broken_hydrant") stats.burstHydrants++;
+      else stats.damagedFurniture++;
+    }
+    if (event.shop && damage >= 1 && items.slice(before).some(p => ["glass_spill","looted_shelf","cart_tipped"].includes(p.p.piece))) stats.lootedShops++;
     if (event.kind === "tree") stats.burntTrees++;
     if (event.kind === "parked") stats.replacedCars++;
     if (event.kind === "checkpoint") stats.checkpoints++;

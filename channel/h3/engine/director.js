@@ -4,6 +4,7 @@ import { movingChairs } from "./desk-contact.js";
 import * as THREE from "../vendor/three.module.js";
 import { loadTextureMap, makeToonGradient, makeScorchShieldTexture } from "./materials.js";
 import { createH3Renderer, createOutlineComposer } from "./renderer.js";
+import { crowdInstUnregister } from "./crowd-registry.js";
 import { presentAt } from "./actor-presence.js";
 import { createWorldColliders, separateActorCapsules, enforceFigureColliders } from "./colliders.js";
 import {
@@ -363,7 +364,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     city.group.position.set(-ox, -cityStageY, -oz);
     cityPivot.add(city.group);
     scene.add(cityPivot);
+    cityPivot.updateMatrixWorld(true);   // layout-space culling needs the shot yaw on the first frame
     city.prepare();
+    await city.preparePopulation({ inkMat, scorchShieldTex, reserveStage: !!(castEntries.length || sceneSpec.crowds?.length) });
     if (!world.fog) applyCityAtmosphere(scene, camera, { sky: world.city.sky ?? world.background ?? "#cfe2ec", near: world.city.fog?.near ?? 330, far: world.city.fog?.far ?? 1450 });
     else { camera.far = Math.max(camera.far, (world.fog.far ?? 36) * 1.1); camera.updateProjectionMatrix(); }
     // vehicles stand on the city ground too (motion-vehicle.js vehicleGroundSeat): a hidden `_ground` on each spec, set before
@@ -1479,6 +1482,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     renderAt,
     dispose() {
       surfaces?.dispose();
+      scene.traverse(crowdInstUnregister);   // release ambient and authored instances from the shared override passes
       lookCtrl.dispose();
       composer.dispose();
       heroFx?.dispose();

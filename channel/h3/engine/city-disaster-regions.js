@@ -35,17 +35,22 @@ export function createRegions(layout, disaster) {
       const d = (lot.x - cx) ** 2 + (lot.z - cz) ** 2;
       if (d < best) { best = d; zone = lot.zone ?? "mixed"; }
     }
-    const key = [disaster.world, layout.city, disaster.seed, id].join(":");
-    const [delay, speed] = profiles.get(zone) ?? [2, .9];
-    const onset = delay + random("delay:" + key) * 1.5;
-    const hours = Math.max(0, (disaster.elapsedHours - onset) * speed);
-    const outage = Math.min(72, onset + (6 + 40 * random("grid:" + key)) / speed);
-    const region = { id, zone, hours, onset, speed, disruption: disruptionAt(hours),
-      damage: damageAt(hours), outage, powered: disaster.regionalPower
-        ? disaster.elapsedHours < outage : disaster.blackout !== true };
+    const region = regionSample(disaster, layout.city, id, zone);
     cache.set(id, region);
     return region;
   };
+}
+
+// Distant lots already have a zone. They share this clock without a nearest-lot scan.
+export function regionSample(disaster, city, id, zone) {
+  const key = [disaster.world, city, disaster.seed, id].join(":");
+  const [delay, speed] = profiles.get(zone) ?? [2, .9];
+  const onset = delay + random("delay:" + key) * 1.5;
+  const hours = Math.max(0, (disaster.elapsedHours - onset) * speed);
+  const outage = Math.min(72, onset + (6 + 40 * random("grid:" + key)) / speed);
+  return { id, zone, hours, onset, speed, disruption: disruptionAt(hours),
+    damage: damageAt(hours), outage, powered: disaster.regionalPower
+      ? disaster.elapsedHours < outage : disaster.blackout !== true };
 }
 
 // Activation is independent of the order in which episodes are rendered.
@@ -63,7 +68,8 @@ export function incidentHour(event, region, disaster) {
     case "checkpoint": start = 4 + disruptionHour(.08 + .78 * roll); break;
     case "tree": start = damageHour(.08 + .88 * roll); break;
     case "infra": start = damageHour(.025 + .85 * roll); break;
-    case "storefront": start = damageHour(.04 + .87 * roll); break;
+    case "fixture": start = event.nearby ? .8 + 10*roll : damageHour(.02 + .78*roll); break;
+    case "storefront": start = event.nearby ? 1.5 + 9*roll : disruptionHour(.025 + .79*roll); break;
     default: start = disruptionHour(.04 + .91 * roll);
   }
   if (!disaster.manualDecay) start = Math.max(start, damageHour(event.minDecay ?? 0));

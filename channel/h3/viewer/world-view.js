@@ -74,6 +74,7 @@ const disaster = junctionMode || day || q.get("blackout") === "1" ? {
 const city = createCity({ layout, disaster, ...(layout.junction ? { lodDist: [125, 390] } : {}), aerial, traffic: aerial && q.get("traffic") !== "0", kit, toonGrad, noInk, look: state.look, farCity: farFile, massGlow: true, terrainShade: !!layout.terrain && q.get("tshade") !== "0", terrainFile: shadeFile, landTrees: q.get("ltrees") !== "0", landRocks: q.get("lrocks") !== "0", waterReflect: q.get("wrefl") !== "0" });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
 scene.add(city.group);
 city.prepare();
+await city.preparePopulation();
 const ambient = createCityFx({ scene, city, noInk });
 const loadMs = Math.round(performance.now() - t0);
 const [W, D] = layout.size_m;

@@ -1,3 +1,4 @@
+import { streetDamage } from "./city-street-damage.js";
 import { junctionIncidents } from "./city-evacuation.js";
 import { createSiteWriter, threshold } from "./city-disaster-catalog.js";
 
@@ -17,7 +18,7 @@ export function planDisasterSites({ layout, streets, waterAt = () => null, onDec
   const { rnd } = writer;
 
   // Build candidates in layout coordinates, independent of the episode stage.
-  const carCandidates = [], treeCandidates = [], bldCandidates = [];
+  const carCandidates = [], treeCandidates = [];
   layout.place.forEach((pl, idx) => {
     if (pl.m === "street_kit" && pl.p?.piece === "car" && density.traffic > 0) {
       if (rnd() < 0.90 * density.traffic) {
@@ -26,13 +27,10 @@ export function planDisasterSites({ layout, streets, waterAt = () => null, onDec
     } else if (pl.m === "street_kit" && pl.p?.piece === "tree" && density.debris > 0) {
       const minDecay = threshold(rnd(), density.debris, 0.14, 0.16);
       if (minDecay <= 1) treeCandidates.push({ pl, idx, minDecay });
-    } else if (!pl.prop && !pl.bridge) {
-      bldCandidates.push({ pl, idx });
     }
   });
   carCandidates.sort((a, b) => dist2Origin(a.pl.at) - dist2Origin(b.pl.at));
   treeCandidates.sort((a, b) => dist2Origin(a.pl.at) - dist2Origin(b.pl.at));
-  bldCandidates.sort((a, b) => dist2Origin(a.pl.at) - dist2Origin(b.pl.at));
 
   const junctions = [...(streets?.junctions || [])].sort((a, b) => dist2Origin(a.p) - dist2Origin(b.p));
   const nearJunction = (x, z) => junctions.some(({ p }) => Math.hypot(x - p[0], z - p[1]) < 19);
@@ -40,8 +38,8 @@ export function planDisasterSites({ layout, streets, waterAt = () => null, onDec
   checkpoints(writer, junctions, density, inWater);
   roadIncidents(writer, roadSegments(layout.roads), density, inWater, nearJunction, junctionVehicles);
   replacements(writer, carCandidates, treeCandidates);
-  storefronts(writer, bldCandidates, density, inWater, streets);
-  infrastructure(writer, layout.roads, density, inWater, nearJunction, streets);
+  const mapped = streetDamage(writer, layout, disaster);
+  if (!mapped) infrastructure(writer, layout.roads, density, inWater, nearJunction, streets);
   storySites(writer, disaster.hotspots, ox, oz);
   return { events: writer.events, parking: carCandidates };
 }
@@ -167,47 +165,6 @@ function replacements({ rnd, pick, begin, pickCivicVehicle, addVeh, addProp }, c
     if (burntTrees >= 220) break;
     begin("tree", pl.at, { replaces: idx, minDecay });
     if (addProp("apocalypse_infra", "burnt_tree", pl.at[0], pl.at[1], pl.rot)) burntTrees++;
-  }
-}
-
-function storefronts({ rnd, begin, addProp, addBody }, bldCandidates, density, inWater, streets) {
-  let shopClutter = 0;
-  for (const { pl, idx } of bldCandidates) {
-    if (shopClutter >= 550) break;
-    const isShop = pl.m === "shopfront_walkup" || pl.m === "big_box_store" || pl.m === "gas_station";
-    const isBld = isShop || pl.m === "office_midrise" || pl.m === "rowhouse" || pl.m === "detached_house";
-    if (!isBld) continue;
-
-    const bd = pl.p?.d ?? 12, bw = pl.p?.w ?? 10;
-    begin("storefront", pl.at, { building: idx });
-    const [fx, fz] = rotXZ((rnd() - 0.5) * bw * 0.55, bd / 2 + 1.5, pl.rot);
-    const wx = pl.at[0] + fx, wz = pl.at[1] + fz;
-    if (inWater(wx, wz) || streets?.inRoad?.(wx, wz)) continue;
-
-    if (isShop && rnd() < 0.62 * density.debris) {
-      if (addProp("apocalypse_debris", "glass_spill", wx, wz, pl.rot, { minDamage: 1 })) shopClutter++;
-    }
-    if (isShop && rnd() < 0.42 * density.debris) {
-      const [sx, sz] = rotXZ((rnd() - 0.5) * bw * 0.5, bd / 2 + 2.3, pl.rot);
-      if (!streets?.inRoad?.(pl.at[0] + sx, pl.at[1] + sz)) {
-        if (addProp(rnd() < 0.5 ? "apocalypse_infra" : "apocalypse_debris", rnd() < 0.5 ? "looted_shelf" : "cart_tipped", pl.at[0] + sx, pl.at[1] + sz, pl.rot + (rnd() - 0.5) * 50, { solid: true, rad: 0.9 })) shopClutter++;
-      }
-    }
-    if (rnd() < 0.7 * density.debris) {
-      const [rx, rz] = rotXZ((rnd() - 0.5) * bw * 0.4, bd / 2 + 1.8, pl.rot);
-      if (addProp("apocalypse_debris", "rubble_mound", pl.at[0] + rx, pl.at[1] + rz, rnd() * 360, { solid: true, rad: 1.25, minDamage: 3 })) shopClutter++;
-    }
-    const minDecay = threshold(rnd(), density.debris, 0.28, 0.25);
-    if (minDecay <= 1) {
-      const [tx, tz] = rotXZ((rnd() - 0.5) * bw * 0.6, bd / 2 + 2.5, pl.rot);
-      if (!streets?.inRoad?.(pl.at[0] + tx, pl.at[1] + tz)) {
-        if (addProp("apocalypse_debris", rnd() < 0.45 ? "trash_pile" : "paper_scatter", pl.at[0] + tx, pl.at[1] + tz, rnd() * 360, { minDecay })) shopClutter++;
-      }
-    }
-    if (rnd() < 0.14 * density.bodies) {
-      const [bx, bz] = rotXZ((rnd() - 0.5) * bw * 0.5, bd / 2 + 0.95, pl.rot);
-      addBody(pl.at[0] + bx, pl.at[1] + bz, pl.rot, "wall_sit", 1);
-    }
   }
 }
 

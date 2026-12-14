@@ -236,7 +236,7 @@
     "world-blocks": {"repo":"video","path":"docs/world-blocks.md","component":"world.atlas","status":"reference"},
     "world-card": {"repo":"room","path":"rules/drive/World_Card_W01.md","component":"room.story","status":"active"},
     "world-current": {"repo":"video","path":"docs/world-current.md","component":"world.release","status":"active","note":"Lệnh xuất bản thay đổi cả thế giới. Kiểm tra đúng checkout chung."},
-    "world-disaster": {"repo":"video","path":"docs/world-disaster.md","component":"h3.city","status":"proposal","note":"Bản thiết kế. Xác minh từng tính năng trong mã và kiểm thử."},
+    "world-disaster": {"repo":"video","path":"docs/world-disaster.md","component":"h3.city","status":"reference","note":"Các mục V2 ghi nhận hành vi đã triển khai. Phần V1 lưu thiết kế ban đầu.","sections":{"V2 D1":"active","V2 D2":"active","V2 D3":"active","V2 D4":"active","V2 D5":"active","V2 D6":"active","V2 D7":"active","V2 D8":"active","V2 D9":"active"}},
     "world-ground": {"repo":"video","path":"docs/world-ground.md","component":"world.atlas","status":"reference"},
     "world-loader": {"repo":"video","path":"docs/world-loader.md","component":"h3.city","status":"reference"},
     "world-maritime": {"repo":"video","path":"docs/world-maritime.md","component":"world.release","status":"reference"},

@@ -24,12 +24,16 @@ import { createFarCity } from "./city-far.js";
 import { createLayoutLamps, isWindowWall } from "./city-layout-lights.js";
 import { createPaint, createTufts } from "./city-paint.js";
 import { resolveDisaster, generateDisasterPlacements } from "./city-disaster.js";
+import { StreetDetail, streetDetail, tileColors } from "./city-disaster-lod.js";
+import { districtHaze } from "./city-disaster-sky.js";
+import { patchSurfaceDamage } from "./city-surface-damage.js";
 import { createRegions } from "./city-disaster-regions.js";
 import { structureHistory, buildingSeed, smokeSources } from "./city-disaster-buildings.js";
 import { collapseStoreys } from "./city-collapse.js";
 import { burnBatch, patchFireSkin } from "./city-fire-skin.js";
 import { patchWeathering, weatheringSlot } from "./city-weathering.js";
-import { weedField } from "./city-overgrowth.js";
+import { exposedMetal, patchPatina } from "./city-patina.js";
+import { reclamation, weedField } from "./city-overgrowth.js";
 import { tracePolicy } from "./city-trace-state.js";
 import { traceMaterials } from "./city-trace-material.js";
 import { facadeTraces, attachTraces, shardSites } from "./city-trace-facade.js";
@@ -83,6 +87,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
   const origin = stage?.at || [0, 0];
   const traces = tracePolicy(D, CITY, origin);
   const traceMats = traces ? traceMaterials(D.seed) : null;
+  const recovery = reclamation(D);
   const weathering = D?.aging && D.day > 0 && (D.decay > 0 || D.weeds > 0);
   const blackout = D?.blackout === true;
   const regionAt = D?.day ? createRegions(layout, D) : null;
@@ -94,7 +99,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
   const glow = new Map();   // material key (hex) -> "glass" | "glass_shop" | "lamp_glow": windows and lamps sky.js lights at night
   // look "painted" (opt-in look test 2026-12-10, city-paint.js): grass / soil / paving / tree crowns get painterly shaders,
   // keyed "<hex>~p:<kind>" — every other colour stays the flat toon material
-  const paint = look === "painted" ? createPaint({ toonGrad, decay: D?.decay ?? 0 }) : null;
+  const paint = look === "painted" ? createPaint({ toonGrad, decay: D?.decay ?? 0, growth: recovery?.growth }) : null;
   let shade = null;   // terrain-shade.js (opt-in `terrainShade`): every city material takes the land's shadows + hollows
   const toon = (hex, vc = false, lot = false) => {
     const k = hex + (vc ? ":vc" : "") + (lot && layout.streetFinish ? ":lot" : "");
@@ -106,6 +111,10 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
       if (hex.endsWith("~fire")) patchFireSkin(mats.get(k), fireTime);
       if (hex.includes("~pane") || hex.includes("~deck")) patchArchitecture(mats.get(k), hex.includes("~deck"));
       if (hex.endsWith("~weather")) patchWeathering(mats.get(k), D, CITY);
+      if (hex.endsWith("~rust")) patchPatina(mats.get(k), "rust", recovery.rust, D, CITY);
+      if (recovery?.vines && (hex.endsWith("~weather") || hex.endsWith("~fire"))) {
+        patchPatina(mats.get(k), hex.endsWith("~fire") ? "ruin" : "ivy", recovery.vines, D, CITY);
+      }
       const layers = hex.match(/~trace(\d+)/);
       if (layers) traceMats.facade(mats.get(k), Number(layers[1]));
       shade?.patch(mats.get(k));
@@ -135,7 +144,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
   const { heightAt, surfaceAt } = G;
   // the far city (city-far.js, owner 2026-12-10): every atlas lot round the layout, out to the horizon, as plain massing —
   // a high camera sees whole cities instead of the layout's island on grey land. farCity = the baked file { meta, bytes }.
-  const far = farCity?.meta && horizon !== null && layout.terrain ? createFarCity({ data: farCity, layout, heightAt, waterAt: G.waterAt, toon, palette, ringHeight: G.ringHeight, noInk, glow, lights: farGlow && !blackout, traffic: farTraffic && !blackout && (!D?.day || (D.elapsedHours < 12 && D.density.traffic > 0)) }) : null;
+  const far = farCity?.meta && horizon !== null && layout.terrain ? createFarCity({ data: farCity, layout, disaster: D, regionAt, heightAt, waterAt: G.waterAt, toon, palette, ringHeight: G.ringHeight, noInk, glow, lights: farGlow && !blackout, traffic: farTraffic && !blackout && (!D?.day || (D.elapsedHours < 12 && D.density.traffic > 0)) }) : null;
   if (far) { group.add(far.group); stats.far = far.stats; }
   const baseY = new Map();   // placement idx -> the height its base stands at (the lowest corner: never floats)
   // a corner standing over the water (a lot the planner's smoother coast let poke past a quay) never pulls a base down
@@ -170,20 +179,30 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
     for (let x = Math.min(...xs) + 0.5; x < Math.max(...xs); x += 1) for (let z = Math.min(...zs) + 0.5; z < Math.max(...zs); z += 1) if (inPolyXZ(x, z, P)) { n++; if (ST.inRoad(x, z)) hit++; }
     return hit >= 3 || (n > 0 && hit / n > 0.03);
   };
+  const omitPlaces = new Set(omit?.places || []);
+  const omitMass = new Set(omit?.mass || []);
+  const omitLots = new Set(omit?.lots || []);
+  const omitNear = omit?.near || [];
+  const isOmittedPlace = (pl, idx) => {
+    if (pl.submerged || pl.obsoleteFrontage) return true;
+    if (pl.bridge) return false;
+    if (pl.noParking || omitPlaces.has(idx)) return true;
+    if ((!pl.prop || omit?.siteProps) && pl.lot && omitLots.has(pl.lot)) return true;
+    if (!pl.prop && omitNear.some(([x, z, r]) => Math.hypot(pl.at[0] - x, pl.at[1] - z) < r)) return true;
+    return false;
+  };
   const { levels: buildingDamage, fires } = structureHistory(layout, D, regionAt, origin);
   const dis = D ? generateDisasterPlacements({
     layout, streets: ST, waterAt: G.waterAt,
     onDeck: G.bridgeKit?.walkAt ? (x, z) => !!G.bridgeKit.walkAt(x, z) : () => false,
-    disaster: D, clear, origin, buildingDamage, regionAt,
+    disaster: D, clear, origin, buildingDamage, regionAt, isOmittedPlace,
   }) : { skipIdx: new Set(), items: [], stats: null };
   if (dis.stats) {
     const buildings = [0, 0, 0];
     for (const level of buildingDamage.values()) buildings[level - 1]++;
-    const lamps = layout.place.filter(pl => pl.m === "street_kit" && pl.p?.piece === "lamp");
-    const poweredLamps = blackout ? 0 : powerAt ? lamps.filter(pl => powerAt(pl.at)).length
-      : D.blackout === "partial" ? 0 : lamps.length;
+    const totalLamps = layout.place.filter(pl => pl.m === "street_kit" && pl.p?.piece === "lamp").length;
     const activeFires = [...fires.values()].filter(f => f.active).length;
-    stats.disaster = { ...dis.stats, buildings, fireReached: fires.size, activeFires, poweredLamps, totalLamps: lamps.length };
+    stats.disaster = { ...dis.stats, buildings, fireReached: fires.size, activeFires, poweredLamps: 0, totalLamps };
   }
   const disasterFx = { burns: [], poles: [], beacons: [] };
   if (D && D.day > 0) {
@@ -192,7 +211,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
     const poleCands = [], beaconCands = [];
     for (const pl of dis.items) {
       const d = d2Ox(pl.at[0], pl.at[1]);
-      if (pl.m === "apocalypse_infra" && pl.p?.piece === "fallen_pole" && d <= 220) {
+      if (pl.m === "apocalypse_infra" && pl.p?.piece === "fallen_pole" && d <= 220 && !blackout && (!powerAt || powerAt(pl.at))) {
         const th = ((pl.rot || 0) * Math.PI) / 180, cp = Math.cos(th), sp = Math.sin(th);
         const wx = 0.16 * cp + 1.45 * sp, wz = -0.16 * sp + 1.45 * cp;
         const yP = surfaceAt(pl.at[0] + wx, pl.at[1] + wz);
@@ -211,19 +230,14 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
     disasterFx.poles = poleCands.slice(0, 8);
     disasterFx.beacons = beaconCands.slice(0, 5);
   }
-  const omitPlaces = new Set(omit?.places || []);
-  const omitMass = new Set(omit?.mass || []);
-  const omitLots = new Set(omit?.lots || []);
-  const omitNear = omit?.near || [];
-  const isOmittedPlace = (pl, idx) => {
-    if (pl.submerged || pl.obsoleteFrontage) return true;
-    if (pl.bridge) return false;
-    if (pl.noParking || omitPlaces.has(idx)) return true;
-    if ((!pl.prop || omit?.siteProps) && pl.lot && omitLots.has(pl.lot)) return true;
-    if (!pl.prop && omitNear.some(([x, z, r]) => Math.hypot(pl.at[0] - x, pl.at[1] - z) < r)) return true;
-    return false;
-  };
-  if (D?.day) disasterFx.burns = smokeSources(layout, D, fires, origin, surfaceAt, isOmittedPlace);
+  if (D?.day) {
+    const local = smokeSources(layout, D, fires, origin, surfaceAt, isOmittedPlace, 24);
+    disasterFx.burns = local.concat(far?.smoke ?? []);
+    disasterFx.haze = districtHaze(layout, fires, surfaceAt, isOmittedPlace);
+    stats.disaster.hazeDistricts = disasterFx.haze.length;
+    stats.disaster.smokeSites = local.length;
+    stats.disaster.distantSmokeSites = far?.smoke.length ?? 0;
+  }
   const isOmittedMass = (ms, idx) => {
     if (omitMass.has(idx)) return true;
     if (ms.lot && omitLots.has(ms.lot)) return true;
@@ -248,6 +262,8 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
     if (isOmittedPlace(pl, idx)) { stats.omitted = (stats.omitted || 0) + 1; return; }
     if (cleared(pl)) { stats.cleared = (stats.cleared || 0) + 1; return; }
     if (pl.prop && ST && pl.p?.piece !== "car" && [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([dx, dz]) => ST.inRoad(pl.at[0] + dx, pl.at[1] + dz))) { off.props++; return; }   // on it, or within 0.6 m
+    if (dis.stats && pl.m === "street_kit" && pl.p?.piece === "lamp" && !blackout &&
+        (powerAt ? powerAt(pl.at) : D.blackout !== "partial")) stats.disaster.poweredLamps++;
     getTile(tileOf(pl.at[0], pl.at[1])).items.push({ ...pl, idx });
   });
   for (const pl of dis.items) {
@@ -271,6 +287,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
     for (const poly of polys) { const c = centroid(poly); getTile(tileOf(c[0], c[1])).mass.push({ ...ms, poly, idx }); }
   });
   const street = layout.streetFinish ? createStreetLighting(layout.streetFinish, ground, tiles, buildingDamage, D?.blackout, powerAt) : null;
+  patchSurfaceDamage(ground, D, dis.items, clear, layout.size_m);
   const lamps = nightFacades && (powerAt || D?.blackout !== "partial") && LIB.street_kit ? createLayoutLamps(tiles, surfaceAt, powerAt) : null;
   if (lamps) { group.add(lamps.group); noInk.push(lamps.group); }
   const offRoad = new Map();   // placement idx -> its footprint is on a carriageway (decided once, at the first LOD built)
@@ -305,22 +322,33 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
   const rotXZ = (x, z, c, s) => [x * c + z * s, -x * s + z * c];   // three.js rotation about +Y
 
   const treeSize = new Map();   // tree placement idx → { y0, bbox } (model frame), recorded as its tile is built
+  const batchDisaster = D?.world === "W01" && D.day > 0;
+  const details = new WeakMap();
   const stream = createTileStream(buildSteps, noInk);
   const buildLevel = stream.ensure;
   let protectedLevels = new Set();
   function* buildSteps(t, lod) {
-    const burned = burnBatch(lod);
-    const buf = new Map(); // hex → { pos: [], nrm: [], loc? }
-    const push = (hex, pos, nrm, pl, c, s, loc = false, stamps = null) => {
-      if (!buf.has(hex)) buf.set(hex, { pos: [], nrm: [], loc: loc ? [] : null, height: /~weather$|~windows|~mass|~street:/.test(hex) ? [] : null });
-      const B = buf.get(hex), lu = pl.at[0] * c - pl.at[1] * s, lv = pl.at[0] * s + pl.at[1] * c;   // painted: the model's axes, one grid across placements that share a rotation
+    const burned = burnBatch(lod, !!recovery?.vines);
+    const buf = new Map(); // material and visibility group → geometry streams
+    const push = (hex, pos, nrm, pl, c, s, loc = false, stamps = null, tint = null) => {
+      const key = pl.detail ? "detail:" + hex : hex;
+      if (!buf.has(key)) buf.set(key, { hex, detail: pl.detail, pos: [], nrm: [], loc: loc ? [] : null, height: /~rust$|~weather$|~windows|~mass|~street:/.test(hex) ? [] : null });
+      const B = buf.get(key), lu = pl.at[0] * c - pl.at[1] * s, lv = pl.at[0] * s + pl.at[1] * c;   // painted: the model's axes, one grid across placements that share a rotation
+      if (tint) B.colors ??= [];
       if (stamps) (B.stamps ??= []).push(stamps);
       for (let i = 0; i < pos.length; i += 3) {
         const [x, z] = rotXZ(pos[i], pos[i + 2], c, s); B.pos.push(x + pl.at[0], pos[i + 1] + (pl.y || 0) + (pl.tilt ? pos[i] * pl.tilt[0] + pos[i + 2] * pl.tilt[1] : 0), z + pl.at[1]);
         const [nx, nz] = rotXZ(nrm[i], nrm[i + 2], c, s); B.nrm.push(nx, nrm[i + 1], nz);
+        if (tint) B.colors.push(tint.r,tint.g,tint.b);
         if (B.height) B.height.push(pos[i + 1]);   // model metres above the foot, before terrain placement
         if (B.loc) { if (loc.length) B.loc.push(loc[(i / 3) * 2], loc[(i / 3) * 2 + 1]); else B.loc.push(pos[i] + lu, pos[i + 2] + lv); }
       }
+      return B;
+    };
+    const solid = (color, surface, pos, nrm, at, c, s) => {
+      if (!batchDisaster) return push(color + surface, pos, nrm, at, c, s);
+      const batch = push("#ffffff~solid" + surface, pos, nrm, at, c, s);
+      (batch.runs ??= []).push({ hex: color, end: batch.pos.length });
     };
     const lg = new THREE.Group(); lg.name = `lod${lod}`;
     let tris = 0;
@@ -348,7 +376,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
         }
       }
       if (placeOnRoad(pl, r, c, s)) continue;
-      const y0 = footY(pl, r), at = { at: pl.at, y: y0, tilt: null };
+      const y0 = footY(pl, r), at = { at: pl.at, y: y0, tilt: null, detail: batchDisaster && streetDetail(pl) };
       if (pl.prop && pl.p?.piece === "tree" && r.bbox && !(treeSize.get(pl.idx)?.lod <= lod)) treeSize.set(pl.idx, { y0, bbox: r.bbox, lod, c, s });   // treesNear(): its real crown (the nearest level seen)
       const isCar = (pl.m === "street_kit" && pl.p?.piece === "car") || (DISASTER_VEHICLES.has(pl.m) && pl.p?.state !== "overturned");
       if (isCar && r.bbox) Object.assign(at, carSeat(pl, r.bbox, c, s));   // all four wheels on the ground (half on a kerb: the car leans)
@@ -372,6 +400,10 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
         !slots.glass && !slots.glass_shop && mod.meta.group !== "prop";
       for (const [slot, { pos, nrm }] of Object.entries(slots)) {
         if (slot.includes("~street:")) { push(powerKey ? slot.replace("~street:", "~off~street:") : slot, pos, nrm, at, c, s); continue; }
+        if (recovery?.rust && col[slot] && exposedMetal(pl,slot)) {
+          push("#ffffff~rust",pos,nrm,at,c,s,false,null,new THREE.Color(col[slot]));
+          continue;
+        }
         if (fire && burned.append(slot, slots[slot], col[slot], at, c, s, fire, face?.get(slot))) continue;
         if (bare && col[slot] && isWindowWall(slot, pl.m)) {
           const key = col[slot] + "~windows" + (weathering && weatheringSlot(slot) ? "~weather" : "");
@@ -396,11 +428,13 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
         }
         const pk = paint && col[slot] ? paint.kindOf(slot) : null;
         if (pk) push(`${col[slot]}~p:${pk}`, pos, nrm, at, c, s, pk === "pave" || pk === "soil");
-        else if (weathering && !pl.prop && !pl.bridge && !pl.disaster && col[slot] && weatheringSlot(slot)) push(`${col[slot]}~weather`, pos, nrm, at, c, s);
+        else if (weathering && !pl.prop && !pl.bridge && !pl.disaster && col[slot] && weatheringSlot(slot)) solid(col[slot], "~weather", pos, nrm, at, c, s);
+        else if (slot === "water" && pl.p?.piece === "broken_hydrant") push("#54666b", pos, nrm, at, c, s);
         else if (dark && slot === "lamp_glow") push("#3e4347", pos, nrm, at, c, s);
         else if (dark && slot === "tail") push("#5e2620", pos, nrm, at, c, s);
         else if (slot === "glass_clear") push(`${col[slot] || "#cfe3ea"}~clear`, pos, nrm, at, c, s);
-        else push((col[slot] || "#ff00ff") + (GLOW_SLOTS.has(slot) ? powerKey : ""), pos, nrm, at, c, s);
+        else if (GLOW_SLOTS.has(slot)) push((col[slot] || "#ff00ff") + powerKey, pos, nrm, at, c, s);
+        else solid(col[slot] || "#ff00ff", "", pos, nrm, at, c, s);
         if (!dark && GLOW_SLOTS.has(slot) && col[slot] && (powerAt || D?.blackout !== "partial" || slot !== "lamp_glow")) glow.set(col[slot], slot);   // sky.js lights these at night
       }
       tris += r.tris || 0;
@@ -430,21 +464,28 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
     }
     burned.finish(lg, toon);
     for (const ms of t.mass) tris += massing(ms, lod, push);
-    for (const [hex, { pos, nrm, loc, height, stamps }] of buf) {
+    for (const { hex, detail, pos, nrm, loc, height, stamps, colors, runs } of buf.values()) {
       const geo = new THREE.BufferGeometry();
       const P = new Float32Array(pos);
       if (paint && lod < 2 && /~p:leaf/.test(hex)) paint.crownDisplace(P);   // painted crowns: lumpy, broken edges
       geo.setAttribute("position", new THREE.BufferAttribute(P, 3));
       if (loc) geo.setAttribute(/~p:card/.test(hex) ? "uv" : "paintLoc", new THREE.Float32BufferAttribute(loc, 2));
+      if (runs) geo.setAttribute("color", tileColors(P.length, runs));
+      if (colors) geo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
       if (height) {
         const attr = new THREE.Float32BufferAttribute(height, 1);
+        if (colors) geo.setAttribute("patinaHeight",attr);
         if (hex.endsWith("~weather")) geo.setAttribute("weatherHeight", attr);
         if (hex.includes("~windows") || hex.endsWith("~mass") || hex.includes("~street:")) geo.setAttribute("facadeHeight", attr);
       }
       if (stamps) attachTraces(geo, stamps);
       geo.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
       geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, toon(hex)); m.castShadow = lod < 2; m.receiveShadow = true; lg.add(m);
+      const m = new THREE.Mesh(geo, toon(hex, !!(colors || runs))); m.castShadow = lod < 2; m.receiveShadow = true;
+      if (detail) {
+        if (!details.has(lg)) { const group = new StreetDetail(); lg.add(group); details.set(lg, group); }
+        details.get(lg).include(m);
+      } else lg.add(m);
       if (paint && /~p:(card|core)/.test(hex)) {   // painted crowns take no ink (like the reference) but still hide what lies behind from it
         m.userData.inkMask = "veil"; noInk.push(m);
         if (/~p:card/.test(hex)) m.customDepthMaterial = paint.cardDepth();
@@ -600,12 +641,28 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
     const d = Math.hypot(dx, dz, Math.max(0, camPos.y - 40) * 0.6);
     return districtLevel(d / scale, lodDist, interactive ? t.shown : -1);
   }
+  // Prepare after the far tiles have supplied their complete set of colliders.
+  let population, loadingPopulation;
+  function preparePopulation({ reserveStage = false, ...materials } = {}) {
+    if (!D?.day || D.world !== "W01" || !stats.disaster || !(D.density.zombies || D.density.shelters || recovery?.growth)) return;
+    return loadingPopulation ??= import("./city-walkers.js").then(async ({ createCityPopulation }) => {
+      population = await createCityPopulation({
+        layout, disaster:D, regionAt, items:dis.items, tiles, colliders, streets:ST, surfaceAt, waterAt:G.waterAt,
+        clear: reserveStage ? [...clear, [...origin, 12]] : clear,
+        group, ground, toonGrad, ...materials, buildingDamage, baseY, LIB, fireTime, recovery, paving, noInk,
+      });
+      Object.assign(stats.disaster, population.stats);
+    }).catch(error => { loadingPopulation = null; throw error; });
+  }
+
   /** Show the right level of every tile for this camera, building any that are missing. */
   function update(camera, frustumCull = true, preview = false, collect = null) {
-    group.updateMatrixWorld();   // the group may be moved (a scene puts a layout point at its origin): work in layout space
+    group.updateWorldMatrix(true, false);   // Only the layout transform is needed here. The renderer updates descendants.
     _invMat.copy(group.matrixWorld).invert();
     _pos.copy(camera.position).applyMatrix4(_invMat);
     docks?.update(_pos);
+    if (!collect && camera.projectionMatrix) population?.update(fireTime.value, camera, _invMat, preview);
+    const detailScale = projectedScale(camera.getEffectiveFOV?.() ?? camera.fov);
     const scale = aerial ? projectedScale(camera.fov) : 1;
     const needed = preview ? new Set() : null;
     let fr = null;
@@ -641,6 +698,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
         t.shown = lv;
         tilesVersion++;
       }
+      details.get(t.levels[lv])?.update(_pos, detailScale);
     }
     far?.update(_pos, fr, group.matrixWorld, camera.far, collect, scale, preview && !protectedLevels.size);
     if (preview && !collect) {
@@ -751,8 +809,8 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout
   const cars = traffic && !junction ? createTraffic({ roads: layout.roads, city: CITY, kit, disaster: D,
     surfaceAt, waterAt: G.waterAt, inRoad: ST?.inRoad, clear, obstacles: dis.items, bake: bakeJointRest }) : null;
   if (cars) { group.add(cars.group); stats.trafficRoad = cars.road; stats.trafficCount = cars.count; }
-  const setNight = (k, weather) => { G.shoreWeather?.(weather); docks?.setNight(k, weather); cars?.setNight(k); street?.setNight(k); lamps?.setNight(k); far?.setNight(powerAt ? k * (72 - D.elapsedHours) / 66 : k); };
-  return { group, ground, far, aerial, preload, releaseRoute: () => protectedLevels.clear(), get pending() { return stream.pending; }, streetFinish: !!street, setNight, update, prepare, treesNear, dropItems, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, junction, surfaceAt: junction ? (x, z, y) => junction.surfaceAt(x, z, y, surfaceAt(x, z)) : surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, quays: G.quays, piers: G.piers, stageY: G.stageY, bridges: G.bridges, tunnels: G.tunnels, tunnelAt: G.tunnelAt, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: (t) => { fireTime.value = t; G.setTime(t); docks?.setTime(t); junction?.setTime?.(t); far?.setTime(t); cars?.setTime(t); }, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade , waterReflect: G.reflect};
+  const setNight = (k, weather) => { G.shoreWeather?.(weather); docks?.setNight(k, weather); cars?.setNight(k); street?.setNight(k); lamps?.setNight(k); far?.setNight(k); };
+  return { group, ground, far, aerial, preload, releaseRoute: () => protectedLevels.clear(), get pending() { return stream.pending; }, streetFinish: !!street, setNight, update, prepare, preparePopulation, treesNear, dropItems, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, junction, surfaceAt: junction ? (x, z, y) => junction.surfaceAt(x, z, y, surfaceAt(x, z)) : surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, quays: G.quays, piers: G.piers, stageY: G.stageY, bridges: G.bridges, tunnels: G.tunnels, tunnelAt: G.tunnelAt, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: (t) => { fireTime.value = t; G.setTime(t); docks?.setTime(t); junction?.setTime?.(t); far?.setTime(t); cars?.setTime(t); }, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade , waterReflect: G.reflect};
 }
 
 /** City atmosphere: sky colour, fog that hides the edge of the built area, a far plane that fits it. */

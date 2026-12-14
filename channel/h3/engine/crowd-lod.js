@@ -21,10 +21,10 @@ export function createCrowdLod(sim, maxZ, maxL) {
     near.length = stats.tiny = stats.culled = 0;
     for (let i = 0; i < sim.count; i++) {
       const ev = evals[i], m = sim.members[i];
-      const spec = m.crowdSpec ?? sim.specs[0] ?? {};
-      const d = pos ? Math.hypot(ev.x - pos.x, (ev.y || 0) - pos.y, ev.z - pos.z) : 0;
       tiers[i] = 4;
       if (!ev.visible) continue;
+      const spec = m.crowdSpec ?? sim.specs[0] ?? {};
+      const d = pos ? Math.hypot(ev.x - pos.x, (ev.y || 0) - pos.y, ev.z - pos.z) : 0;
       if (d > (spec.lodDist?.[1] ?? 80) || (spec.frustumCull !== false && visibility.outside(ev,m.height))) { stats.culled++; continue; }
       const screen = camera && pixels > 0 && spec.screenLod !== false;
       // Spread transitions over a narrow band without frame-history hysteresis.

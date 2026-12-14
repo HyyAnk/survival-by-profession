@@ -5,14 +5,14 @@ const distance = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
 const angle = ([x,z]) => Math.atan2(x,z) * 180 / Math.PI;
 const dot = (a,b) => a[0]*b[0] + a[1]*b[1];
 
-function hubs(lots) {
+export function evacuationHubs(lots) {
   return (lots ?? []).filter(l => l.poly?.length >= 3 &&
     /plaza|park$|hospital|clinic|terminal|station|airport/.test(l.what ?? "") && l.what !== "gas_station")
     .map(l => ({ ...l, center: [0,1].map(k => l.poly.reduce((n,p) => n + p[k], 0) / l.poly.length) }));
 }
 
 function approaches(junctions, lots, seed) {
-  const sites = hubs(lots), choices = [];
+  const sites = evacuationHubs(lots), choices = [];
   for (const j of junctions) {
     const arms = j.arms.filter(a => major.has(a.cls) && a.cw >= 4.6);
     if (j.arms.length < 3 || !arms.length) continue;
@@ -31,7 +31,7 @@ function approaches(junctions, lots, seed) {
   return choices.sort((a,b) => b.priority - a.priority);
 }
 
-function inside(poly, x, z) {
+export function insideLot(poly, x, z) {
   let hit = false;
   for (let i = 0, j = poly.length-1; i < poly.length; j = i++) {
     const [a,b] = poly[i], [c,d] = poly[j];
@@ -108,7 +108,7 @@ function roadside(site, add, density) {
 function evacuation(site, add, density) {
   const { point, yaw, hub, arm, at, rnd } = site;
   const side = Math.sign(dot(hub.center.map((v,i) => v - at[i]), [-arm.dir[1],arm.dir[0]])) || 1;
-  const surface = (x,z) => inside(hub.poly,x,z) && !site.road(x,z);
+  const surface = (x,z) => insideLot(hub.poly,x,z) && !site.road(x,z);
   const place = (s,t,turn,m,p,pad,delay,solid = true) => add({
     at: point(s,side*t), rot: yaw+turn*side, m, p, pad, delay, solid, surface, role: "assembly",
   });

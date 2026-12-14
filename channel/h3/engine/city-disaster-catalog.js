@@ -104,7 +104,17 @@ export function createSiteWriter({ layout, world, seed, density, inWater, street
     const prop = !!p.piece;
     return record(m, prop ? p : { ...p, lights_on: false }, x, z, angle, prop, solid, { role, delay });
   }
-  return { events, begin, rnd, pick, pickCivicVehicle, addVeh, addProp, addBody, addIncident };
+  // Use the same reserved footprints as the queues, including currently hidden members.
+  function streetProp({ at, rot, piece, variant, half, source, solid = false, delay = 0, minDamage = 0 }) {
+    space ??= createIncidentSpace(layout, streets, (x,z) => inBounds(x,z) && !inWater(x,z));
+    const dryWalk = (x,z) => !streets?.inRoad?.(x,z);
+    const surface = source ? () => true : dryWalk;
+    const pos = at.map(v => +v.toFixed(2)), angle = +rot.toFixed(1);
+    if (!freeAt(...pos, Math.min(...half)) || !space.reserve(pos, angle, null, half, surface, source)) return false;
+    const model = ["looted_shelf","fallen_pole","broken_hydrant"].includes(piece) ? "apocalypse_infra" : "apocalypse_debris";
+    return record(model, { piece, ...(variant ? { variant } : {}) }, ...pos, angle, true, solid, { delay, minDamage });
+  }
+  return { events, begin, rnd, pick, pickCivicVehicle, addVeh, addProp, addBody, addIncident, streetProp };
 }
 
 // Invert the existing probability density * (base + decay * slope) once per site.

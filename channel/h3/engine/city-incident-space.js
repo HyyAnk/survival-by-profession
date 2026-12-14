@@ -27,7 +27,7 @@ function fits(b, allowed) {
 
 function spatialIndex() {
   const cells = new Map();
-  function visit(b, insert) {
+  function visit(b, insert, ignore) {
     for (let i = Math.floor((b.x-b.rx)/CELL); i <= Math.floor((b.x+b.rx)/CELL); i++) {
       for (let j = Math.floor((b.z-b.rz)/CELL); j <= Math.floor((b.z+b.rz)/CELL); j++) {
         const key = i + "," + j;
@@ -35,12 +35,12 @@ function spatialIndex() {
         if (insert) {
           if (!list) cells.set(key, list = []);
           list.push(b);
-        } else if (list?.some(a => !separated(a,b) && !separated(b,a))) return true;
+        } else if (list?.some(a => (!ignore || a.source !== ignore) && !separated(a,b) && !separated(b,a))) return true;
       }
     }
     return false;
   }
-  return { add: b => visit(b, true), blocked: b => visit(b, false) };
+  return { add: b => visit(b, true), blocked: (b,ignore) => visit(b, false, ignore) };
 }
 
 // Automatic major incidents are planned first. Reserve their complete footprint even
@@ -54,12 +54,12 @@ export function createIncidentSpace(layout, streets, isDry) {
     else if (pl.m === "street_kit" && pl.p?.piece === "car") size = [2.6, 1.2];
     else if (pl.m === "street_kit") size = [.85,.85];
     else if (pl.m === "plaza_kit" || pl.m === "park_kit") size = [3,3];
-    if (size) fixed.add(box(pl.at, pl.rot ?? 0, size));
+    if (size) fixed.add({ ...box(pl.at, pl.rot ?? 0, size), source: pl });
   }
   for (const post of streets?.posts ?? []) fixed.add(box(post.center, 0, [.45,.45]));
-  function reserve(at, rot, model, pad, surface) {
-    const b = box(at, rot, vehicles[model] ?? [pad,pad]);
-    if (fixed.blocked(b) || reserved.blocked(b) ||
+  function reserve(at, rot, model, pad, surface, source) {
+    const b = box(at, rot, vehicles[model] ?? (Array.isArray(pad) ? pad : [pad,pad]));
+    if (fixed.blocked(b, source) || reserved.blocked(b) ||
         !fits(b, (x,z) => isDry(x,z) && surface(x,z))) return false;
     reserved.add(b);
     return true;
@@ -68,4 +68,42 @@ export function createIncidentSpace(layout, streets, isDry) {
     return reserved.blocked(box(at, rot, vehicles[model] ?? [pad,pad]));
   }
   return { reserve, blocked };
+}
+
+// Shared static footprints for the D7 walking lanes and D8 roots.
+function occupiedSpace(colliders, props) {
+  const occupied = spatialIndex();
+  for (const c of colliders) {
+    if (c.h < .12 || !c.half) continue;
+    occupied.add(box(c.center,(c.rot ?? 0)*180/Math.PI,c.half));
+  }
+  for (const pl of props) {
+    if (pl.m === "street_kit" && !pl.walkBoxes) {
+      const half = pl.p?.piece === "car" ? [2.6,1.2] : [.64,.64];
+      occupied.add(box(pl.at,pl.rot ?? 0,half));
+    } else if (pl.m === "plaza_kit" || pl.m === "park_kit") {
+      const r = Math.max(2,(pl.p?.size ?? 5)*.55);
+      occupied.add(box(pl.at,0,[r,r]));
+    } else if (pl.m === "apocalypse_remains" || pl.p?.piece === "cart_tipped" || pl.p?.piece === "trash_pile") {
+      occupied.add(box(pl.at,0,[.9,.9]));
+    }
+  }
+  return occupied;
+}
+
+export function plantingSpace(colliders, props, walkers) {
+  const occupied = occupiedSpace(colliders,props);
+  for (const m of walkers) occupied.add(box([m.x0,m.z0],m.yaw*180/Math.PI,[.48,m.reach+.58]));
+  return (x,z,r) => !occupied.blocked(box([x,z],0,[r,r]));
+}
+
+// Reserve the complete swept corridor for arbitrary shot times.
+export function walkingSpace(colliders, props) {
+  const occupied = occupiedSpace(colliders,props);
+  return (at, yaw, reach) => {
+    const path = box(at,yaw*180/Math.PI,[.48,reach+.58]);
+    if (occupied.blocked(path)) return false;
+    occupied.add(path);
+    return true;
+  };
 }

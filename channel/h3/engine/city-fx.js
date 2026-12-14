@@ -1,11 +1,12 @@
 import * as THREE from "../vendor/three.module.js";
 import { hash32, mulberry32 } from "../../atlas/kit/kit.mjs";
+import { ashAt, createSmoke } from "./city-smoke.js";
 import { createPool } from "./fx-core.js";
 import { SKY_WEATHERS } from "./sky.js";
 
 /**
  * H3 Layer 5 — Ambient Disaster FX (docs/world-disaster.md §7):
- *   1. Distant smoke plumes from scorched buildings & burn hotspots (culled < 35 m or > 900 m).
+ *   1. Wind-driven smoke from active building fires, distant districts and authored burn sites.
  *   2. Wind-blown ash motes & drifting paper sheets wrapped deterministically around the active camera.
  *   3. Dying emergency vehicle beacons (deterministic battery-flicker pulse, day <= 14 by default).
  *   4. Snapped-cable spark bursts at fallen light poles (`fx-core.js` spark pool, day <= 21 by default).
@@ -44,64 +45,40 @@ export function createCityFx({ scene, city, world = {}, sceneSpec = {}, noInk = 
   };
   const toCityXZ = (sx, sz) => (cityYaw ? [ox + sx * cCos - sz * cSin, oz + sx * cSin + sz * cCos] : [ox + sx, oz + sz]);
 
-  // ---------- 1. Distant Smoke Plumes (culled < 35 m or > 900 m from camera) ----------
-  const plumes = [];
-  if (fxCfg.smokePlumes && sites.burns?.length) {
-    const capDur = Math.min(duration, 180);
-    sites.burns.slice(0, 6).forEach((b, idx) => {
-      const rnd = mulberry32(hash32(`dfx:smoke:${idx}:${seed}`));
-      const pool = createPool("smoke");
-      const [sx, sy, sz] = toScene(b.x, b.y, b.z);
-      const w = b.w ?? 2.2;
-      const rate = 0.52;
-      const step = Math.max(1 / rate, (capDur + 12) / 110);
-      for (let t = -12 + rnd() * 1.4; t < capDur; t += step) {
-        const life = 11.0 + rnd() * 4.5;
-        const bt = t + (rnd() - 0.5) * 0.45;
-        const dark = 0.08 + rnd() * 0.06;
-        pool.add({
-          ground: sy - 2,
-          t: bt,
-          life,
-          p0: [sx + (rnd() - 0.5) * 1.6, sy, sz + (rnd() - 0.5) * 1.6],
-          v: [(rnd() - 0.5) * 0.3, 2.0 + rnd() * 0.8, (rnd() - 0.5) * 0.3],
-          acc: [baseWind[0] * 0.65, 0.28, baseWind[1] * 0.65],
-          drag: 0.18,
-          s0: 2.6 * w,
-          s1: 9.2 * w + rnd() * 2.8,
-          alpha: 0.60,
-          fadeIn: 0.14,
-          heat: 0.45,
-          color: [dark, dark * 0.96, dark * 0.92],
-          seed: rnd(),
-        });
-      }
-      const mesh = pool.build(group, noInk);
-      if (mesh) plumes.push({ pool, mesh, pos: new THREE.Vector3(sx, sy, sz) });
-    });
+  const inScene = b => {
+    const [x,y,z] = toScene(b.x,b.y,b.z);
+    return { x,y,z,w: b.w };
+  };
+  const sources = (sites.burns ?? []).map(inScene);
+  const haze = (sites.haze ?? []).map(inScene);
+  const smoke = fxCfg.smokePlumes && (sources.length || haze.length) ? createSmoke(sources,seed,haze) : null;
+  if (smoke) {
+    group.add(smoke.mesh);
+    noInk?.push(smoke.mesh);
   }
 
   // ---------- 2. Wind-Blown Street Motes (Ash + Drifting Paper) around camera ----------
+  const ashSources = sources.concat(haze);
   const moteUniforms = [];
   if (fxCfg.windDebris && (D.density?.debris ?? 1) > 0.05) {
     const kDeb = Math.min(1.5, Math.max(0.25, (D.density?.debris ?? 1) * (0.55 + D.decay * 0.65)));
 
     // 2a. Soft falling / drifting ash motes
-    const nAsh = Math.round(110 * kDeb);
+    const nAsh = ashSources.length ? Math.round(280 * kDeb) : 0;
     const ashMesh = buildWrappedMotes({
       count: nAsh,
       seed: hash32(`dfx:ash:${seed}`),
       boxW: 40,
-      boxH: 3.6,
+      boxH: 10,
       windScale: 0.9,
       fallSpeed: 0.28,
-      sizeRange: [0.032, 0.062],
+      sizeRange: [0.045, 0.092],
       isPaper: false,
     });
     if (ashMesh) {
       group.add(ashMesh.mesh);
       noInk?.push(ashMesh.mesh);
-      moteUniforms.push(ashMesh.uniforms);
+      moteUniforms.push(ashMesh);
     }
 
     // 2b. Tumbling street paper sheets (only in debris-rich areas)
@@ -119,7 +96,7 @@ export function createCityFx({ scene, city, world = {}, sceneSpec = {}, noInk = 
     if (paperMesh) {
       group.add(paperMesh.mesh);
       noInk?.push(paperMesh.mesh);
-      moteUniforms.push(paperMesh.uniforms);
+      moteUniforms.push(paperMesh);
     }
   }
 
@@ -211,23 +188,22 @@ export function createCityFx({ scene, city, world = {}, sceneSpec = {}, noInk = 
     for (const o of scene.children) if (o.isDirectionalLight || o.isHemisphereLight) lightEst += o.intensity;
     const lightLevel = lightEst > 0 ? Math.min(1.0, Math.max(0.24, lightEst / 2.2)) : 0.85;
 
-    for (const pl of plumes) {
-      if (camera) {
-        const d = camera.position.distanceTo(pl.pos);
-        pl.mesh.visible = d >= 35 && d <= 900;
-      }
-      pl.pool.setTime(t);
-    }
-
+    const w = Array.isArray(skyWind) ? skyWind : baseWind;
+    smoke?.update(t,w,lightLevel);
     if (moteUniforms.length && camera) {
-      const w = Array.isArray(skyWind) ? skyWind : baseWind;
       const [gx, gz] = toCityXZ(camera.position.x, camera.position.z);
-      const groundSceneY = (city.surfaceAt ? city.surfaceAt(gx, gz) : stageY) - stageY;
-      for (const u of moteUniforms) {
+      const ground = city.surfaceAt?.(gx,gz);
+      const groundSceneY = Number.isFinite(ground) ? ground-stageY : 0;
+      const ash = ashAt(ashSources,camera.position,w);
+      for (const { uniforms: u, mesh, isPaper } of moteUniforms) {
+        const height = camera.position.y-groundSceneY;
+        const fade = isPaper ? 1-THREE.MathUtils.smoothstep(height,8,38) : ash*(1-THREE.MathUtils.smoothstep(height,12,65));
+        mesh.visible = fade > .005;
+        u.uActivity.value = fade;
         u.uTime.value = t;
         u.uCamPos.value.copy(camera.position);
         u.uWind.value.set(w[0] || 0, w[1] || 0);
-        u.uGroundY.value = Number.isFinite(groundSceneY) ? groundSceneY : 0;
+        u.uGroundY.value = groundSceneY;
         u.uLight.value = lightLevel;
       }
     }
@@ -259,7 +235,7 @@ export function createCityFx({ scene, city, world = {}, sceneSpec = {}, noInk = 
     update,
     stats() {
       return {
-        plumes: plumes.length,
+        plumes: smoke ? sources.length : 0,
         beacons: beacons.length,
         sparks: sparkPool?.count ?? 0,
         moteLayers: moteUniforms.length,
@@ -298,6 +274,7 @@ function buildWrappedMotes({ count, seed, boxW, boxH, windScale, fallSpeed, size
   const uniforms = THREE.UniformsUtils.merge([
     THREE.UniformsLib.fog,
     {
+      uActivity: { value: 0 },
       uTime: { value: 0 },
       uCamPos: { value: new THREE.Vector3() },
       uWind: { value: new THREE.Vector2(1.2, 0.3) },
@@ -316,6 +293,7 @@ function buildWrappedMotes({ count, seed, boxW, boxH, windScale, fallSpeed, size
     attribute vec2 aCorner;
     attribute vec4 aSeed;
     attribute vec3 aTint;
+    uniform float uActivity;
     uniform float uTime;
     uniform vec3 uCamPos;
     uniform vec2 uWind;
@@ -341,7 +319,7 @@ function buildWrappedMotes({ count, seed, boxW, boxH, windScale, fallSpeed, size
       float wy = uGroundY + 0.08 + mod(p.y, uBoxH);
       vec3 worldPos = vec3(wx, wy, wz);
       float edgeDist = max(abs(wx - uCamPos.x), abs(wz - uCamPos.z)) / halfW;
-      vFade = (1.0 - smoothstep(0.68, 0.98, edgeDist)) * smoothstep(0.08, 0.25, wy - uGroundY);
+      vFade = uActivity * (1.0 - smoothstep(0.68, 0.98, edgeDist)) * smoothstep(0.08, 0.25, wy - uGroundY);
 
       vec4 mvPosition;
       ${isPaper
@@ -386,7 +364,7 @@ function buildWrappedMotes({ count, seed, boxW, boxH, windScale, fallSpeed, size
       `
         : `
       float r = length(vUv * 2.0 - 1.0);
-      float a = smoothstep(1.0, 0.15, r) * 0.45 * vFade;
+      float a = (1.0 - smoothstep(0.15, 1.0, r)) * 0.74 * vFade;
       if (a < 0.01) discard;
       vec3 col = vTint * uLight;
       `}
@@ -408,7 +386,7 @@ function buildWrappedMotes({ count, seed, boxW, boxH, windScale, fallSpeed, size
   mesh.frustumCulled = false;
   mesh.renderOrder = isPaper ? 18 : 19;
   mesh.userData.fxKind = isPaper ? "disaster_paper" : "disaster_ash";
-  return { mesh, uniforms };
+  return { mesh, uniforms, isPaper };
 }
 
 function makeBeaconGlowTex() {

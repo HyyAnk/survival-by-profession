@@ -73,6 +73,11 @@ vec3 pGrass(vec2 p, float dist, vec3 lo, vec3 mid, vec3 hi, float decay) {
     vec3 dry = mix(vec3(0.34, 0.31, 0.17), vec3(0.46, 0.41, 0.22), dp);
     c = mix(c, dry * (0.85 + 0.3 * s1), decay * (0.48 + 0.38 * dp));
   }
+  if (uRegrowth > 0.) {
+    float meadow = smoothstep(.34,.63,.4*pat+.6*pNoise(p*.21+14.)+.16*(s1-.5));
+    vec3 wild = mix(vec3(.32,.25,.087),vec3(.063,.132,.035),meadow);
+    c = mix(c,wild*(.72+.49*s1+.1*s2),uRegrowth*.86);
+  }
   // the painting is lighter and softer toward the horizon
   c = mix(c, hi * 1.06 + vec3(0.015, 0.02, 0.0), smoothstep(110.0, 950.0, dist) * 0.55 * (1.0 - decay * 0.45));
   return c;
@@ -156,8 +161,8 @@ function shadeSet(hex, kind) {   // lo / mid / hi tones of the slot colour (line
  * createPaint({ toonGrad }) → { kindOf, material(key, vc), decoratePave(mat, tileM), crownDisplace(pos), tufts…, update }
  * Materials are made per (colour, kind): key = "<hex>~p:<kind>[:w]" (":w" = no model axes on the mesh: world axes).
  */
-export function createPaint({ toonGrad, decay = 0 }) {
-  const shared = { uPTime: { value: 0 }, uPDecay: { value: decay } };
+export function createPaint({ toonGrad, decay = 0, growth = 0 }) {
+  const shared = { uPTime: { value: 0 }, uPDecay: { value: decay }, uRegrowth: { value: growth } };
   const stats = { materials: 0, crownVerts: 0 };
 
   function hook(m, kind, { world = true, defines = {}, hex = null } = {}) {
@@ -181,7 +186,7 @@ export function createPaint({ toonGrad, decay = 0 }) {
         .replace("#include <common>", `#include <common>
           ${defs}
           varying vec3 vPntW; varying vec3 vPntN;${world ? "" : " varying vec2 vPntL;"}
-          uniform vec3 uPLo, uPMid, uPHi; uniform float uPTime, uPDecay;
+          uniform vec3 uPLo, uPMid, uPHi; uniform float uPTime, uPDecay, uRegrowth;
           ${NOISE}${kind === "grass" ? GRASS_FN : ""}
           vec2 pLoc() { return ${world ? "vPntW.xz" : "vPntL"}; }`)
         .replace("#include <map_fragment>", `#include <map_fragment>\n${FRAG[fragKind]}`);
@@ -340,7 +345,7 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
   const U = {
     uMask: { value: rt.texture }, uMaskO: { value: new THREE.Vector2() }, uMaskS: { value: maskSize }, uSnap: { value: new THREE.Vector2() },
     uCam: { value: new THREE.Vector3() }, uSp: { value: spacing }, uR: { value: radius }, uTime: paint.shared.uPTime,
-    uPDecay: paint.shared.uPDecay, uWeeds: { value: weeds },
+    uPDecay: paint.shared.uPDecay, uRegrowth: paint.shared.uRegrowth, uWeeds: { value: weeds },
     ...(field ? { uWeedField: { value: field } } : {}),
     uPLo: { value: S.lo }, uPMid: { value: S.mid }, uPHi: { value: S.hi },
     uDownwashCount: { value: 0 },
@@ -353,7 +358,7 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>
         attribute float aTip, aBlade; attribute vec2 aCell;
-        uniform sampler2D uMask; uniform vec2 uMaskO, uSnap; uniform float uMaskS, uSp, uR, uTime, uWeeds; uniform vec3 uCam;
+        uniform sampler2D uMask; uniform vec2 uMaskO, uSnap; uniform float uMaskS, uSp, uR, uTime, uWeeds, uRegrowth; uniform vec3 uCam;
         ${field ? "uniform vec3 uWeedField;" : ""}
         uniform int uDownwashCount; uniform vec4 uDownwash[4];
         varying vec3 vPntW; varying float vPTip; varying float vPWeed;
@@ -384,6 +389,7 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
         float fade = 1.0 - smoothstep(uR * 0.55, uR, d);
         float patchy = smoothstep(0.25, 0.6, tH(floor(xz / 3.0) + 5.0) * 0.6 + h3 * 0.4);   // thicker and thinner patches
         float sc = max(ok * mix(0.6, 1.0, patchy), weedK) * fade * (0.20 + 0.16 * h3);
+        sc *= 1. + uRegrowth*(ok*.95*patchy + min(1.,weedK)*.48);
         float a = h1 * 6.2832; mat2 R = mat2(cos(a), -sin(a), sin(a), cos(a));
         vec3 transformed = position; transformed.xz = R * transformed.xz;
         transformed *= sc;
@@ -409,7 +415,7 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
       .replace("#include <project_vertex>", "#include <project_vertex>\n vPntW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>
-        varying vec3 vPntW; varying float vPTip; varying float vPWeed; uniform vec3 uPLo, uPMid, uPHi; uniform float uPTime, uPDecay;
+        varying vec3 vPntW; varying float vPTip; varying float vPWeed; uniform vec3 uPLo, uPMid, uPHi; uniform float uPTime, uPDecay, uRegrowth;
         ${paint.NOISE}${paint.GRASS_FN}`)
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n normal = normalize(vNormal);")   // both faces lit as the lawn (no flipped back face)
       .replace("#include <map_fragment>", `#include <map_fragment>
