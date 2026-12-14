@@ -1,3 +1,5 @@
+import { crossroads } from '../w36/crossroads.mjs';
+import { regional as addRegion } from '../w36/regional.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,7 +18,8 @@ import { westvale } from '../w24/westvale.mjs';
 import { publishConnections } from '../w25/connections.mjs';
 import { corridor } from '../w26/corridor.mjs';
 import { review, writeReview } from '../w27/review.mjs';
-export const wave = 27;
+import { wave } from '../w37/audit.mjs';
+export { wave };
 const regional = (names, w) => names.map((n) => n.replace(/_w5$/, '_w' + w));
 export const bases = ['BEL_downtown_w16', 'BEL_oldharbor_w16', ...regional(west, 17), ...regional(east, 18)];
 export const areaOf = (name) => name.replace(/_w\d+$/, '');
@@ -63,8 +66,9 @@ export function buildDraft() {
     });
     entries.push(...housingAreas(locked));
     entries.push(...regions(world));
-    entries.push(westvale(world));
+    entries.push(westvale(world), ...crossroads(world));
     entries.push(corridor(entries, locked, source));
+    for (const e of entries) addRegion(e.layout, world);
     const changed = publish(entries);
     publishConnections();
     writeReview(world, review(world, entries, source, locked));

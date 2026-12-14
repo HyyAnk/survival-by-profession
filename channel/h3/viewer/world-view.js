@@ -2,6 +2,7 @@
 // (pipeline/atlas/world-view.mjs serves it; docs/world-ground.md "Viewer").
 //   world.html?layout=BEL_downtown[&mode=walk&cam=x,y,z,tx,ty,tz&hour=18&weather=rain&pin=p003]
 import * as THREE from "../vendor/three.module.js";
+import { junctionView, drawJunction } from "./junction-view.js";
 import { OrbitControls } from "../vendor/addons/controls/OrbitControls.js";
 import { makeToonGradient } from "../engine/materials.js";
 import { createH3Renderer, createOutlineComposer } from "../engine/renderer.js";
@@ -77,8 +78,12 @@ const farFile = !layout.terrain || q.get("far") === "0" ? null : await (async ()
 if (farMiss) { const w = document.createElement("div"); w.className = "hint"; w.style.cssText = "color:#ff8a7a;font-weight:600";
   w.textContent = "Thiếu phố xa — bay cao sẽ chỉ thấy một góc. Thường là cửa sổ đen \"Xem Thế Giới\" đang chạy bản cũ: đóng nó rồi bấm đúp lại Mo The Gioi.bat. Nếu vẫn thiếu: chạy node pipeline/atlas/far-city-build.mjs.";
   $("ver").after(w); }
-const disaster = q.get("blackout") === "1" ? { day: 0, blackout: true } : null;
-const city = createCity({ layout, disaster, kit, toonGrad, noInk, look: state.look, farCity: farFile, massGlow: true, terrainShade: !!layout.terrain && q.get("tshade") !== "0", terrainFile: shadeFile && shadeFile !== true ? shadeFile : null, landTrees: q.get("ltrees") !== "0", landRocks: q.get("lrocks") !== "0", waterReflect: q.get("wrefl") !== "0" });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
+const junctionMode = junctionView(layout, q, viewParams);
+if (layout.junction) $("ver").textContent = layout.junction.site.names.join(" × ");
+const disaster = junctionMode ? { day: junctionMode === "abandoned" ? 24 : 0, junction: junctionMode,
+  ...(q.get("blackout") === "1" ? { blackout: true } : {}) } : q.get("blackout") === "1" ? { day: 0, blackout: true } : null;
+const city = createCity({ layout, disaster, kit, toonGrad, noInk,
+  ...(layout.junction ? { lodDist: [125, 390] } : {}), look: state.look, farCity: farFile, massGlow: true, terrainShade: !!layout.terrain && q.get("tshade") !== "0", terrainFile: shadeFile && shadeFile !== true ? shadeFile : null, landTrees: q.get("ltrees") !== "0", landRocks: q.get("lrocks") !== "0", waterReflect: q.get("wrefl") !== "0" });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
 scene.add(city.group);
 city.prepare();
 const loadMs = Math.round(performance.now() - t0);
@@ -98,9 +103,9 @@ const fly = new OrbitControls(camera, canvas);
 fly.enableDamping = true; fly.dampingFactor = 0.12; fly.maxPolarAngle = Math.PI * 0.495; fly.minDistance = 3; fly.maxDistance = Math.max(W, D) * 2.5;
 const walker = { x: 0, z: 0, y: 0, yaw: 0, pitch: 0, keys: new Set() };
 const EYE = 1.65;
-const ground = (x, z) => city.surfaceAt(x, z);
+const ground = (x, z, y) => city.surfaceAt(x, z, y);
 const wet = (x, z) => { const w = city.waterAt(x, z); return !!(w && ground(x, z) < w.level - 0.25); };
-const blockedAt = (x, z) => city.blocked(x, z, 0.3) || wet(x, z);
+const blockedAt = (x, z) => city.blocked(x, z, 0.3, (city.junction || city.groundStats.waterfront) && walker.y ? walker.y - EYE : undefined) || wet(x, z);
 function freeNear(x, z) {   // the nearest point a walker can stand on, spiralling out to 60 m
   if (!blockedAt(x, z)) return [x, z];
   for (let r = 2; r <= 60; r += 2) for (let a = 0; a < 16; a++) { const px = x + Math.cos((a / 16) * Math.PI * 2) * r, pz = z + Math.sin((a / 16) * Math.PI * 2) * r; if (!blockedAt(px, pz)) return [px, pz]; }
@@ -110,6 +115,10 @@ function freeNear(x, z) {   // the nearest point a walker can stand on, spiralli
 const start = (() => {   // URL camera, else a pavement near the centre
   const c = (q.get("cam") || "").split(",").map(Number);
   if (c.length === 6 && c.every(Number.isFinite)) return { pos: c.slice(0, 3), look: c.slice(3) };
+  if (layout.junction) {
+    const y = layout.junction.site.height;
+    return { pos: [-280, y + 186, 303], look: [-20, y + 2, -49] };
+  }
   const s = city.pavementSpot({ near: [0, 0] }); const y = ground(s.pos[0], s.pos[1]);
   return { pos: [s.pos[0] - 70, y + 55, s.pos[1] + 80], look: [s.pos[0], y, s.pos[1]] };
 })();
@@ -172,7 +181,7 @@ function stepWalk(dt) {
     else if (!blockedAt(walker.x + dx, walker.z)) walker.x += dx;   // slide along a wall
     else if (!blockedAt(walker.x, walker.z + dz)) walker.z += dz;
   }
-  const want = ground(walker.x, walker.z) + EYE;
+  const want = ground(walker.x, walker.z, walker.y - EYE) + EYE;
   walker.y += (want - walker.y) * Math.min(1, dt * 12);   // the kerb step eases instead of jolting
   camera.position.set(walker.x, walker.y, walker.z);
   const cp = Math.cos(walker.pitch);
@@ -265,6 +274,13 @@ function layerKey(o) {   // a readable group: tiles (merged by material) split i
   if (chain[0] === "city:layout:lights") return "nhà, cây, xe, đồ vật";
   if (/^tile:/.test(chain[0])) { const m = Array.isArray(o.material) ? o.material[0] : o.material; return String(matKey.get(m) || "").includes("~mass") ? "nhà: khối giản lược" : "nhà, cây, xe, đồ vật"; }
   const leaf = chain[chain.length - 1] || o.type, all = chain.join(" ");
+  if (layout.junction) {
+    if (leaf === "junction:traffic") return "xe lưu thông";
+    if (leaf === "junction:water") return "nước ngập";
+    if (leaf.startsWith("junction:")) return "cầu vượt";
+    if (leaf.startsWith("ground:tunnel:")) return "hầm chui";
+    if (leaf === "ground:landTrees" || leaf === "ground:tufts") return "thảm thực vật";
+  }
   if (/bridge/i.test(all)) return "cầu";
   if (/quay|deck|bollard|pier/i.test(all)) return "bến cảng, kè";
   if (chain[1] === "streets") return `đường: ${leaf.split(":")[1] || leaf}`;
@@ -300,6 +316,7 @@ const base = document.createElement("canvas"); base.width = base.height = mini.w
   for (const l of layout.lots) if (l.poly) { g.beginPath(); l.poly.forEach((p, i) => { const [a, b] = toMini(p[0], p[1]); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.closePath(); g.fill(); }
   g.strokeStyle = "#4b4f54"; g.lineCap = "round"; g.lineJoin = "round";
   for (const r of roadsAll) { g.lineWidth = Math.max(1, r.w * MS); g.beginPath(); r.line.forEach((p, i) => { const [a, b] = toMini(p[0], p[1]); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.stroke(); }
+  if (layout.junction) drawJunction(g, layout.junction, city.junction.state.closed, toMini, MS);
   g.strokeStyle = "rgba(255,255,255,.5)"; g.lineWidth = 1; const [bx, bz] = toMini(-W / 2, -D / 2); g.strokeRect(bx, bz, W * MS, D * MS);
 }
 function drawMini() {
@@ -412,6 +429,13 @@ function renderFrame(now) {
   sky.update(skyT(now), camera); composer.setFog?.(scene.fog.near, scene.fog.far);
   if (state.ink) composer.render(); else renderer.render(scene, camera);
 }
+function viewParams() {
+  const t = state.mode === "walk" ? camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10)) : fly.target;
+  const u = new URLSearchParams({ layout: NAME, mode: state.mode, cam: [...camera.position.toArray(), ...t.toArray()].map((v) => v.toFixed(1)).join(","), hour: state.hour, weather: state.weather });
+  if (!state.ink) u.set("ink", "0"); if (state.look === "flat") u.set("look", "flat"); if (layerOff.size) u.set("hide", [...layerOff].join(",")); if (EXACT) u.set("exact", "1");
+  for (const key of ["puddles", "blackout", "junction", "live"]) if (q.has(key)) u.set(key, q.get(key));
+  return u;
+}
 function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; fps = fps * 0.92 + (1 / Math.max(dt, 1e-3)) * 0.08;
   if (state.mode === "walk") stepWalk(dt); else stepFly(dt);
@@ -422,10 +446,7 @@ function loop(now) {
     $("hud").textContent = `${NAME} · ${state.mode === "walk" ? "đi bộ" : "bay"} · ${fps.toFixed(0)} khung/s\nx ${at.x.toFixed(1)}  z ${at.z.toFixed(1)}  mặt đất ${gy.toFixed(2)} m${state.mode === "fly" ? `  · máy cao ${(camera.position.y - gy).toFixed(0)} m` : ""}\n${roadAt(at.x, at.z) || ""}${lotAt(at.x, at.z) ? `  lô ${lotAt(at.x, at.z)}` : ""}`;
   }
   if (now - urlT > 1000) {
-    urlT = now; const t = state.mode === "walk" ? camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10)) : fly.target;
-    const u = new URLSearchParams({ layout: NAME, mode: state.mode, cam: [...camera.position.toArray(), ...t.toArray()].map((v) => v.toFixed(1)).join(","), hour: state.hour, weather: state.weather });
-    if (!state.ink) u.set("ink", "0"); if (state.look === "flat") u.set("look", "flat"); if (layerOff.size) u.set("hide", [...layerOff].join(",")); if (EXACT) u.set("exact", "1");
-    for (const key of ["puddles", "blackout"]) if (q.has(key)) u.set(key, q.get(key));
+    urlT = now; const u = viewParams();
     history.replaceState(null, "", `?${u}`);
   }
   requestAnimationFrame(loop);

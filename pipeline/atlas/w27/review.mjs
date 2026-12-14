@@ -1,3 +1,4 @@
+import { surveySummary, wave } from '../w37/audit.mjs';
 import { settlements } from '../w32/settlements.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,6 +48,7 @@ function checkLayout({ name, layout: l, base }, locked) {
     frontages: l.trial.frontages,
     roads: l.roads.length,
     streetTypes: l.draft.streetTypes,
+    survey: surveySummary(l),
   };
 }
 export function review(world, entries, source, locked) {
@@ -74,7 +76,7 @@ export function review(world, entries, source, locked) {
     target: 3,
     sourceVersion: 2,
     sourceSHA256: hash(data),
-    wave: 27,
+    wave,
     venues: Object.keys(world.venue_sites).length,
     protectedIds: [...locked].sort(),
     trips,

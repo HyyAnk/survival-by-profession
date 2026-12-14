@@ -5,6 +5,7 @@
  *       overrun checkpoints, looted storefronts, street debris, downed poles, burnt trees, and clean remains.
  */
 import { hash32, mulberry32 } from "../../atlas/kit/kit.mjs";
+import { junctionModes } from "./junctions/state.js";
 import { traceErrors } from "./city-trace-state.js";
 
 const VALID_WORLDS = new Set(["W01"]) // zombie world only (owner 2026-12-10);
@@ -20,7 +21,7 @@ export function resolveDisaster(spec) {
   if (!spec || typeof spec !== "object") return null;
   const world = spec.world || "W01";
   const day = Math.max(0, Number(spec.day ?? 0));
-  if (day <= 0 && spec.decay == null && spec.blackout !== true && spec.blackout !== "partial") return null;
+  if (!spec.junction && day <= 0 && spec.decay == null && spec.blackout !== true && spec.blackout !== "partial") return null;
 
   let autoDecay = 0;
   if (day > 0) {
@@ -30,7 +31,7 @@ export function resolveDisaster(spec) {
   }
   const decay = clamp01(spec.decay != null ? Number(spec.decay) : autoDecay);
   const weeds = clamp01(spec.weeds != null ? Number(spec.weeds) : (day < 8 ? 0 : (day - 8) / 32));
-  const blackout = spec.blackout !== undefined ? spec.blackout : (day >= 2);
+  const blackout = spec.blackout ?? (day >= 2 || spec.junction === "abandoned" || spec.junction === "blackout");
   const seed = Number.isFinite(Number(spec.seed)) ? (Number(spec.seed) | 0) : 7;
 
   const d = spec.density || {};
@@ -55,6 +56,7 @@ export function resolveDisaster(spec) {
     // Cosmetic only. Never feed this switch into D2 damage, D4 placement or the FX stream.
     aging: spec.aging !== false,
     traces: spec.traces !== false,
+    ...(spec.junction ? { junction: spec.junction } : {}),
     surfaceEvents: Array.isArray(spec.surfaceEvents) ? spec.surfaceEvents : [],
     decay,
     weeds,
@@ -74,6 +76,7 @@ export function validateDisasterSpec(spec, where = "world.city.disaster") {
     return { errors: [`${where} must be an object`], warnings };
   }
   errors.push(...traceErrors(spec, where));
+  if (spec.junction != null && !junctionModes.includes(spec.junction)) errors.push(where + ".junction must be one of " + junctionModes.join(", "));
   if (spec.aging !== undefined && typeof spec.aging !== "boolean") {
     errors.push(`${where}.aging must be boolean`);
   }

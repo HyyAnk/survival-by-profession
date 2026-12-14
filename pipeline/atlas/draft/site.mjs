@@ -36,7 +36,7 @@ export function site(world, area, box, wave) {
   function finish() {
     roadsides(l, prop);
     l.terrain.layers.coverKey = createHash('sha256')
-      .update(JSON.stringify([31, l.roadEnds, l.roads, l.place, l.fields, l.landStrips]))
+      .update(JSON.stringify([31, ...(l.draft.windbreaks ?? []), l.roadEnds, l.roads, l.place, l.fields, l.landStrips]))
       .digest('hex');
     l.streets = bakeStreets(l);
     for (const p of l.place) {

@@ -1,6 +1,9 @@
+import { waterside } from '../w35/waterside.mjs';
+import { corrin } from '../w34/corrin.mjs';
 import { site } from '../draft/site.mjs';
 function pass(w) {
-  const { l, road, prop, building, finish } = site(w, 'ALD_corrin', [36.8, 8.45, 38.4, 9.55], 23);
+  const ctx = site(w, 'ALD_corrin', [36.8, 8.45, 38.4, 9.55], 23);
+  const { l, road, building, prop, finish } = ctx;
   road(
     'R1',
     'Greywater Highway',
@@ -40,11 +43,11 @@ function pass(w) {
   for (const [i, x] of [-100, -77, -54, -31, -8, 15, 38, 61, 84].entries()) {
     const h = x < 0 ? 884 + (x * 9) / 115 : 884 - (x * 9) / 110;
     building('detached_house', [x, -18], 0, { w: 11, d: 10, floors: (i % 2) + 1 }, h);
-    prop('lamp', [x, 3.6]);
+    prop('lamp', [x, 5.8]);
   }
   for (let i = 0; i < 5; i++)
     building('rowhouse', [-92 + 40 * i, 86], 180, { w: 8, d: 12, floors: 2 }, 838 + ((118 + i * 40) * 29) / 350);
-  for (let x = -100; x <= 100; x += 10) prop('fence', [x, 8], 0, { w: 10, variant: 2 }, 'yard_kit');
+  corrin(ctx);
   for (let x = -90; x <= 90; x += 30) prop('bench', [x, 6]);
   for (let i = 0; i < 260; i++) {
     const x = -195 + ((i * 73) % 470),
@@ -55,7 +58,8 @@ function pass(w) {
   return finish();
 }
 function dam(w) {
-  const { l, road, grade, prop, building, finish } = site(w, 'ALD_wren', [46.25, 19, 47.75, 20.2], 23);
+  const ctx = site(w, 'ALD_wren', [46.25, 19, 47.75, 20.2], 23);
+  const { l, road, grade, prop, building, finish } = ctx;
   road(
     'R31-spur',
     'Dam Road',
@@ -85,35 +89,78 @@ function dam(w) {
   for (const x of [-255, 255]) building('warehouse_shed', [x, 36], 180, { w: 32, d: 20, bays: 3 }, 181, 'WREN HYDRO');
   for (let i = 0; i < 86; i++)
     prop('tree', [(i % 2 ? 1 : -1) * (300 + ((i * 13) % 96)), 40 + ((i * 47) % 162)], 0, { kind: 'birch' });
+  waterside(ctx, true);
   l.draft.landmark = 'ALD-dam';
   return finish();
 }
 function flats(w, flood) {
-  const { l, km, road, prop, building, finish } = site(
-    w,
-    flood ? 'KES_flood' : 'KES_flats',
-    [143.35, 73.55, 144.65, 74.45],
-    23,
-  );
+  const ctx = site(w, flood ? 'KES_flood' : 'KES_flats', [143.35, 73.55, 144.65, 74.45], 23);
+  const { l, km, road, prop, building, finish } = ctx;
   const pool = (name, level, poly) => l.terrain.layers.lakes.push({ name, pool_m: level, poly: poly.map(km) });
   pool('Reed channel', 1.1, [
-    [-400, 105],
+    [-400, 118],
+    [-384, 101],
+    [-340, 96],
+    [-282, 78],
+    [-216, 80],
     [-155, 72],
+    [-105, 82],
+    [-38, 72],
+    [15, 82],
+    [85, 86],
     [145, 89],
-    [470, 140],
+    [203, 106],
+    [255, 108],
+    [316, 129],
+    [370, 121],
+    [434, 135],
+    [460, 151],
+    [462, 167],
     [430, 187],
+    [365, 179],
+    [332, 191],
+    [282, 176],
+    [208, 173],
+    [151, 149],
     [108, 148],
+    [48, 153],
+    [-8, 135],
     [-95, 129],
-    [-385, 165],
+    [-183, 147],
+    [-243, 138],
+    [-295, 152],
+    [-365, 165],
+    [-390, 151],
   ]);
   if (flood)
     pool('Seasonal overflow', 1.9, [
-      [-163, -82],
-      [80, -66],
-      [215, 24],
-      [125, 88],
-      [-155, 71],
-      [-240, 30],
+      [-221, -22],
+      [-183, -43],
+      [-160, -71],
+      [-117, -86],
+      [-85, -76],
+      [-52, -80],
+      [-13, -69],
+      [46, -78],
+      [74, -63],
+      [97, -40],
+      [149, -34],
+      [176, -12],
+      [207, 0],
+      [216, 23],
+      [197, 42],
+      [161, 46],
+      [132, 67],
+      [101, 82],
+      [41, 78],
+      [10, 74],
+      [-23, 65],
+      [-75, 69],
+      [-136, 65],
+      [-159, 55],
+      [-207, 54],
+      [-239, 37],
+      [-247, 12],
     ]);
   const a = [-365, 0, 2.6],
     b = [365, 0, 2.6];
@@ -132,6 +179,7 @@ function flats(w, flood) {
   if (flood) for (const x of [-350, 350]) prop('fence', [x, 0], 90, { w: 8 }, 'yard_kit');
   for (let i = 0; i < 125; i++) prop('tree', [-396 + ((i * 67) % 810), 195 + ((i * 43) % 72)], 0, { kind: 'tall' });
   for (let i = 0; i < 30; i++) prop('tree', [-248 + ((i * 79) % 495), -265 - ((i * 43) % 34)], 0, { kind: 'plane' });
+  waterside(ctx, false);
   l.draft.landmark = 'KES-refuge';
   l.draft.access = {
     state: flood ? 'flood' : 'dry',

@@ -24,6 +24,7 @@ export function clearance(l) {
       );
     }
   }
+  for (const band of l.works ?? []) strip(band.line, band.width / 2);
   for (const r of l.roads) strip(r.line, r.w / 2 + 2);
   for (const e of l.roadEnds ?? []) if (e.center) strip([e.center, e.center], e.radius + 1);
   for (const s of l.landStrips ?? []) strip(s.line, s.width / 2 + 0.5);

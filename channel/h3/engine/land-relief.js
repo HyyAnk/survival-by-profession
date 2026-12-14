@@ -1,5 +1,5 @@
 // Render-only mountain ridges in atlas coordinates. Physics and the frozen elevation grid stay unchanged.
-import { createNoise2D } from "../../atlas/vendor/simplex-noise.js";
+import { createNoise2D } from '../../atlas/vendor/simplex-noise.js';
 
 export const FAR_STEP = 150;
 const ease = (a, b, h) => {
@@ -58,8 +58,20 @@ export function ringSurface(grids) {
   };
 }
 
-export function groundInstances(data, surface, offset = 0) {
-  const pos = data.pos.slice();
+export function groundInstances(data, surface, offset = 0, keep = null) {
+  if (keep && data.n) {
+    const pos = new Float32Array(data.pos.length),
+      attr = new Uint8Array(data.attr.length);
+    const stride = data.attr.length / data.n;
+    let n = 0;
+    for (let i = 0; i < data.n; i++) {
+      if (!keep(data.pos[3 * i], data.pos[3 * i + 2])) continue;
+      pos.set(data.pos.subarray(3 * i, 3 * i + 3), 3 * n);
+      attr.set(data.attr.subarray(stride * i, stride * (i + 1)), stride * n++);
+    }
+    data = { ...data, n, pos: pos.subarray(0, n * 3), attr: attr.subarray(0, n * stride) };
+  }
+  const pos = keep ? data.pos : data.pos.slice();
   for (let i = 0; i < pos.length; i += 3) {
     pos[i + 1] = surface(pos[i], pos[i + 2], pos[i + 1] - offset) + offset;
   }

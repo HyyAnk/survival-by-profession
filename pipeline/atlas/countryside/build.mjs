@@ -1,3 +1,5 @@
+import { crossroads } from '../w36/crossroads.mjs';
+import { regional } from '../w36/regional.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BUILD_DIR, loadAtlas } from '../lib.mjs';
@@ -29,9 +31,12 @@ const log = (level, msg) =>
 try {
   log('INFO', 'Local Atlas · 1 worker · ' + (ids.join(' ') || 'all rural scenes'));
   const w = correctNorth(structuredClone(loadAtlas()));
-  const entries = [...regions(w), westvale(w)].filter((e) => !ids.length || ids.includes(e.name.replace(/_w\d+$/, '')));
+  const entries = [...regions(w), westvale(w), ...crossroads(w)].filter(
+    (e) => !ids.length || ids.includes(e.name.replace(/_w\d+$/, '')),
+  );
   if (ids.length && ids.length !== entries.length) throw Error('Check scene names');
   const layouts = fs.existsSync(path.join(BUILD_DIR, 'draft', 'review.json')) ? read('draft', 'review').layouts : null;
+  for (const e of entries) regional(e.layout, w);
   const changed = publish(entries);
   if (layouts) refreshCatalogue(w, layouts);
   log(

@@ -859,7 +859,7 @@ export function createSky({ scene, camera, renderer, spec, excludeFromOutline, c
       const g = m.userData.sbpGlow;
       g.u.uSbpGlow.value = (g.kind === "lamp_glow" ? 1.6 : g.kind === "glass_shop" ? 0.85 : g.kind === "facade" ? 0.75 : g.kind === "far" ? 0.7 : 0.6) * nightStrength;
     }
-    city?.setNight?.(nightStrength);
+    city?.setNight?.(nightStrength, s);
     if (puddleRefl) {
       G.uSbpTime.value = t;
       G.uSbpRain.value = s.rain;
