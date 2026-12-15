@@ -37,7 +37,7 @@ if (!at) {
 console.log(`[H3 SNAPSHOT] Capturing frames at [${at}] via ${HF_SNAP}...`);
 const r = spawnSync(
   "npx",
-  ["--yes", HF_SNAP, "snapshot", ".", "--at", at, "--output", "../snapshots", "--no-end", "--describe", "false", "--browser-gpu"],
+  ["--yes", HF_SNAP, "snapshot", ".", "--at", at, "--output", "../snapshots", "--no-end", "--describe", "false", "--browser-gpu", "--timeout", "360000"],
   { cwd: videoDir, shell: true, stdio: "inherit" }
 );
 

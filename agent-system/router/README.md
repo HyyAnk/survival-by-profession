@@ -10,6 +10,7 @@ node agent-system/router/route.mjs "Góp ý phần kết E047, đừng sửa k�
 node agent-system/router/route.mjs "Sửa góc máy rồi dựng thử cảnh 4"
 node agent-system/router/route.mjs story.review --story H3-E047
 node agent-system/router/route.mjs "Duyệt Outline v02 và viết trọn câu chuyện" --story H3-E047
+node agent-system/router/route.mjs "Duyệt kịch bản v03" --story H3-E047
 ```
 
 Trong Script Room dùng `node tools/agent-router.mjs` với cùng tham số. Câu tra thủ công có thể nằm trong lịch sử terminal. Dùng mã nhiệm vụ nếu câu chuyện chứa dữ liệu riêng. Xem [tích hợp A4](../audit/A4.md) để kiểm tra hook hoặc đổi vị trí kho.

@@ -5,7 +5,7 @@
 //                    a different clip per speaker, never the narrator's; tempo by age; note = name, age, job, tone
 //   - lines.<id>   : parts [{ voice, say, exaggeration }] — shouted / whispered lines get more / less exaggeration
 // Entries written here carry `auto: true` and are refreshed on every run (text changed → new take); an entry without
-// `auto` (hand-tuned) is never touched. "YOU" lines stay in the narrator's voice unless direction.json has voices.you.
+// `auto` (hand-tuned) is never touched. Directed H3 scripts cast YOU separately.
 //
 //   node pipeline/dialogue-voices.mjs <episode dir|id> [--dry-run]
 // run.mjs voice calls it before the voice step.
@@ -19,13 +19,30 @@ const dir = episodeDir(args._[0]);
 const ep = readJson(path.join(dir, "episode.json"));
 if (!ep) { console.error(`no episode.json in ${dir}`); process.exit(1); }
 const dlg = (ep.lines || []).filter((l) => l.dialogue);
-if (!dlg.length) { log("dialogue-voices: no dialogue lines (NAME: \"…\") in this script — nothing to do"); process.exit(0); }
+const separate = ep.method === "H3" && (ep.front?.narration_mode === "third_person" || ep.lines.some(l => l.direction));
 
 const dp = path.join(dir, "voice", "direction.json");
 const direction = readJson(dp, {}) || {};
 direction.voices ||= {};
 direction.lines ||= {};
 const cast = castIds(ep.front || {});
+const active = new Set(dlg.map(l => l.id));
+let changed = false;
+for (const [id, line] of Object.entries(direction.lines)) {
+  if (ep.method === "H3" && line.auto && line.parts && !active.has(id)) {
+    delete direction.lines[id];
+    changed = true;
+  }
+}
+if (!separate && direction.voices.you?.auto && direction.voices.you.directed) {
+  delete direction.voices.you;
+  changed = true;
+}
+if (!dlg.length) {
+  if (changed && !args["dry-run"]) writeJson(dp, direction);
+  log("dialogue-voices: no dialogue lines");
+  process.exit(0);
+}
 
 // sample pool: Kokoro clips, a = American, b = British; f / m. The narrator's clip is never a character's.
 const cfg = loadConfig();
@@ -57,6 +74,7 @@ function pickVoice(id) {
   const name = pref.find((n) => avail(n) && !used.has(n))
     || SAMPLES.map((f) => f.replace(/_x1\.00\.mp3$/, "")).find((n) => n[1] === sex && !used.has(n))
     || pref.find(avail);
+  if (!name) throw new Error("No voice sample available for " + id);
   if (used.has(name)) notes.push(`${id}: ran out of distinct ${sex === "f" ? "female" : "male"} clips — shares ${name}`);
   used.add(name);
   const short = (s) => String(s || "").split(/[;(]/)[0].trim().slice(0, 60);
@@ -67,10 +85,11 @@ const exgFor = (manner = "", base = 0.5) => (/shout|yell|scream|roar|bark/i.test
 
 let addedV = 0, setL = 0, kept = 0;
 for (const l of dlg) {
-  const narr = l.speaker === "you" && !direction.voices.you;
+  const narr = !separate && l.speaker === "you" && !direction.voices.you;
   const v = direction.voices[l.speaker];
   if (!narr && (!v || v.auto)) {
     const fresh = v && v.auto ? v : pickVoice(l.speaker);
+    if (!v && l.speaker === "you") fresh.directed = true;
     if (!v) addedV++;
     direction.voices[l.speaker] = fresh;
   }

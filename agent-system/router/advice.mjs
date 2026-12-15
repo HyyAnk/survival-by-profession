@@ -5,7 +5,7 @@ import {createRouter} from "./index.mjs";
 import {needsDecision} from "./match.mjs";
 
 const labels = {video: "V", room: "S"};
-const review = "Đối chiếu lời chủ kênh. Duyệt, khóa và xuất bản là các quyết định riêng.";
+const review = "Đối chiếu bản vừa trình. Duyệt kịch bản hoàn chỉnh gồm khóa, giao Drive và cập nhật Tracker. Duyệt Outline chỉ áp dụng cho Outline. Đăng video là quyết định riêng.";
 const header = "Gợi ý A3, không cấp quyền. Chỉ làm theo yêu cầu hiện tại.";
 const maxLength = 1800;
 

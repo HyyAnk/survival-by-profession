@@ -78,6 +78,7 @@ function ageShell(prefabs, { day, decay, zones, seed }) {
       const dust = decay * (0.28 + 0.72 * progress(day, 2)) * (0.7 + 0.3 * sample(seed, plane));
       p.color = patina(p.tex === "concreteWall" ? [31, 32, 34] : [25, 28, 42], dust);
     } else continue;
+    p.ageTint = p.color; // Distinguish this scene's patina from an authored change of paint.
     count++;
   }
   return count;

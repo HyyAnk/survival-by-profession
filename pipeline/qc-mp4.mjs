@@ -120,7 +120,7 @@ function buildExclusions(plan, ep, dur, cfg) {
 const coveredBy = (a, b, wins) => wins.some(([w0, w1]) => a >= w0 - 0.15 && b <= w1 + 0.15);
 
 /** Inspect a rendered MP4 (read-only) and return structured QC findings. */
-export async function qcMp4(mp4, { epDir = null, targetLufs = -14, cfg = null } = {}) {
+export async function qcMp4(mp4, { epDir = null, targetLufs = -14, cfg = null, profile = "default" } = {}) {
   if (!fs.existsSync(mp4)) throw new Error(`MP4 not found: ${mp4}`);
   const t0 = Date.now();
   const CFG = cfg || loadConfig();
@@ -134,7 +134,13 @@ export async function qcMp4(mp4, { epDir = null, targetLufs = -14, cfg = null } 
 
   const plan = epDir && fs.existsSync(path.join(epDir, "shots.json")) ? readJson(path.join(epDir, "shots.json"), null) : null;
   const ep = epDir && fs.existsSync(path.join(epDir, "episode.json")) ? readJson(path.join(epDir, "episode.json"), null) : null;
-  const { shots, blackEx, freezeEx, silenceEx } = buildExclusions(plan, ep, dur, CFG);
+  // H3 has short standalone scenes too. The legacy end-card exclusions can cover an entire clip.
+  const h3 = profile === "h3";
+  const edge = Math.min(.85,dur*.1);
+  const { shots, blackEx, freezeEx, silenceEx } = h3
+    ? { shots: [], blackEx: [[0,edge],[dur-edge,dur]], freezeEx: [], silenceEx: [] }
+    : buildExclusions(plan, ep, dur, CFG);
+  const lumaFilter = h3 ? ",fps=2,signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG" : "";
 
   const issues = [];
   const notes = [];
@@ -150,7 +156,7 @@ export async function qcMp4(mp4, { epDir = null, targetLufs = -14, cfg = null } 
   // Parallel read-only FFmpeg null-output passes: fast 480x270 video scan (-an) + fast ebur128+silencedetect audio scan (-vn)
   const [rV, rA] = await Promise.all([
     vStream
-      ? runFfmpegAsync(["-hide_banner", "-i", mp4, "-an", "-vf", "scale=480:270:flags=fast_bilinear,blackdetect=d=0.5:pix_th=0.05,freezedetect=n=-60dB:d=2.0", "-f", "null", "-"])
+      ? runFfmpegAsync(["-hide_banner", "-i", mp4, "-an", "-vf", "scale=480:270:flags=fast_bilinear,blackdetect=d=0.5:pix_th=0.05,freezedetect=n=-60dB:d=2.0" + lumaFilter, "-f", "null", "-"])
       : Promise.resolve({ status: 0, stderr: "" }),
     aStream
       ? runFfmpegAsync(["-hide_banner", "-i", mp4, "-vn", "-af", "silencedetect=n=-55dB:d=2.5,ebur128=peak=true:framelog=quiet", "-f", "null", "-"])
@@ -160,6 +166,7 @@ export async function qcMp4(mp4, { epDir = null, targetLufs = -14, cfg = null } 
   if (rA.status !== 0) throw new Error(`ffmpeg audio QC pass failed (${rA.status}): ${(rA.stderr || "").slice(-400)}`);
   const errV = rV.stderr || "";
   const errA = rA.stderr || "";
+  const luma = h3 ? Array.from(errV.matchAll(/lavfi\.signalstats\.YAVG=([\d.]+)/g), m=>Number(m[1])) : null;
 
   // 1. Loudness + True Peak (ebur128 Summary block — 15x faster than loudnorm, exact EBU R128 I / LRA / True Peak)
   let loudness = null;
@@ -231,7 +238,7 @@ export async function qcMp4(mp4, { epDir = null, targetLufs = -14, cfg = null } 
     if (x.d >= 3.0) {
       issues.push({
         code: "FREEZE", at: fmt(x.a), dur: +x.d.toFixed(2), shot: ov[0]?.id || "-",
-        msg: `frozen video ${fmt(x.a)}–${fmt(x.b)} (${x.d.toFixed(2)} s${ov[0] ? `, ${ov[0].id}` : ""}) during moving-camera shot`,
+        msg: `frozen video ${fmt(x.a)}–${fmt(x.b)} (${x.d.toFixed(2)} s${ov[0] ? `, ${ov[0].id}` : ""})${h3 ? "" : " during moving-camera shot"}`,
       });
     } else {
       notes.push({ code: "FREEZE_SHORT", at: fmt(x.a), dur: +x.d.toFixed(2), shot: ov[0]?.id || "-" });
@@ -257,6 +264,7 @@ export async function qcMp4(mp4, { epDir = null, targetLufs = -14, cfg = null } 
 
   return {
     file: mp4,
+    ...(h3 ? {luma} : {}),
     duration_s: +dur.toFixed(2),
     elapsed_s: +((Date.now() - t0) / 1000).toFixed(1),
     video: vStream ? { codec: vStream.codec_name, w: vStream.width, h: vStream.height, fps: vStream.r_frame_rate, frames: Number(vStream.nb_frames || 0) } : null,

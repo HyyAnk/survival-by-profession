@@ -104,6 +104,11 @@ test("resume remains read-only and separate from writing, locking and production
 
 test("review, revision and full draft preserve separate story decisions", () => {
   assert.deepEqual(ids("Kiểm tra Story Outline"), ["story.review"]);
+  assert.deepEqual(router.route("Duyệt").candidates, ["story.approve", "story.lock"]);
+  assert.deepEqual(ids("Duyệt kịch bản v03"), ["story.lock"]);
+  assert.deepEqual(ids("Duyệt Outline"), ["story.approve"]);
+  assert.equal(router.route("Chưa duyệt kịch bản").plans, undefined);
+  assert.deepEqual(ids("Đã duyệt kịch bản chưa?"), ["story.resume"]);
   assert.deepEqual(ids("Kiểm tra bản khóa"), ["story.check"]);
   assert(router.lookup("story.check").required.some(d => d.id === "room-current"));
   const [review] = router.route("Góp ý phần kết E047, đừng sửa kịch bản").plans;

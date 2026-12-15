@@ -58,8 +58,10 @@ export function framingSummary(report,shots,warnings) {
     const tight = f.seconds.close+f.seconds.detail >= duration*.5;
     if (tight && !s.beat) warnings.push("[CAM_SCALE] shot "+i+" reads close without a named beat");
     if (tight && prev?.tight) warnings.push("[CAM_SCALE] consecutive close-ups at "+s.t0+"s");
-    if (f.cropped > .25) warnings.push("[CAM_EDGE] shot "+i+" crops a head in "+Math.round(f.cropped*100)+"% of samples");
-    for (const [id,share] of Object.entries(f.visibility))
+    const handInsert = s.emphasis === "detail" && s.cinematic?.role === "detail";
+    if (!handInsert && f.cropped > .25) warnings.push("[CAM_EDGE] shot "+i+" crops a head in "+Math.round(f.cropped*100)+"% of samples");
+    // A detail shot is checked against the projected hands. Faces may be outside by design.
+    for (const [id,share] of Object.entries(handInsert ? {} : f.visibility))
       if (share < .5) warnings.push("[CAM_VISIBILITY] shot "+i+" "+id+" head visible in "+Math.round(share*100)+"% of samples");
     const ids = Object.keys(f.visibility).sort().join("|");
     if (ids && prev?.ids === ids && !s.beat && !prev.beat && prev.look === s.look &&

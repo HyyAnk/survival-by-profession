@@ -1,6 +1,6 @@
 // Make cuts on changes of information. Never erase a short entrance, marked beat or memory.
 function canHold(a,b) {
-  if (!a?.frame || !b.frame || a.beat || b.beat || a.look !== b.look || b.t0 !== a.t1) return false;
+  if (!a?.frame || !b.frame || a.cameraCue || b.cameraCue || a.beat || b.beat || a.look !== b.look || b.t0 !== a.t1) return false;
   if (a.frame.vehicle || b.frame.vehicle) return a.key === b.key && !!a.key;
   const same = a.subjects.length === b.subjects.length && b.subjects.every(id => a.subjects.includes(id));
   const contained = b.subjects.every(id => a.subjects.includes(id));
@@ -22,5 +22,5 @@ export function paceSequence(drafts) {
       if (shot.intent === "travel") last.intent = "travel";
     } else held.push({...shot});
   }
-  return held.map(({key, ...shot}) => shot);
+  return held.map(({key, cameraCue, ...shot}) => shot);
 }

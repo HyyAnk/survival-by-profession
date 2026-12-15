@@ -6,7 +6,7 @@ import os from "node:os";
 import {test} from "node:test";
 import {pathToFileURL} from "node:url";
 import {roomRoot,video} from "../registry/roots.mjs";
-import {sample,sandbox} from "./writing-fixture.mjs";
+import {sample,sandbox,reviewedSample} from "./writing-fixture.mjs";
 import {analyze,capabilities,feasibility} from "../../pipeline/h3/bridge/index.mjs";
 import {hash,seal,openPacket} from "../../pipeline/h3/bridge/packet.mjs";
 import {extractRequirements} from "../../pipeline/h3/venue/fit/requirements.mjs";
@@ -15,8 +15,9 @@ import {bindEpisode} from "../../pipeline/h3/venue/fit/bindings.mjs";
 
 const id="H3-E999";
 const json=file=>JSON.parse(fs.readFileSync(file));
-const draft=sample().replaceAll("BEL-pier","BEL-aquarium")
+const original=sample().replaceAll("BEL-pier","BEL-aquarium")
   .replace("You hear the bell.", "You walk to the gate. You are afraid.");
+const {draft,review: fightReview}=reviewedSample(original);
 const locked=draft.replace("status: draft","status: locked\nlocked_on: 2026-12-14");
 
 test("S5 catalogue separates evidence and searches live catalogues",()=>{
@@ -109,7 +110,8 @@ test("S5 local ledger → repeatable export → isolated ingest → real compile
   const {root}=sandbox(t), folder=path.join(root,"stories",id);
   for (const name of ["bridge.mjs","bridge","workspace.mjs","handoff.mjs","handoff"])
     fs.cpSync(path.join(roomRoot(),"tools",name),path.join(root,"tools",name),{recursive:true});
-  fs.cpSync(path.join(video,"pipeline/h3/bridge/packet.mjs"),path.join(root,"pipeline/h3/bridge/packet.mjs"));
+  for (const name of ["packet.mjs","beats.mjs"])
+    fs.cpSync(path.join(video,"pipeline/h3/bridge",name),path.join(root,"pipeline/h3/bridge",name));
   fs.mkdirSync(folder,{recursive:true});
   const put=(name,text)=>fs.writeFileSync(path.join(folder,name),text);
   const save=(n,action,...flags)=>run(root,"tools/handoff.mjs",[id,action,"--rev",String(n),"--by","fixture",...flags]);
@@ -122,6 +124,7 @@ test("S5 local ledger → repeatable export → isolated ingest → real compile
   save(2,"draft","--file","draft_v01.md","--summary","Draft");
   publish(3,1);
   assert(!fs.existsSync(path.join(folder,"production")));
+  put("draft_v01.fights.json",fightReview);
   save(3,"ready","--checks","fixture");
   const name=id+"_script_final.md";
   put(name,locked);

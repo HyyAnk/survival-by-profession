@@ -36,8 +36,8 @@ test("the local index links all ten active writing modules and keeps the example
 
 test("early story work selects narrative modules without requiring production sources", () => {
   const expected = {
-    resume: ["story-revisions"], create: [...modules.slice(0, 5), "outline-system", "outline-bible", "outline-template"], review: ["writing-review"], approve: ["story-revisions"],
-    revise: ["writing-principles", "writing-continuity", "writing-review", "outline-system", "story-revisions"],
+    resume: ["story-revisions"], create: [...modules.slice(0, 6), "writing-review", "outline-system", "outline-bible", "outline-template"], review: ["writing-voice", "writing-review"], approve: ["story-revisions"],
+    revise: ["writing-principles", "writing-voice", "writing-continuity", "writing-review", "outline-system", "story-revisions"],
   };
   for (const [step, topics] of Object.entries(expected)) {
     const ids = required("story." + step);
@@ -49,10 +49,42 @@ test("early story work selects narrative modules without requiring production so
   }
 });
 
+test("second-person narration reaches both reading languages and the editorial pass", () => {
+  for (const step of ["create", "review", "revise", "write", "check"]) {
+    assert(required("story." + step).includes("writing-voice"), step);
+  }
+  for (const id of ["outline-system", "writing-rounds", "writing-session"]) {
+    assert(read(registry.document(id).path).includes("06_NARRATION_DIALOGUE.md"), id);
+  }
+  for (const id of ["writing-example", "outline-example"]) {
+    const prose = read(registry.document(id).path).split(/^## Câu chuyện$/m).at(-1);
+    assert.match(prose, /Ngày 0[^\n]*\bbạn\b/iu, id);
+    assert.match(prose, /Ngày 60[^\n]*\bbạn\b/iu, id);
+  }
+});
+
+test("editorial quality follows the story through writing and stays separate from job scoring", () => {
+  for (const step of ["create", "revise", "review", "write", "check"]) {
+    assert(required("story." + step).includes("writing-review"), step);
+  }
+  const review = read(registry.document("writing-review").path);
+  const sections = review.split(/^#{2,3} /m);
+  for (const heading of ["Bảng điểm 100", "Chấm riêng từng trận trên 100"]) {
+    const section = sections.find(text => text.startsWith(heading));
+    assert(section, heading);
+    const weights = [...section.matchAll(/^\| [^|]+ \| (\d+) \|/gm)].map(match => Number(match[1]));
+    assert.equal(weights.length, 10, heading);
+    assert.equal(weights.reduce((sum, weight) => sum + weight, 0), 100, heading);
+  }
+  for (const id of ["outline-system", "writing-rounds"]) {
+    assert(read(registry.document(id).path).includes("09_EDITORIAL_REVIEW.md"), id);
+  }
+});
+
 test("hook gives stage-specific reading, including combined requests, without echoing prose", () => {
   for (const [query, docs] of [
     ["Góp ý phần kết", ["09_EDITORIAL_REVIEW"]],
-    ["Viết câu chuyện mới", ["01_CHANNEL_IDENTITY", "05_STORY_STRUCTURE"]],
+    ["Viết câu chuyện mới", ["01_CHANNEL_IDENTITY", "05_STORY_STRUCTURE", "06_NARRATION_DIALOGUE"]],
     ["Duyệt Outline, hoàn thiện kịch bản", ["06_NARRATION_DIALOGUE", "10_PRODUCTION_CONTRACT"]],
   ]) {
     const message = advice(query + " PRIVATE");

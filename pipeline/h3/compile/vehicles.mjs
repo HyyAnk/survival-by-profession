@@ -26,6 +26,7 @@ import { vehicleAt, vehiclePoint, TWO_WHEEL } from "../../../channel/h3/engine/m
 import { HAUL_LEAD } from "../../../channel/h3/engine/motion-board-moving.js";
 import { cityRoads, routeOnRoads, routeViaNearestRoad } from "./road-route.mjs";
 
+import { blockCoaches } from "./coach-blocking.mjs";
 const KIT_URL = pathToFileURL(path.join(ROOT, "channel", "atlas", "kit")).href + "/";
 const r2 = (x) => Math.round(x * 100) / 100;
 const r3 = (x) => Math.round(x * 1000) / 1000;
@@ -140,7 +141,9 @@ export function detectSceneVehicles({ scene, front, entry, placeName, hour = 12,
   const firstBoard = lineTexts.findIndex((t) => VEH_BOARD_RE.test(t));
   const firstDrive = lineTexts.findIndex((t) => VEH_DRIVE_RE.test(t) || VEH_RAM_RE.test(t) || VEH_SWERVE_RE.test(t) || /\b(windscreen|windshield|bonnet|tailgate|steering wheel|car window|bus aisle)\b/i.test(t));
   const castRider = castItems.some((it) => !isCastVehicleEntry(it.who, it.state) && VEH_SEAT_STATE.some((s) => s.re.test(`${it.who} ${it.state || ""}`)));
-  const startsRiding = !!primary && (castRider || (firstDrive >= 0 && (firstBoard < 0 || firstDrive < firstBoard)));
+  const bus = primary?.model.id === "bus";
+  const aboard = lineTexts.some((text) => /^(?:you|we) (?:drive|steer|ride|sit (?:in|on)|are (?:in|on|aboard))\b/i.test(text));
+  const startsRiding = !!primary && (castRider || ((!bus || aboard) && firstDrive >= 0 && (firstBoard < 0 || firstDrive < firstBoard)));
   const hasMovingVehicles = !!primary && (VEH_DRIVE_RE.test(allTxt) || VEH_RAM_RE.test(allTxt) || VEH_SWERVE_RE.test(allTxt) || VEH_BRAKE_RE.test(allTxt) || VEH_STUNT_RE.test(allTxt) || /\b(chase|highway|road|avenue|street|convoy|moving|speeding)\b/i.test(barTxt));
 
   const dur = Math.max(4, (scene.end ?? 20) - (scene.start ?? 0));
@@ -163,6 +166,7 @@ export function detectSceneVehicles({ scene, front, entry, placeName, hour = 12,
   return {
     vehicles,
     startsRiding,
+    castRider,
     hasMovingVehicles,
     nonRoadNotice,
     roadSpan,
@@ -256,6 +260,10 @@ function resolveRoadPoint(s, baseOrigin, yaw, roadLine = null, laneOff = 0) {
 export async function compileSceneVehicles({
   detected, scene, L, D, people, st, set, tr, at, busy, subjectOf, gap, stage, cityAnchor, moveToFn, onVehicles = null,
 }) {
+  if (detected?.coaches) return blockCoaches({
+    coaches: detected.coaches, L, D, people, tr, at, point: vehiclePoint,
+    prepare: (vehicles) => prepareVehicles({ vehicles }, KIT_URL), onVehicles,
+  });
   if (!detected?.vehicles?.length) {
     if (detected?.nonRoadNotice) {
       gap(stage, { kind: "other", what: `scene mentions "${detected.nonRoadNotice}" (watercraft/rail/aircraft S3 auto-compiler not yet wired — stage vehicle manually or keep road vehicle)` });
@@ -274,12 +282,13 @@ export async function compileSceneVehicles({
   const yaw = detected.yaw || (set?.road?.axis === "x" && !cityAnchor?.outdoor ? Math.PI / 2 : 0);
   const roadFallback = set?.road ? (set.road.axis === "x" ? [0, set.road.coord] : [set.road.coord, 0]) : [0, 0];
   const parkedMark = !detected.hasMovingVehicles
-    ? (set?.marks || []).find((m) => m.vehicle && Array.isArray(m.pos))
+    ? [...(set?.marks?.values() ?? [])].find((m) => m.vehicle &&
+        (Array.isArray(m.pos) ? m.pos.length >= 3 : Number.isFinite(m.x) && Number.isFinite(m.z)))
     : null;
   const origin = cityAnchor?.outdoor && cityAnchor?.roadCentre
     ? cityAnchor.roadCentre
     : parkedMark
-      ? [r2(parkedMark.pos[0]), r2(parkedMark.pos[2])]
+      ? [r2(parkedMark.pos?.[0] ?? parkedMark.x), r2(parkedMark.pos?.[2] ?? parkedMark.z)]
       : roadFallback;
   let effYaw = parkedMark && parkedMark.yaw != null ? parkedMark.yaw : yaw;
   let roadLine = cityAnchor?.outdoor ? cityAnchor.roadLine : null;
@@ -349,7 +358,7 @@ export async function compileSceneVehicles({
       if (VEH_REVERSE_RE.test(text)) {
         reverses.push([r3(l.a + 0.15), r3(Math.min(D, l.b + 0.6))]);
       }
-      if (VEH_ALIGHT_RE.test(text) && (tBoard == null || l.a > tBoard + 0.5)) {
+      if (VEH_ALIGHT_RE.test(text) && !/\bsteps? out of (?:the )?line\b/i.test(text) && (tBoard == null || l.a > tBoard + 0.5)) {
         tAlight = r3(Math.max(0.5, l.a + 0.3));
         alightLine = l;
         if (/\b(jumps?|leaps?|vaults?|bails?|dives?)\b/i.test(text)) alightHow = /\b(bed|rail|pickup)\b/i.test(text) ? "jump" : "quick";
@@ -587,6 +596,10 @@ export async function compileSceneVehicles({
     const explicitSeat = VEH_SEAT_STATE.some((s) => s.re.test(pTxt));
     const explicitlyOnFoot = /\b(outside|verge|shoulder|street|running|foot|chasing)\b/i.test(pTxt);
     const mentionedBoarding = boardLine && !explicitSeat && (explicitlyOnFoot || p.id === "you" || subjectOf(boardLine, people) === p || new RegExp(`\\b${p.id}\\b`, "i").test(boardLine.text));
+    // A named driver in the cast does not put the rest of the scene on the bus.
+    if (detected.castRider && !explicitSeat && !mentionedBoarding) continue;
+    if (primaryRaw.model.id === "bus" && !explicitSeat && !detected.startsRiding &&
+        (!mentionedBoarding || !/\b(bus|coach|aboard|aisle)\b/i.test(boardLine.text))) continue;
     if (!detected.startsRiding && !explicitSeat && !mentionedBoarding && living.length > 2) continue;
 
     const pref = defaultSeatFor(primarySpec.id, primaryRaw.model, people, p, L.map((x) => x.text).join(" "));

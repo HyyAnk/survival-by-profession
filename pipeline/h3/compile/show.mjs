@@ -187,9 +187,9 @@ function buildFloorplanSpec({ showText, set, people, at, fortify, t0, t1, layout
     .filter((m) => m.kind !== "zone")
     .map((m) => ({
       id: m.id,
-      label: m.name.slice(0, 14).toUpperCase(),
+      label: (m.name || m.id.replace(/_/g, " ")).slice(0, 14).toUpperCase(),
       at: proj([m.x, m.z]),
-      highlight: low.includes(m.id.replace(/_/g, " ")) || low.includes(m.name.toLowerCase()),
+      highlight: low.includes(m.id.replace(/_/g, " ")) || Boolean(m.name && low.includes(m.name.toLowerCase())),
     }));
 
   const fpActors = (people || [])
@@ -307,6 +307,11 @@ export function compileShowForScene({ scene, L, front, entry, placeName, set, pe
   for (const raw of showTexts) {
     const txt = String(raw || "").trim();
     if (!txt) continue;
+    // This is a direction to the editor. Keep the physical clock on the review list.
+    if (scene.bar?.cold && /\bclock\b.*\b\d{1,2}:\d{2}\b.*\bcut to\b.*\bearlier\b/i.test(txt)) {
+      unresolved.push({ t0: 0, t1: D, what: txt, why: "Check clock placement in the opening shot against the time bar." });
+      continue;
+    }
 
     // Anchor window to the dialogue block (+ the line right before it that mentions the % SHOW subject)
     const talk = L.filter((l) => l.dialogue);
@@ -322,7 +327,7 @@ export function compileShowForScene({ scene, L, front, entry, placeName, set, pe
 
     let spec;
     const zoneOrMarkMatch = [...(set?.zones?.values() || []), ...(set?.marks?.values() || [])].some(
-      (z) => txt.toLowerCase().includes(z.id.replace(/_/g, " ")) || txt.toLowerCase().includes((z.name || "").toLowerCase())
+      (z) => txt.toLowerCase().includes(z.id.replace(/_/g, " ")) || (z.name && txt.toLowerCase().includes(z.name.toLowerCase()))
     );
 
     if (/\b(cctv|cameras?|monitors?|feeds?|surveillance)\b/i.test(txt)) {

@@ -29,7 +29,7 @@ export function createH3Renderer(canvas) {
  *  2) Renders view-space Normal + Depth buffer (excluding non-solid FX) for Sobel edge detection.
  *  3) Composites smooth antialiased charcoal ink outlines + soft vignette.
  */
-export function createOutlineComposer(renderer, scene, camera, { excludeFromOutline = [], inkStrength = 1, film = null, aerial = false } = {}) {
+export function createOutlineComposer(renderer, scene, camera, { excludeFromOutline = [], inkStrength = 1, film = null, doorOpening, aerial = false } = {}) {
   const width = 1920;
   const height = 1080;
 
@@ -67,7 +67,7 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
   const postScene = new THREE.Scene();
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-  const lighting = createFilmLighting(scene, camera, film);
+  const lighting = createFilmLighting(scene, camera, film, doorOpening);
   const compositeMat = new THREE.ShaderMaterial({
     uniforms: {
       tColor: { value: colorRT.texture },
@@ -281,6 +281,7 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
     depthTex.dispose();
     normalMat.dispose();
     maskMat.dispose();
+    lighting?.dispose();
     compositeMat.dispose();
     quad.geometry.dispose();
   }
@@ -288,8 +289,8 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
   /** sky.js: fade the ink with the scene fog (near / far in metres); never called = no fade */
   function setFog(near, far) { compositeMat.uniforms.uFogNear.value = near; compositeMat.uniforms.uFogFar.value = far; }
 
-  const setSky = film?.outdoor ? state => {
-    updateFilmSky(compositeMat.uniforms, film, state);
+  const setSky = film?.outdoor || film?.probes ? state => {
+    if (film.outdoor) updateFilmSky(compositeMat.uniforms, film, state);
     lighting?.setSky(state);
   } : null;
   return { render, prepareDepth, depthTexture: depthTex, hasWaterMask: () => _hasWaterMask, dispose, setFog, setSky };

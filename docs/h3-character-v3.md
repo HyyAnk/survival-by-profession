@@ -4,12 +4,18 @@ Ngày 12/12/2026. Phạm vi là người sống trong H3 Film. Chế độ Ink g
 
 ## Dùng trong cảnh
 
+- Với mũ ôm đầu `beanie`, thêm `capThumbprints: "#fffef2"` trong cấu hình nhân vật để gắn hai dấu sơn phía sau mũ. Dấu đi cùng mũ khi nhân vật quay đầu. Cảnh thử H3-E047 đặt trực tiếp trong cast, chưa tự suy từ lời kể.
+
 - `cast.actors[id].build` nhận `regular`, `broad`, `lean` hoặc `compact`. Nếu bỏ trống, director chọn ổn định theo ID. Dùng cùng ID hoặc chỉ định cùng build qua các tập. `height` và `hands` có trước vẫn có hiệu lực. Bàn tay mở và khum dùng GLB có sẵn. Khớp đùi và cẳng chân luôn dài bằng nhau để khớp bộ giải chân. Tóc rẽ ngôi và tóc vuốt có thêm mảng nổi.
 - `scene.actors[id].exprTracks` dùng giây của cảnh. Ví dụ `{"t0":1,"t1":3.4,"expr":"worried","from":"focused","intensity":0.8,"fade":0.25}`. Cường độ từ 0 đến 1. Mặc định chuyển trong 0,18 giây từ nét liền trước hoặc calm. Đặt fade bằng 0 cho thay đổi tức thời.
 - 24 nét ở `channel/h3/engine/face-performance.js` gồm `calm focused curious skeptical`, `smile happy relieved hopeful`, `sad disappointed despair grieving`, `worried uneasy surprised panic`, `annoyed grim furious shout`, `exhausted pain determined dazed`. Chớp mắt là lớp riêng. Các trạng thái đặc biệt như mắt nhắm sau khi gục và biến đổi dùng đường vẽ chuyên biệt.
 - Một lượt thoại có thể ghi `{"actor":"a","to":"b","t0":1.5,"t1":3.2,"text":"Wait for me.","manner":"whisper","emotion":"uneasy","reaction":"worried"}`. Người nghe phản ứng sau tối đa 0,22 giây. Câu trả lời được ưu tiên khi có hai lượt chồng nhau. Chọn `listen:false` để tắt nhìn lại và phản ứng của người nghe. Chọn `acting:false` để tắt riêng lớp diễn theo câu. Các lệnh nhìn được đạo diễn đặt trước vẫn ưu tiên.
 - Trình biên dịch H3 tự lấy chữ, cách nói và WAV sau khi cắt âm thanh. Với cảnh cũ, bổ sung `text` cho mỗi câu trong `scene.speech` hoặc dùng `--from <episode> --offset <giây>` cho câu tự động. Chạy `node pipeline/h3/speech.mjs <stageDir> --dry-run`, bỏ `--dry-run` để ghi và build lại. Chỉ thêm chữ khi chứa trọn câu đúng với WAV. Câu trộn nhiều người cần khoảng thời gian riêng cho từng người.
 - `env` có 30 mức mẫu mỗi giây, mỗi mức từ 0 đến 3. `visemes` có một ký tự mỗi mẫu. R nghỉ, M khép môi M/B/P, F răng môi F/V, A mở, E kéo ngang, O tròn, U chúm, L nâng lưỡi, S sát răng, C cho CH/SH, T cho TH, D cho nhóm phụ âm còn lại. Có thể sửa tay và đặt `visemesHand:true`. Đặt `envHand:true` để giữ đường âm lượng đã vẽ và bỏ qua phân tích tự động.
+
+## Diễn xuất xuyên cảnh
+
+[Đợt 11](h3-story-package.md#đợt-11--character-performance-và-persistent-state) dùng chung `exprTracks`, `eyes` và `motion.add`. S3 áp dụng nét mặt được giữ từ cảnh trước, sau đó xử lý từng nhịp trên đồng hồ thoại trước khi chọn góc máy. Khẩu hình vẫn theo giọng gốc. Đối chiếu `opening`, `records`, `closing` trong `compiled.performance` với nét mặt trước và sau điểm cắt. Kiểm tra cả khi tua ngược và khi nhân vật đang cầm đồ.
 
 ## Phạm vi và giới hạn
 

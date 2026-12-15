@@ -34,6 +34,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { ROOT, HF_RENDER, ensureDir, readJson, loadConfig } from "../lib/common.mjs";
+import { createGiStager } from "./gi/stage.mjs";
 import { validateH3Episode } from "./validate.mjs";
 import { stageEngine, stageModels, stageAtlas, buildSkyFor, buildFoleyFor, buildAmbienceFor, copyRecursive } from "./build.mjs";
 import { planEpisodeMusicCues, buildBgmStem } from "./audio-score.mjs";
@@ -243,6 +244,16 @@ ${ov.html}
 ${audioTags}
     </div>
 
+    <script>
+      // Register before the module imports. HyperFrames waits on promises only,
+      // and the direct WebCodecs worker waits for the final boolean.
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady["h3"] = new Promise(function (resolve, reject) {
+        window.__h3ResolveReady = resolve;
+        window.__h3RejectReady = reject;
+      });
+    </script>
     <script type="module">
       import { mountH3Scene, updateShowOverlays } from "./assets/h3/index.js";
 
@@ -254,9 +265,6 @@ ${audioTags}
       const MASTER_FADE_IN = ${Number(masterFadeIn).toFixed(3)};
       const MASTER_FADE_OUT = ${Number(masterFadeOut).toFixed(3)};
 
-      window.__hf = window.__hf || {};
-      window.__hf.buildReady = window.__hf.buildReady || {};
-      window.__hf.buildReady["h3"] = false;
       window.__timelines = window.__timelines || {};
 
       const placeAt = (t) => {
@@ -372,10 +380,12 @@ ${ov.js ? ov.js.replace(/^/gm, "        ") : ""}
 
         window.__timelines["main"] = tl;
         window.__hf.buildReady["h3"] = true;
+        window.__h3ResolveReady(true);
       }
 
       init().catch((err) => {
         console.error("[H3 INIT FAILED]", err);
+        window.__h3RejectReady(err);
         throw err;
       });
     </script>
@@ -384,7 +394,7 @@ ${ov.js ? ov.js.replace(/^/gm, "        ") : ""}
 `;
 }
 
-export async function buildH3MultiEpisode(epDirInput, { skipCheck = false } = {}) {
+export async function buildH3MultiEpisode(epDirInput, { skipCheck = false, giCacheDir } = {}) {
   const epDir = path.resolve(epDirInput);
   const ep = loadEpisode(epDir);
 
@@ -428,6 +438,7 @@ export async function buildH3MultiEpisode(epDirInput, { skipCheck = false } = {}
 
   // place data + audio, the episode's own audio; one <audio> tag per stem at its video time
   const tags = [];
+  const gi = [], cacheStage = createGiStager(assetsDir, giCacheDir);
   const audioBase = 100;
   const tag = (id, src, start, dur, vol) =>
     tags.push(`      <audio id="${id}" src="${src}" data-start="${fx3(start)}" data-duration="${fx3(dur)}" data-track-index="${audioBase + tags.length}" data-volume="${vol}" preload="auto"></audio>`);
@@ -450,7 +461,8 @@ export async function buildH3MultiEpisode(epDirInput, { skipCheck = false } = {}
     }
     fs.writeFileSync(path.join(pdir, "scene.json"), JSON.stringify(buildStagedScene(p), null, 2));
 
-    const world = readJson(path.join(p.dir, "world.json"));
+    const world = readJson(path.join(pdir, "world.json"));
+    gi.push({ place: p.id, rooms: cacheStage(world, pdir) });
     if (world.city?.layout) for (const f of [`${world.city.layout}.json`, `${world.city.layout}.shade.json`, `${world.city.layout}.shade.bin`, `${world.city.layout}.far.json`, `${world.city.layout}.far.bin`]) {
       if (fs.existsSync(path.join(assetsDir, "city", f))) copyRecursive(path.join(assetsDir, "city", f), path.join(pdir, "city", f));   // + the terrain shade + the far city
     }
@@ -548,7 +560,12 @@ export async function buildH3MultiEpisode(epDirInput, { skipCheck = false } = {}
 
   if (!skipCheck) {
     console.log(`[H3 EPISODE] Running ${HF_RENDER} check...`);
-    const r = spawnSync("npx", ["--yes", HF_RENDER, "check", "--json"], { cwd: videoDir, shell: true, encoding: "utf8" });
+    // Long H3 cuts mount all WebGL scenes before the first seek. Allow a slow
+    // sample to finish while keeping every default browser and layout check.
+    const timeout = ep.duration > 450 ? "15m" : "6m";
+    const r = spawnSync("npx", ["--yes", HF_RENDER, "check", "--json", "--timeout=" + timeout], {
+      cwd: videoDir, shell: true, encoding: "utf8", windowsHide: true,
+    });
     if (r.status !== 0) {
       console.error(r.stdout || "");
       console.error(r.stderr || "");
@@ -558,7 +575,7 @@ export async function buildH3MultiEpisode(epDirInput, { skipCheck = false } = {}
     if (!parsed.ok && !parsed.passed) throw new Error(`hyperframes check failed:\n${r.stdout}`);
     console.log(`[H3 EPISODE] HyperFrames check PASSED (${videoDir})`);
   }
-  return { videoDir, duration: ep.duration, places: ep.places.length };
+  return { videoDir, duration: ep.duration, places: ep.places.length, gi };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {

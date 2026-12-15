@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ROOT, readJson } from "../lib/common.mjs";
 import { checkFilmLook } from "../../channel/h3/engine/film-look.js";
+import { checkFlow } from "../../channel/h3/engine/crowd-flow.js";
 import { eyeTrack } from "../../channel/h3/engine/eye-cues.js";
 
 const EPISODE_CODE_RE = /\b(?:H\d+-[A-Z]{2,4}-?)?E\d{3}\b/i;
@@ -283,6 +284,10 @@ export async function validateH3Episode(epDirInput) {
       }
       scene.crowds.forEach((cr, i) => {
         const tag = `[CROWD_SCHEMA] scene.crowds[${i}]`;
+        if (cr?.behavior != null) {
+          const issue = checkFlow(cr, prefabsById, castMap);
+          if (issue) errors.push(tag + " " + issue);
+        }
         if (!cr?.id) errors.push(`${tag} missing id`);
         if (cr?.kind != null && cr.kind !== "zombie" && cr.kind !== "living") {
           errors.push(`${tag} invalid kind "${cr.kind}" (expected "zombie" or "living")`);

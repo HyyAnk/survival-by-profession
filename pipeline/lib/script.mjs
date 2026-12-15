@@ -503,6 +503,15 @@ export function parseScript(md, { stage = "production", onRepair, includeProduct
 
 
   // dialogue lines (docs/script-agent-dialogue-prompt.md): every speaker / listener is a character of the frontmatter
+  if (h3 && front.narration_mode === "third_person") {
+    const alias = idOf(front.protagonist?.name?.split(/\s+/)[0] || "");
+    if (!alias || (alias !== "you" && castIds(front).has(alias)))
+      throw new Error("third_person needs an unambiguous protagonist name");
+    for (const l of lines) if (l.dialogue) {
+      if (l.speaker === alias) l.speaker = "you";
+      if (l.to === alias) l.to = "you";
+    }
+  }
   const dlgLines = lines.filter((l) => l.dialogue);
   if (dlgLines.length) {
     const ids = castIds(front);

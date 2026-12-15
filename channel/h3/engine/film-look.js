@@ -22,6 +22,8 @@ export function checkFilmLook(world) {
   if (look.extendSet !== undefined && typeof look.extendSet !== "boolean") errors.push("world.look.extendSet must be boolean");
   if (look.windowSun !== undefined && typeof look.windowSun !== "boolean") errors.push("world.look.windowSun must be boolean");
   if (look.surfaceLayers !== undefined && typeof look.surfaceLayers !== "boolean") errors.push("world.look.surfaceLayers must be boolean");
+  if (look.irradianceProbes !== undefined && typeof look.irradianceProbes !== "boolean") errors.push("world.look.irradianceProbes must be boolean");
+  if (look.portalGI !== undefined && typeof look.portalGI !== "boolean") errors.push("world.look.portalGI must be boolean");
   const lighting = look.lightingV2;
   if (lighting !== undefined && lighting !== false) {
     if (!lighting || typeof lighting !== "object" || Array.isArray(lighting)) {
@@ -49,10 +51,17 @@ export function resolveFilmLook(world) {
   const weather = world.sky?.weather;
   const wet = ["rain", "storm", "snow", "blizzard", "fog"].includes(weather);
   const v2 = look.lightingV2 !== false;
+  const useProbes = !outdoor && v2 && look.lightingV2?.bounce !== false && look.irradianceProbes !== false;
   const unpowered = v2 && blackout === true;
   const hasAlarm = !outdoor && !unpowered && !!world.prefabs?.some(p => p.type === "gym_double_doors" && p.alarm !== false);
   return {
     outdoor, night, blackout, hasAlarm, unpowered,
+    probeMains: !blackout && (!world.venueEnvironment?.power || world.venueEnvironment.power === "normal"),
+    useProbes, portalGI: useProbes && look.portalGI !== false,
+    probes: useProbes && world.bakedGi ? {
+      data: world.bakedGi,
+      sky: { weather: world.lighting?.weather, ...world.sky, time: world.sky?.time ?? hour ?? (night ? 22 : dusk ? 18 : 12) },
+    } : null,
     bounce: v2 && !unpowered && look.lightingV2?.bounce !== false,
     contact: v2 && look.lightingV2?.contact !== false,
     shafts: v2 && !unpowered && look.lightingV2?.shafts !== false &&

@@ -4,7 +4,7 @@
     "script-room": {
       "roles": ["EDITOR"],
       "read": ["room-rules", "writing-v7", "owner-notes", "stories"],
-      "boundary": "Đọc hồ sơ đúng tập ở S. V chỉ cung cấp dữ liệu. Tách duyệt nội dung khỏi khóa tập."
+      "boundary": "Đọc hồ sơ đúng tập ở S. V chỉ cung cấp dữ liệu. Duyệt kịch bản hoàn chỉnh gồm khóa, Drive và Tracker. Duyệt Outline chỉ áp dụng cho Outline."
     },
     "venue-fit": {
       "roles": ["DIRECTOR"],
@@ -78,12 +78,12 @@
       "mode": "edit",
       "title": "Tạo câu chuyện và Outline",
       "match": ["tạo câu chuyện", "tạo truyện", "viết truyện mới", "viết câu chuyện", "viết kịch bản mới", "lên ý tưởng", "viết outline mới", "phát triển ý tưởng truyện", "tạo story bible", "lập story bible", "viết story outline", "lập story outline", "tạo story outline", "tạo outline", "lập đề cương", "create story", "new story", "viết outline", "viết một câu chuyện", "tạo một câu chuyện", "tạo kịch bản", "câu chuyện tiếp theo", "viết kịch bản cho", "viết một kịch bản", "tạo câu truyện", "viết kịch bản tiếp theo", "viết kịch bản"],
-      "read": ["writing-identity", "writing-principles", "writing-characters", "writing-profession", "writing-structure", "outline-system", "outline-bible", "outline-template"],
-      "optional": ["story-revisions", "writing-visual", "writing-continuity", "writing-review", "story-matrix", "world-card", "copy-series-sequel-h3"],
+      "read": ["writing-identity", "writing-principles", "writing-characters", "writing-profession", "writing-structure", "writing-voice", "writing-review", "outline-system", "outline-bible", "outline-template"],
+      "optional": ["story-revisions", "writing-visual", "writing-continuity", "story-matrix", "world-card", "copy-series-sequel-h3"],
       "input": "Kết quả Random Picker và yêu cầu chủ kênh",
       "scope": "S/stories/<tập>/concept_vNN.md, bible_vNN.md và notes.md. Tra nội bộ tools/bridge.mjs brief khi tình tiết phụ thuộc H3.",
-      "output": "Một bản đọc tiếng Việt bảy mục đến kết thúc. Nghiên cứu, Bible và tự đánh giá giữ nội bộ",
-      "verify": "Tự đánh giá tám câu, chạy tools/check.mjs outline <concept_vNN.md> --s2 và đọc độc lập bản gửi. Chờ duyệt đúng phiên bản."
+      "output": "Một bản đọc tiếng Việt bảy mục đến kết thúc, kể ở ngôi thứ hai với “bạn”. Nghiên cứu, Bible và tự đánh giá giữ nội bộ",
+      "verify": "So ít nhất năm ý tưởng. Đọc độc lập, rà điểm nhìn theo 06, tự đánh giá tám câu, kiểm chất lượng theo 09 và chạy tools/check.mjs outline <concept_vNN.md> --s2. Chờ duyệt đúng phiên bản."
     },
     "story.review": {
       "component": "room.story",
@@ -91,8 +91,8 @@
       "title": "Nhận xét câu chuyện",
       "match": ["góp ý", "nhận xét", "đánh giá", "kiểm tra ý tưởng", "kiểm tra concept", "kiểm tra outline", "kiểm tra story outline", "đọc story bible", "kiểm tra story bible", "kiểm tra đề cương", "đọc thử", "đọc lại", "đọc toàn bộ", "đọc trọn", "xem lại", "xem toàn bộ", "xem trọn", "xem story outline", "xem outline", "đọc outline", "đọc story outline", "đọc kịch bản", "đọc câu chuyện", "đọc đề cương", "xem đề cương", "review", "cho ý kiến", "có hợp lý", "thấy sao", "bạn nghĩ sao", "có hay", "cho tôi ý kiến", "đọc và đánh giá"],
       "context": ["truyện", "kịch bản", "outline", "kết thúc", "phần kết", "cái kết", "nhân vật", "đoạn kết", "bản nháp", "story", "ending", "đề cương", "kịch bản này", "câu chuyện", "ý tưởng", "concept", "story bible"],
-      "read": ["writing-review"],
-      "optional": ["story-revisions", "outline-system", "writing-principles", "writing-characters", "writing-profession", "writing-structure", "writing-voice", "writing-visual", "writing-continuity"],
+      "read": ["writing-voice", "writing-review"],
+      "optional": ["story-revisions", "outline-system", "writing-principles", "writing-characters", "writing-profession", "writing-structure", "writing-visual", "writing-continuity"],
       "input": "Bản được nhắc tới và notes.md",
       "scope": "Chỉ đọc hồ sơ tập ở S",
       "output": "Nhận xét và tình tiết chịu ảnh hưởng",
@@ -140,12 +140,12 @@
       "title": "Sửa nội dung truyện",
       "match": ["sửa", "đổi", "thay đổi", "viết lại", "chỉnh sửa", "cập nhật", "revise", "rewrite", "thay", "chỉnh", "sửa lại"],
       "context": ["truyện", "kịch bản", "outline", "kết thúc", "phần kết", "cái kết", "đoạn kết", "lời thoại", "bản nháp", "story", "ending", "cốt truyện", "hồi 2", "số phận", "đoạn mở đầu", "câu chuyện"],
-      "read": ["writing-principles", "writing-continuity", "writing-review", "outline-system", "story-revisions"],
-      "optional": ["writing-session", "writing-rounds", "outline-template", "outline-bible", "writing-characters", "writing-profession", "writing-structure", "writing-voice", "writing-visual", "copy-series-sequel-h3", "writing-production"],
+      "read": ["writing-principles", "writing-voice", "writing-continuity", "writing-review", "outline-system", "story-revisions"],
+      "optional": ["writing-session", "writing-rounds", "outline-template", "outline-bible", "writing-characters", "writing-profession", "writing-structure", "writing-visual", "copy-series-sequel-h3", "writing-production"],
       "input": "Phiên bản gốc và góp ý",
       "scope": "Bản vNN tiếp theo và notes.md đúng tập ở S. Tra lại tools/bridge.mjs brief nếu chi tiết phụ thuộc H3 thay đổi.",
       "output": "Bản sửa cùng khác biệt cần chủ kênh xem",
-      "verify": "Giữ bản cũ. Khi sửa Outline, kiểm tra cặp mới bằng outline --s2 và so lại hệ quả."
+      "verify": "Giữ bản cũ. Khi thay tiền đề, so ít nhất năm ý tưởng. Rà điểm nhìn theo 06, kiểm chất lượng theo 09, kiểm tra cặp Outline mới bằng outline --s2 và so lại hệ quả."
     },
     "story.approve": {
       "component": "room.story",
@@ -165,20 +165,20 @@
       "mode": "edit",
       "title": "Hoàn thiện bản thảo tiếng Anh",
       "match": ["hoàn thiện kịch bản", "viết hoàn chỉnh", "viết toàn bộ kịch bản", "viết bản tiếng anh", "viết trọn kịch bản tiếng anh", "viết kịch bản từ outline đã duyệt", "viết trọn câu chuyện", "viết hết câu chuyện", "viết toàn bộ câu chuyện", "viết luôn toàn bộ câu chuyện", "viết hoàn thiện câu chuyện", "viết hoàn thiện kịch bản", "viết trọn kịch bản", "viết tiếp kịch bản", "viết tiếp câu chuyện", "viết bản nháp", "viết phần tiếp theo", "hoàn thành kịch bản", "finish script"],
-      "read": ["writing-session", "writing-rounds", "writing-structure", "writing-voice", "writing-visual", "writing-continuity", "writing-production", "room-current"],
-      "optional": ["story-revisions", "outline-system", "writing-review", "writing-rules", "drive-readme", "script-template", "copy-series-sequel-h3", "world-card", "copy-script-agent-layout-continuity-prompt", "copy-script-agent-dialogue-prompt"],
+      "read": ["writing-session", "writing-rounds", "writing-structure", "writing-voice", "writing-visual", "writing-continuity", "writing-review", "writing-production", "room-current"],
+      "optional": ["story-revisions", "outline-system", "writing-rules", "drive-readme", "script-template", "copy-series-sequel-h3", "world-card", "copy-script-agent-layout-continuity-prompt", "copy-script-agent-dialogue-prompt"],
       "input": "Câu chuyện đã duyệt và các quyết định của chủ kênh",
       "scope": "Thư mục viết nội bộ và bản đọc theo phiên bản tại S. Tra tools/bridge.mjs brief theo cảnh, rà gaps trên bản đã ghi.",
       "output": "Bản tiếng Anh, báo cáo khác biệt, bản dịch nếu yêu cầu hoặc quyết định còn thiếu",
-      "verify": "Đối chiếu bản duyệt và yêu cầu viết. Theo tools/write.mjs plan, check sau mỗi Part, prepare và finish sau R1–R9. Không tự khóa."
+      "verify": "Đối chiếu bản duyệt và yêu cầu viết. Chạy tools/write.mjs plan, check từng Part, prepare. Riêng v01, giao bản đọc cho subagent mới không kèm lịch sử, đối chiếu và sửa rồi prepare lại. Rà R1–R10, đánh giá theo 09 rồi finish. Không tự khóa."
     },
     "story.check": {
       "roles": ["REVIEWER"],
       "component": "room.check",
       "mode": "inspect",
       "title": "Kiểm tra bản nháp",
-      "match": ["kiểm tra bản nháp", "kiểm tra bản tiếng anh", "rà soát chín vòng", "kiểm tra bản thảo", "kiểm tra bản khóa", "kiểm tra bản cuối", "kiểm tra kịch bản", "check draft", "check script", "kiểm tra continuity", "kiểm tra tính liên tục"],
-      "read": ["writing-rounds", "writing-review", "writing-production", "room-current", "copy-script-agent-continuity-prompt"],
+      "match": ["kiểm tra bản nháp", "kiểm tra bản tiếng anh", "rà soát chín vòng", "rà soát mười vòng", "phản biện R10", "kiểm tra bản thảo", "kiểm tra bản khóa", "kiểm tra bản cuối", "kiểm tra kịch bản", "check draft", "check script", "kiểm tra continuity", "kiểm tra tính liên tục"],
+      "read": ["writing-rounds", "writing-voice", "writing-review", "writing-production", "room-current", "copy-script-agent-continuity-prompt"],
       "optional": ["script-template", "drive-readme", "writing-rules", "writing-continuity"],
       "input": "Bản nháp Markdown",
       "scope": "Chỉ đọc ở S và V",
@@ -190,13 +190,13 @@
       "component": "room.story",
       "mode": "lock",
       "title": "Khóa bản cuối",
-      "match": ["khóa kịch bản", "khóa tập", "khóa bản", "chốt bản final", "lock script", "khóa truyện", "khóa luôn kịch bản"],
+      "match": ["khóa kịch bản", "khóa tập", "khóa bản", "chốt bản final", "lock script", "khóa truyện", "khóa luôn kịch bản", "duyệt kịch bản", "duyệt bản final", "duyệt bản hoàn chỉnh"],
       "read": ["writing-production", "room-current", "drive-readme", "story-revisions"],
       "optional": ["writing-rules"],
-      "input": "Yêu cầu khóa rõ ràng của chủ kênh và phiên bản cuối đã kiểm tra",
+      "input": "Chủ kênh duyệt kịch bản hoàn chỉnh vừa trình (kể cả chỉ nói “Duyệt”) hoặc yêu cầu khóa đúng phiên bản đã kiểm tra",
       "scope": "Codex và Antigravity chuẩn bị bàn giao tại S. Claude thực hiện khóa, Drive và tracker theo mục Lock của S",
       "output": "Bản khóa và bằng chứng bàn giao hoặc phần còn thiếu",
-      "verify": "Kiểm tra final trước khi khóa, production trên bản khóa. Xác nhận bàn giao bằng chứng thực tế. Không tự nhập tập."
+      "verify": "Kiểm tra final và draft_vNN.fights.json theo 09–10 trước khi khóa. Mọi [FIGHT] có kết quả tiêu diệt ngắn, rà thời lượng toàn phim. Chạy production trên bản khóa. Xác nhận bàn giao bằng chứng thực tế. Không tự nhập tập."
     },
     "story.feasibility": {
       "component": "venue.fit",
@@ -217,7 +217,7 @@
       "match": ["dựng thử", "xem thử cảnh", "xem trước cảnh", "xem thử part", "preview", "demo", "render thử", "tạo bản xem thử", "build thử", "dựng demo", "xem trước part", "làm demo", "dựng thử part"],
       "read": [],
       "optional": ["h3-e902-phase7#Dùng cho tập mới"],
-      "input": "Mã tập, cảnh hoặc Part, episode.json, timeline.json và voice/narration.wav",
+      "input": "Demo tập cần mã tập, cảnh hoặc Part, episode.json, timeline.json và voice/narration.wav. Riêng thử nhịp kể ngày 30 H3-E047 dùng pilot/day30_v01.json cùng Outline v01 tại S.",
       "scope": "V/episodes/_h3_demo_* độc lập",
       "output": "Demo hoặc báo cáo build-only theo yêu cầu",
       "verify": "Đọc demo.json, kiểm tra đúng số cảnh, bản thu và engine. Chỉ báo có MP4 nếu đã render và xem."
@@ -252,7 +252,7 @@
       "mode": "build",
       "title": "Thu lời và dựng timeline",
       "match": ["thu âm", "thu lời", "tạo giọng", "làm giọng", "tạo voice", "thu lại giọng", "narration", "voice over", "sửa giọng đọc", "tạo giọng đọc"],
-      "read": ["script-agent-dialogue-prompt"],
+      "read": ["script-agent-dialogue-prompt", "bridge-contract"],
       "optional": [],
       "input": "Nguồn tập đã nhập và chỉ đạo giọng",
       "scope": "V/episodes/<tập>/voice/ và timeline.json",
@@ -264,19 +264,19 @@
       "component": "production.pipeline",
       "mode": "build",
       "title": "Dựng tập H3",
-      "match": ["dựng video", "dựng tập", "dựng phim", "build episode", "build h3", "sản xuất video", "dựng h3", "dựng tập phim", "dựng toàn bộ", "tạo video mới"],
+      "match": ["dựng video", "dựng tập", "dựng phim", "build episode", "build h3", "sản xuất video", "dựng h3", "dựng tập phim", "dựng toàn bộ", "tạo video mới", "production pilot", "nghiệm thu phim H3"],
       "read": ["h3-architecture#Scene compiler"],
       "optional": ["render-patch-cache#H3: block"],
       "input": "Mã tập và bản khóa, trạng thái hiện tại",
       "scope": "Dữ liệu sản xuất đúng tập ở V",
       "output": "Bản dựng theo phạm vi được yêu cầu",
-      "verify": "Kiểm tra status, báo cáo compiler, ảnh và phim nếu xuất. Không tự đăng."
+      "verify": "Kiểm tra status, báo cáo compiler, ảnh và phim nếu xuất. Với tập pilot, chạy node pipeline/h3/production-pilot.mjs <mã tập> và đọc production-pilot.json. Không tự đăng."
     },
     "render.patch": {
       "component": "h3.render",
       "mode": "build",
       "title": "Vá bản render",
-      "match": ["render lại", "render patch", "vá phim", "vá bản render", "sửa bản render", "rerender"],
+      "match": ["render lại", "render patch", "vá phim", "vá bản render", "sửa bản render", "rerender", "khôi phục bản vá"],
       "read": ["render-patch-cache#H3: block"],
       "optional": [],
       "input": "Bản đã render có cache và thay đổi cụ thể",
@@ -288,21 +288,21 @@
       "component": "h3.render",
       "mode": "build",
       "title": "Render tập",
-      "match": ["render tập", "render video", "render toàn bộ", "render h3", "xuất phim", "xuất video", "full render"],
+      "match": ["render tập", "render video", "render toàn bộ", "render h3", "xuất phim", "xuất video", "full render", "tiếp tục render", "phục hồi render", "production optimization"],
       "read": ["render-patch-cache#H3: block"],
       "optional": [],
       "input": "Tập đã build và ảnh đã kiểm tra",
       "scope": "V/episodes/<tập>/renders/",
-      "output": "MP4 nội bộ",
-      "verify": "Đối chiếu thời lượng, hình, tiếng và mã tập. Không tải lên."
+      "output": "Tiến độ production.json, MP4 nội bộ và báo cáo .mp4.qa.json khi ghép xong",
+      "verify": "Kiểm tra phase trong production.json. Khi complete, đối chiếu thời lượng, hình, tiếng, mã tập và các mốc trong báo cáo QA. Không tải lên."
     },
     "compiler.fix": {
       "roles": ["ENGINEER"],
       "component": "h3.scene-compiler",
       "mode": "edit",
       "title": "Sửa trình biên dịch cảnh",
-      "match": ["scene compiler", "compiler h3", "trình biên dịch cảnh", "sửa compiler"],
-      "read": ["h3-architecture#Scene compiler", "h3-hero-sets#Rules for agents"],
+      "match": ["scene compiler", "compiler h3", "trình biên dịch cảnh", "sửa compiler", "diễn xuất xuyên cảnh", "trạng thái nhân vật xuyên cảnh", "persistent state", "automated film qa", "kiểm tra chất lượng phim"],
+      "read": ["h3-architecture#Scene compiler", "h3-hero-sets#Rules for agents", "bridge-contract", "h3-character-v3"],
       "optional": [],
       "input": "Nguồn tập và dữ liệu cảnh sai",
       "scope": "Nguồn compiler ở V",
@@ -326,7 +326,7 @@
       "component": "h3.camera",
       "mode": "edit",
       "title": "Sửa camera H3",
-      "match": ["góc máy", "camera", "khung hình", "framing"],
+      "match": ["góc máy", "camera", "khung hình", "framing", "kiểm tra cận tay", "điểm cắt theo hành động"],
       "read": ["h3-architecture#Camera kit"],
       "optional": ["h3-e902-phase6#Quy tắc dùng chung"],
       "input": "Cảnh, mốc thời gian và lỗi khung hình",
@@ -362,13 +362,13 @@
       "component": "h3.crowds",
       "mode": "edit",
       "title": "Điều chỉnh đám đông",
-      "match": ["đám đông", "crowd"],
-      "read": ["h3-zombie-v3", "h3-zombie-performance"],
+      "match": ["đám đông", "crowd", "xếp hàng qua cửa", "phản ứng nhóm"],
+      "read": ["h3-zombie-v3", "h3-zombie-performance", "bridge-contract"],
       "optional": [],
       "input": "Cảnh và quy mô",
       "scope": "Module đám đông V",
       "output": "Cảnh đối chiếu",
-      "verify": "Xem các khoảng cách và chi phí khung hình."
+      "verify": "Đối chiếu số người quay lại, điểm qua cửa, khoảng cách và chi phí khung hình."
     },
     "lighting.fix": {
       "component": "h3.lighting",
@@ -622,25 +622,25 @@
       "component": "room.sync",
       "mode": "edit",
       "title": "Bảo trì quy tắc phòng viết",
-      "match": ["quy tắc phòng viết", "nâng cấp script room", "writing system", "writing rules"],
+      "match": ["quy tắc phòng viết", "nâng cấp script room", "writing system", "writing rules", "đồng bộ luật lên drive", "đồng bộ hướng dẫn lên drive"],
       "read": ["room-current", "writing-rules", "drive-readme"],
       "optional": ["writing-production"],
       "input": "Thay đổi được yêu cầu và nguồn quyết định",
-      "scope": "Nguồn của S, không ghi lên bản sao sinh tự động",
+      "scope": "Nguồn của S và bản xuất Writing Rules v7 trên Drive qua Claude. Giữ bản cũ và tài liệu nền",
       "output": "Quy tắc hoặc công cụ đã kiểm tra",
-      "verify": "Đối chiếu với nguồn Drive nếu cần. Kiểm tra lại đồng bộ ở S, kể cả cảnh báo."
+      "verify": "Kiểm tra đồng bộ cục bộ. Sau khi sửa luật chạy python -B tools/drive_sync/sync.py ở S và đối chiếu biên nhận SHA-256. Chỉ kiểm tra thì dùng --check."
     },
     "script.bridge": {
       "roles": ["DIRECTOR", "REVIEWER"],
       "component": "script.bridge",
       "mode": "inspect",
       "title": "Kiểm tra câu chuyện với H3",
-      "match": ["tra năng lực h3", "h3 có thể dựng gì", "khả năng mới của h3", "kiểm tra cầu nối h3", "kiểm tra liên tục xuyên tập", "h3 capability registry", "story to scene"],
+      "match": ["tra năng lực h3", "h3 có thể dựng gì", "khả năng mới của h3", "kiểm tra cầu nối h3", "kiểm tra liên tục xuyên tập", "h3 capability registry", "story to scene", "kiểm tra nhịp hành động", "chỉ dẫn dựng s5", "kiểm tra đường đi trong cảnh", "kiểm tra trao đạo cụ"],
       "read": ["bridge-guide", "bridge-contract"],
       "optional": ["h3-venue-requirements", "story-revisions"],
       "input": "Từ khóa, địa điểm chủ chốt hoặc bản thảo có nguồn rõ ràng",
       "scope": "Chỉ đọc tại S bằng tools/bridge.mjs brief, catalog, fit, inspect, preview hoặc gaps.",
-      "output": "Bằng chứng, cảnh, trạng thái và yêu cầu theo mức quan trọng",
+      "output": "Bằng chứng, cảnh, nhịp kể và hành động, trạng thái và yêu cầu theo mức quan trọng",
       "verify": "Phân biệt khả năng engine, compiler và bằng chứng bản dựng. Đọc review."
     },
     "story.export": {

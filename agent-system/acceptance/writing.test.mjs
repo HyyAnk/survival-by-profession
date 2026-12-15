@@ -4,10 +4,11 @@ import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import {roomRoot, video} from "../registry/roots.mjs";
-import {parseScript} from "../../pipeline/lib/script.mjs";
+import {pathToFileURL} from "node:url";
+import {parseScript, splitFrontmatter} from "../../pipeline/lib/script.mjs";
 import {scriptSource} from "../../pipeline/lib/script-source.mjs";
 
-import {words, sample, sandbox} from "./writing-fixture.mjs";
+import {words, sample, sandbox, reviewedSample} from "./writing-fixture.mjs";
 
 const fixture = name => fs.readFileSync(path.join(video, "pipeline/fixtures", name + ".md"), "utf8");
 
@@ -58,6 +59,52 @@ test("scoring v7 checks actual evidence, profile delta and proved values only at
   }
 });
 
+test("Fight review needs distinct outcomes bound to each passage, apart from mass events", async () => {
+  const {assessFights} = await import(pathToFileURL(path.join(roomRoot(), "tools/handoff/fights.mjs")));
+  const {draft, review} = reviewedSample();
+  const script = splitFrontmatter(draft);
+  const hash = JSON.parse(review).draftHash;
+  const check = r => assessFights(script, r, hash);
+  assert.deepEqual(check(JSON.parse(review)), {fights: 10, wins: 10, rescues: 2, teams: 1, direct: 9, shared: 1});
+  for (const invalidate of [
+    r => r.draftHash = "stale",
+    r => r.fights.pop(),
+    r => r.fights[0].quote = r.fights[1].quote,
+    r => r.fights[0].quote = r.mass[0].quote,
+    r => r.fights[0].direct = 0,
+    r => r.fights[0].kind = "Kill",
+    r => r.fights[3].direct = -1,
+    r => r.fights[3].direct = 0,
+    r => r.fights[2].shared = 0,
+    r => r.fights[9].direct = 0,
+    r => r.fights[9].kind = "Escape",
+    r => r.fights[3].quote = "You missed the ferry. [HOOK] [JOB:REFLEX] [SURVIVAL] [FIGHT]",
+    r => Object.assign(r.fights[3], {kind: "Escape", direct: 0}),
+    r => r.mass[1].minimum = 399,
+    r => r.mass[0].quote = r.fights[0].quote,
+    r => r.progression = ""
+  ]) {
+    const changed = JSON.parse(review);
+    invalidate(changed);
+    assert.throws(() => check(changed), undefined, invalidate.toString());
+  }
+  for (const quote of ["The dead are coming.", "You almost kill it.", "You don't kill it.", "You escape."]) {
+    const r = JSON.parse(review);
+    const body = script.body.replace(r.fights[4].quote, quote);
+    r.fights[4].quote = quote;
+    assert.throws(() => assessFights({...script, body}, r, hash), /evidence #5/);
+  }
+  const r = JSON.parse(review), target = r.fights[3].quote;
+  const delayed = extra => assessFights({...script, body: script.body.replace(target, extra + target)}, r, hash);
+  assert.doesNotThrow(() => delayed("You slip.\nYou stand.\n"));
+  assert.throws(() => delayed("You slip.\nYou stand.\nYou slip again.\n"), /evidence #4/);
+  assert.throws(() => delayed("You wait. ".repeat(19) + "\n"), /shorten/);
+  for (const level of ["SKILLED", "ELITE"]) {
+    script.front.combat.level = level;
+    assert.throws(() => check(JSON.parse(review)), /Expected .* fights/);
+  }
+});
+
 test("S3 ready verifies the actual final draft without locking and resets on revision", t => {
   const {root} = sandbox(t);
   for (const file of ["tools/handoff.mjs", "tools/handoff", "tools/workspace.mjs"])
@@ -76,7 +123,9 @@ test("S3 ready verifies the actual final draft without locking and resets on rev
   write("concept_v01.md", "Chuyến phà cuối.");
   save(0, "outline", "--file", "concept_v01.md", "--summary", "Outline");
   save(1, "approve", "--note", "1");
-  write("draft_v01.md", sample());
+  const reviewed = reviewedSample();
+  write("draft_v01.md", reviewed.draft);
+  write("draft_v01.fights.json", reviewed.review);
   save(2, "draft", "--file", "draft_v01.md", "--summary", "First");
   const ready = save(3, "ready", "--checks", "Read the complete story and checked the evidence.");
   assert.equal(ready.workflow, "PRODUCTION_READY");

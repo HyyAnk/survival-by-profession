@@ -7,6 +7,7 @@ Tra [nhiệm vụ](router/README.md) bằng ID hoặc câu tiếng Việt, ví d
 | Yêu cầu | Bắt đầu ở đâu |
 |---|---|
 | Phát triển, thay đổi hoặc bỏ tính năng, công cụ hay quy tắc chung | [Đánh giá A8.1](ARCHITECTURE_IMPACT.md) trước khi sửa, [cập nhật kiến trúc A8.3](ARCHITECTURE_MAINTENANCE.md) trong cùng công việc |
+| Cập nhật luật viết và đồng bộ Drive | [Script Room](domains/script-room.md#đồng-bộ-hướng-dẫn) · `room.rules` |
 | Viết truyện, góp ý kết thúc, sửa Outline hoặc bản nháp | [Script Room](SYSTEM_MAP.md#script-room) |
 | Tra khả năng H3 hoặc đối chiếu nhu cầu của truyện với bản dựng | [A8.4](../docs/h3-story-package.md) qua `script.bridge` hoặc `script.needs` |
 | Tiếp tục truyện ở phiên khác hoặc đối chiếu bản khóa | [Hồ sơ bàn giao](audit/A5.md) |
@@ -28,6 +29,6 @@ Trong Script Room, tra cùng nhiệm vụ bằng `node tools/agent-router.mjs st
 
 **Trước khi đánh giá hoặc sửa tính năng ở kho video**, dùng `git worktree list` để tìm thư mục chính và kiểm tra `git status -sb` tại đó. Trong worktree phụ, chạy `git rev-list --left-right --count main...HEAD`. Số đầu cho biết bao nhiêu commit của `main` còn thiếu. Nếu có chênh lệch, đối chiếu cả các tệp chưa commit trong thư mục chính trước khi chọn bản làm việc. Dựng lại mẫu từ nguồn đã đối chiếu khi kiểm tra kết quả.
 
-**Trước khi ghi**, kiểm tra thư mục gốc, mã tập hoặc đơn vị đang xử lý và thay đổi đã có trong Git. Với yêu cầu qua nhiều khâu, chuyển sang mục tiếp theo khi có đủ đầu vào. Góp ý, duyệt nội dung, khóa tập và xuất bản là những quyết định riêng.
+**Trước khi ghi**, kiểm tra thư mục gốc, mã tập hoặc đơn vị đang xử lý và thay đổi đã có trong Git. Với yêu cầu qua nhiều khâu, chuyển sang mục tiếp theo khi có đủ đầu vào. “Duyệt” kịch bản hoàn chỉnh vừa trình yêu cầu khóa đúng bản đó, giao lên Drive và cập nhật Content Tracker ngay. Duyệt Outline hoặc đề xuất chỉ áp dụng cho nội dung ấy. Dựng và đăng video cần yêu cầu riêng.
 
 **Khi bàn giao**, nêu bản nguồn đã dùng, đường dẫn kết quả, kiểm tra đã chạy và điểm còn thiếu. Với tập H3, tra `node agent-system/handoff.mjs H3-E###` ở V hoặc `node tools/handoff.mjs H3-E###` ở S. Nếu chỉ đánh giá, nêu bằng chứng và giới hạn của đánh giá.

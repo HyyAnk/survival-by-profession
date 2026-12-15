@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -29,6 +30,27 @@ export function sample() {
   return [...header, "> SCORECARD", "Expected: Functional, fifty. Proved: Functional, forty-seven.", "The ferry file closed."].join("\n");
 }
 
+// Explicit editorial outcomes for tests which publish a draft. Parser fixtures remain unchanged.
+export function reviewedSample(source = sample()) {
+  const fights = [], mass = [];
+  const draft = source.replaceAll("[FIGHT]", () => {
+    const n = fights.length + 1;
+    const kind = n <= 2 ? "Rescue Kill" : n === 3 ? "Team Fight" : n === 4 ? "Defensive Fight" : "Kill";
+    const quote = "The runner lies dead at pier " + n + ".";
+    fights.push({kind, quote, direct: n !== 3 ? 1 : 0, shared: n === 3 ? 1 : 0,
+      saved: "Ferry passenger", effect: "The passenger reaches shore."});
+    return "[FIGHT]\n" + quote;
+  }).replace("> SCORECARD", () => {
+    mass.push({day: 21, minimum: 300, quote: "The fire killed three hundred zombies. [WIDE]"},
+      {day: 49, minimum: 400, quote: "Four hundred more died in the collapse. [WIDE]"});
+    return mass.map(m => m.quote).join("\n") + "\n> SCORECARD";
+  });
+  const review = JSON.stringify({draftHash: createHash("sha256").update(draft).digest("hex"),
+    fights, mass, profession: "A ferry worker", progression: "Learns to delegate", variety: "Pier and gates",
+    consequences: "The ship is gone"});
+  return {draft, review};
+}
+
 export function sandbox(t) {
   const base = path.join(video, "pipeline");
   const root = fs.mkdtempSync(path.join(base, ".check-s0b-"));
@@ -38,7 +60,8 @@ export function sandbox(t) {
     fs.rmSync(root, {recursive: true, force: true});
   });
   for (const file of ["pipeline/ingest.mjs", "pipeline/atlas/lib.mjs", "pipeline/atlas/current/catalogue.mjs",
-    "channel/h3/engine/atlas-area.js", ...["common", "production-method", "script", "score-v7", "h3-writing",
+    "channel/h3/engine/atlas-area.js", "channel/h3/engine/face-performance.js", "channel/h3/engine/visemes.js",
+    ...["common", "production-method", "script", "score-v7", "h3-writing",
       "script-check", "script-source", "atlas-sites", "layout", "continuity"].map(s => "pipeline/lib/" + s + ".mjs")])
     fs.cpSync(path.join(video, file), path.join(root, file));
   const id = "0".repeat(64), build = path.join(root, "channel/atlas/build");

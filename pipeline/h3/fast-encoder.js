@@ -205,6 +205,9 @@
       }
       const visible = domOverlayEls.filter((el) => el.style.visibility === "visible");
       if (!visible.length) return null;
+      // The photo is only the first child. Cropping to it discards the paper,
+      // the scores and the stamp, then leaves black after the last scene.
+      if (visible.some((el) => el.classList.contains("score"))) return { full: true };
       if (drawBar && visible.length === 1 && !showCanvas?._h3ShowDirty && !currentBlack(t) && activeWebglCanvas()) {
         const bar = drawBar(visible[0]);
         if (bar) return { bar };

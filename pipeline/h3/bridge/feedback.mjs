@@ -46,7 +46,7 @@ function compilerFeedback(report,packet) {
   const rows = [], seen = new Set(), kept = [];
   const add = (gap,scene,stage)=>{
     if (!gap || typeof gap.kind!=="string" || typeof gap.what!=="string") throw new Error("Invalid compiler gap");
-    rows.push({origin:"compiler",kind:gap.kind,what:gap.what,scene,stage,priority:"production"});
+    rows.push({origin:"compiler",kind:gap.kind,what:gap.what,scene,stage,...(gap.line?{line:gap.line}:{}),priority:gap.priority==="story"?"story":"production"});
   };
   for (const stage of report.stages) {
     if (!scenes.some(s=>s.n===stage.scene) || seen.has(stage.scene) || typeof stage.id!=="string" ||

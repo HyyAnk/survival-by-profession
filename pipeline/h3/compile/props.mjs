@@ -153,7 +153,7 @@ function findNamedPerson(text, people, excludeId = null) {
 /**
  * Compile `scene.items[]` for `createSceneItems()` and report which `(actor, hand, id)` entries are owned by timeline items.
  */
-export function compileSceneProps({ props, people, L, set, tr, busy, subjectOf, findMark, D, shows = [], hour = 12, isBlackout = false, fights = [], vehCompiled = null }) {
+export function compileSceneProps({ props, people, L, reservations = new Map(), set, tr, busy, subjectOf, findMark, D, shows = [], hour = 12, isBlackout = false, fights = [], vehCompiled = null }) {
   const registry = [];
   const handledCastKeys = new Set(); // `${actorId}|${hand}|${itemId}`
   const markPropKey = (actorId, hand, itemId) => handledCastKeys.add(`${actorId}|${hand}|${itemId}`);
@@ -192,7 +192,8 @@ export function compileSceneProps({ props, people, L, set, tr, busy, subjectOf, 
     for (const [hand, itemId] of [["R", h.R], ["L", h.L]]) {
       if (!itemId) continue;
       if (!hasBuiltModel(itemId)) continue;
-      const pr = props.find((x) => x.id === itemId && (!h.props?.[hand] || x.prop === h.props[hand])) || props.find((x) => x.id === itemId);
+      const pr = props.find(x => x.id === itemId && (h.props?.[hand] ? x.prop === h.props[hand] : !reservations.has(x.prop)))
+        || props.find(x => x.id === itemId && !reservations.has(x.prop));
       const variant = h.variants?.[hand] || pr?.variant || null;
       if (isNativeRigWeapon(p, itemId, variant)) continue;
       const e = ensureEntry({
@@ -215,6 +216,11 @@ export function compileSceneProps({ props, people, L, set, tr, busy, subjectOf, 
           ...(isHangItemId(itemId) ? { hang: true } : {}),
           ...(isTwoHandItemId(itemId) && !h[hand === "R" ? "L" : "R"] ? { twoHand: true } : { twoHand: false }),
         });
+        const transfer = reservations.get(e.prop);
+        if (transfer && transfer.giver === p.id && transfer.hand === hand) {
+          e.directed = true;
+          e.attach.push(...transfer.events);
+        }
         markPropKey(p.id, hand, itemId);
       }
     }
@@ -222,7 +228,7 @@ export function compileSceneProps({ props, people, L, set, tr, busy, subjectOf, 
       if (!st?.id || isNativeRigWeapon(p, st.id) || !hasBuiltModel(st.id)) continue;
       // Only create stowed entry if not already held in hand
       if (h.R === st.id || h.L === st.id) continue;
-      const pr = props.find((x) => x.id === st.id && (!st.prop || x.prop === st.prop));
+      const pr = props.find((x) => x.id === st.id && (st.prop ? x.prop === st.prop : !reservations.has(x.prop)));
       const e = ensureEntry({
         key: `${p.id}_stow_${st.id}`,
         name: pr?.name || st.id,
@@ -259,7 +265,8 @@ export function compileSceneProps({ props, people, L, set, tr, busy, subjectOf, 
   }
 
   // 3) Discover additional interactive props mentioned in narration lines
-  for (const l of L) {
+  const implicit = L.filter(l => !l.direction?.spatial);
+  for (const l of implicit) {
     if (l.dialogue) continue;
     if (!RE_PICK.test(l.text) && !RE_PUT.test(l.text) && !RE_HANDOVER.test(l.text) && !RE_LIGHT_ON.test(l.text) && !RE_WRAP.test(l.text)) continue;
     if (matchPropInText(l.text, registry)) continue;
@@ -288,14 +295,14 @@ export function compileSceneProps({ props, people, L, set, tr, busy, subjectOf, 
   let lastTouchedProp = null;
 
   // 4) Compile prop events across narration lines L
-  for (const l of L) {
+  for (const l of implicit) {
     if (l.dialogue) continue;
     const txt = l.text;
     let targetProp = matchPropInText(txt, registry);
     if (!targetProp && /\b(it|them)\b/i.test(txt) && lastTouchedProp && (RE_PUT.test(txt) || RE_HANDOVER.test(txt) || RE_WRAP.test(txt) || RE_STOW.test(txt))) {
       targetProp = lastTouchedProp;
     }
-    if (!targetProp) continue;
+    if (!targetProp || targetProp.directed) continue;
     lastTouchedProp = targetProp;
 
     const subj = subjectOf(l, people) || people.find((p) => p.id === "you");
@@ -502,7 +509,7 @@ export function compileSceneProps({ props, people, L, set, tr, busy, subjectOf, 
     });
   }
 
-  return { items, handledCastKeys };
+  return { items, handledCastKeys, reservations };
 }
 
 function resolveActorStances({ people, fights, tr, vehCompiled, registry, D }) {
@@ -519,6 +526,7 @@ function resolveActorStances({ people, fights, tr, vehCompiled, registry, D }) {
       if (!itemId) continue;
       const otherBusy = !!(hand === "R" ? h.L : h.R);
       const entry = registry.find((r) => r.initActor === p.id && r.initHand === hand && r.id === itemId);
+      if (entry?.directed) continue;
       const variant = h.variants?.[hand] || entry?.variant || null;
       const spec = itemStanceSpec(itemId, variant, otherBusy, hand);
 

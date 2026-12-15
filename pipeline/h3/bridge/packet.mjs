@@ -22,8 +22,8 @@ export function forIngest(file,md,parsed) {
       data.source.sha256!==hash(md) || data.scenes.length!==bars.length ||
       bars.some((bar,i)=>bar.scene!==data.scenes[i].n || bar.id!==data.scenes[i].bar.id))
     throw new Error("Stale script or mismatched scene map for H3 bridge");
-  const scenes = data.scenes.map(({n,part,direction,emotions,actions,vehicles})=>({
-    n,part,direction,emotions,actions,vehicles,changes:data.continuity.changes.filter(c=>c.scene===n),
+  const scenes = data.scenes.map(({n,part,direction,reading,emotions,actions,vehicles})=>({
+    n,part,direction,...(reading?{reading}:{}),emotions,actions,vehicles,changes:data.continuity.changes.filter(c=>c.scene===n),
     partStart:data.continuity.parts.find(p=>p.scene===n)?.start,
     binding:data.venues.visits.find(v=>v.scene===n)??null
   }));

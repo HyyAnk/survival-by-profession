@@ -1,6 +1,6 @@
 {
   "pipeline": ["youtube", "dashboard", "h2-bundle", "h2-after-merge", "h2-idempotency", "h2-smoke", "demo", "compile", "build", "ending-stills", "snapshot", "patch", "render", "status", "cut", "h2-init", "h2-cast", "h2-plates", "h2-light", "h2-gate", "h2-merge", "stills", "voice", "images", "produce", "preview", "chunks", "qc", "thumbnail", "shorts"],
-  "capabilities": ["city-anchor", "venue", "wardrobe", "visemes", "motion", "swim", "props", "survival", "vehicles", "disaster", "sky", "shots", "dialogue", "music", "ambience"],
+  "capabilities": ["city-anchor", "venue", "wardrobe", "visemes", "performance", "crowd", "motion", "swim", "props", "survival", "vehicles", "disaster", "sky", "shots", "film-qa", "dialogue", "music", "ambience"],
   "bridge": ["catalog", "brief", "gaps", "fit", "inspect", "preview", "export"],
   "writing": ["plan", "check", "prepare", "finish"],
   "handoff": ["outline", "approve", "draft", "lock", "deliver", "checkpoint", "reopen"],

@@ -1,11 +1,54 @@
 import * as THREE from "../vendor/three.module.js";
 
+// Only the static city boxes can be excluded in bulk. Cache ordered keys
+// rather than boxes: a moving chair or door can change on every seek.
+class ColliderMap extends Map {
+  #cells = new Map();
+
+  set(key, value) {
+    if (!this.has(key) || String(key).startsWith("city:")) this.#cells.clear();
+    return super.set(key, value);
+  }
+
+  delete(key) {
+    if (this.has(key)) this.#cells.clear();
+    return super.delete(key);
+  }
+
+  clear() {
+    this.#cells.clear();
+    super.clear();
+  }
+
+  candidates(root, reach) {
+    if (this.size < 64 || !Number.isFinite(reach)) return this.values();
+    const x = Math.floor(root.x / 8) * 8 + 4, z = Math.floor(root.z / 8) * 8 + 4;
+    const radius = Math.ceil(reach);
+    const key = x + ":" + z + ":" + radius;
+    let nearby = this.#cells.get(key);
+    if (!nearby) {
+      nearby = [];
+      // The exact local-axis test expands BOTH half-extents by reach.
+      // Its enclosing circle needs sqrt(2) * reach plus half the cell diagonal.
+      const padding = Math.SQRT2 * (radius + 4);
+      for (const [id, c] of this) {
+        if (c.kind === "obb" && String(id).startsWith("city:") &&
+            Math.hypot(c.center[0] - x, c.center[2] - z) > c.reach + padding) continue;
+        nearby.push(id);
+      }
+      if (this.#cells.size >= 64) this.#cells.delete(this.#cells.keys().next().value);
+      this.#cells.set(key, nearby);
+    }
+    return nearby.map(id => this.get(id));
+  }
+}
+
 /**
  * Automatic 3D WorldColliders + Limb/Surface Clamping + Capsule Separation.
  * Eliminates character/furniture/floor/door clipping without per-scene hand-tuning.
  */
 export function createWorldColliders() {
-  const map = new Map();
+  const map = new ColliderMap();
 
   function setBox(id, center, size, kind = "solid") {
     const [cx, cy, cz] = center;

@@ -40,15 +40,15 @@ You put your shoulder to the bars.
 ### 2. What changes in the writing
 
 1. **No speech tags.** Never "she says / he shouts / Kit said" around a dialogue line: the voice and the picture carry it. How it
-   is said goes in `( … )`; what the speaker does goes in the narration line before or after.
+   is said goes in `( … )`; describe visible reactions in S5 beats when the picture can carry them.
 2. **No quoted speech inside narration** in a script that uses dialogue lines. A remembered or reported phrase that nobody says
    aloud in the scene stays narration without quotes ("She told you once that rope never lies.").
 3. **Length:** ≤ 12 words per dialogue line; up to 20 in a key emotional / conflict scene (Writing Rules v6 B2: 2–4 short turns
    there). A longer speech = two or three lines, the narration may cut in between with an action.
 4. **The speaker is in the scene:** every NAME is in that scene's `% CAST` line (or marked `(voice only)` / `(over the radio)` /
    `(through the door)` there and in the `( … )` of the line).
-5. **The protagonist speaks as `YOU`.** His lines are read in the narrator's voice (the narrator is him). Keep them rare: the story
-   is still told in the second person by the narration.
+5. **The protagonist speaks as `YOU`.** Keep these lines rare. H3 scripts with S5 performance beats cast a separate voice for YOU.
+   The default narration remains second person. Keep the narrator off screen and animate mouths only for dialogue.
 6. **Counts as spoken words** for the length targets, like narration.
 7. Narration stays second person, present tense, as before. Dialogue is not a way to explain the plot: a line someone says must be
    something that person would say aloud at that moment.
@@ -66,7 +66,7 @@ extras:
 ```
 
 - `sex`: `M` | `F`. `age`: a number. `tone`: 2–4 plain words (it guides the voice choice and the acting).
-- The protagonist needs no `voice` (narrator voice).
+- Give the protagonist a `voice` for directed H3 scenes. Legacy scripts without performance beats can keep the narrator voice.
 - Two characters who talk to each other should differ clearly in age or tone, so the voices differ too.
 
 ### 4. Check before locking

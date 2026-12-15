@@ -1,5 +1,6 @@
 import {VERBS} from "../compile/lexicon.mjs";
 import {clips} from "./capabilities.mjs";
+import {performers} from "./beats.mjs";
 
 const order = ["story","production","optional"];
 const cues = new Set(VERBS.flatMap(clips));
@@ -18,11 +19,23 @@ export function requirements(scenes,registry) {
   const rows = [];
   for (const scene of scenes) {
     const add = (kind,what,priority="production",line)=>rows.push({kind,what,priority,scene:scene.n,line});
+    for (const beat of scene.reading??[])
+      for (const reason of beat.review) add("direction",reason,"production",beat.line);
     if (!scene.direction.intent) add("direction","Review intent for "+scene.place);
     if (scene.nonRoadNotice) add("vehicle","Verify manual staging for "+scene.nonRoadNotice);
     for (const vehicle of scene.vehicles) add("vehicle","Verify model "+vehicle.model.id);
     for (const show of scene.direction.show??[]) add("show","Verify overlay "+show);
     for (const line of scene.lines) {
+      const d = line.direction;
+      for (const {actor,cue} of performers(d))
+        add("performance","Check "+actor+" · "+cue.pose+(cue.persist?" · "+cue.persist:""),"production",line.id);
+      if (d?.crowd) add("crowd","Check "+d.crowd.group+" · "+d.crowd.action+(d.crowd.door?" · "+d.crowd.door:""),"production",line.id);
+      if (d?.camera) add("camera","Verify "+d.camera+" shot for "+(d.focus??d.actor),"production",line.id);
+      if (d?.spatial?.give) add("interaction","Verify transfer of "+d.spatial.give+" from "+d.actor+" to "+d.spatial.to,"production",line.id);
+      if (d?.detail) add("direction","Check visible detail · "+d.detail,"story",line.id);
+      if (d?.sound) add("sound","Check sound · "+d.sound,"production",line.id);
+      if (d && !d.performance && !d.crowd && !scene.actions.some(a=>a.line===line.id))
+        add("action","Review performance · "+d.actor+" · "+d.visual,"production",line.id);
       if (line.tags?.some(tag=>/^(FIGHT|MASS_KILL)/.test(tag))) add("action","Review staged action", "production",line.id);
       if (line.tags?.includes("BEAT") && !scene.actions.some(a=>a.line===line.id))
         add("action","Check visual beat · "+line.text,"production",line.id);

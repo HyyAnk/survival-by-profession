@@ -25,7 +25,7 @@ node pipeline/run.mjs render H3-E999 --dry-run
 node pipeline/run.mjs render H3-E999
 ```
 
-Kiểm tra `h3/compile_report.md` và ảnh chụp trước khi render. Bản hoàn chỉnh nằm trong `renders/<ID>_final.mp4` của tập. Xem [kiến trúc H3](docs/h3-architecture.md), [quy trình nhập kịch bản](docs/episode-start.md) và [cách cập nhật bản render](docs/render-patch-cache.md).
+Kiểm tra `h3/compile_report.md` và ảnh chụp trước khi render. Bản hoàn chỉnh nằm trong `renders/<ID>_final.mp4` của tập. Theo dõi tiến độ ở `renders/production.json`. Khi cần [tạm dừng và tiếp tục](docs/render-patch-cache.md#h3-production-optimization), dùng `--max-blocks N` rồi chạy lại `render` để hoàn tất. Xem [kiến trúc H3](docs/h3-architecture.md), [quy trình nhập kịch bản](docs/episode-start.md) và [cách cập nhật bản render](docs/render-patch-cache.md).
 
 ## Công cụ
 

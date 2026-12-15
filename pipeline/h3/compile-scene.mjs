@@ -4,6 +4,10 @@ import { venueVisit, roomPatch } from "./venue/continuity.mjs";
 import { prepareVenue } from "../../channel/h3/engine/venue-actions.js";
 import { isDoorImpact, stageDoorReactions } from "./compile/attention.mjs";
 import { stageArrivals } from "./compile/arrivals.mjs";
+import { addSoundCues } from "./compile/sound-cues.mjs";
+import { stagingFor, fitCoachGround, reframeCuts, clearRoadside } from "./compile/coach-blocking.mjs";
+import { castNotes, remoteCast, backgroundCast } from "./compile/cast-notes.mjs";
+import { situationLabel, timedBar, timedStatusCards } from "./compile/scene-clock.mjs";
 // S3 scene compiler (docs/script-h3-bridge.md §3 S3, docs/h3-architecture.md "Scene compiler"): a locked, voiced H3 script →
 // one H3 stage per Situation Bar (one place = one continuous take) + h3_episode.json files joining them, so agents only
 // hand-build what the compiler marks `todo` (fights, mass kills, % SHOW pictures) and fill the gaps it lists.
@@ -29,6 +33,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { readJson, writeJson, ensureDir, parseArgs, episodeDir, loadConfig, ROOT as ROOT_DIR } from "../lib/common.mjs";
+import { checkActionClock, directReaction, directionPlan, namedHero, performanceAngle } from "./compile/direction.mjs";
+import { spatialDirector } from "./compile/spatial.mjs";
+import { clearCrowdLane, crowdAngle, frameCrowdDoors } from "./compile/crowd-blocking.mjs";
+import { auditFilm, finishFilmQA, filmSummary, qualityLines } from "./compile/film-qa.mjs";
+import { directedGroup, directCrowds } from "./compile/crowd-direction.mjs";
+import { directPerformance } from "./compile/performance.mjs";
+import { performanceMemory, restoreHands } from "./compile/performance-state.mjs";
+import { visualLine } from "./bridge/beats.mjs";
 import { castIds } from "../lib/script.mjs";
 import { seriesOf } from "../lib/sequel.mjs";
 import { placeOfBar, barPlace } from "../lib/atlas-sites.mjs";
@@ -89,8 +101,10 @@ if (tl.estimated && !args["estimated-ok"]) { console.error("STOP: timeline.json 
 const voice = readJson(path.join(epDir, "voice", "voice.json"), { lines: {} });
 const OUT = path.resolve(args.out || path.join(epDir, "h3"));
 const front = ep.front || {};
+checkActionClock(ep.lines, tl.entries);
 const T = new Map(tl.entries.map((e) => [e.id, e]));
 const roster = castIds(front);
+const staging = stagingFor(ep, readJson(path.join(epDir, "staging.json"), null));
 // Đ3 / Đ4 data (ingest → episode.json → h3, pipeline/lib/layout.mjs); without it every place is a stand-in room
 if (!bindEpisode(ep)) console.log("[S3] no episode.json → h3 (the script uses no layout / loadout blocks): stand-in rooms, empty hands");
 const layouts = readLayouts();
@@ -115,18 +129,21 @@ const cfg = loadConfig();
 const scenes = [];
 for (const l of ep.lines) {
   if (skipSeg.has(l.segment)) continue;
-  if (l.kind === "bar") scenes.push({ n: l.scene, part: l.part, bar: l, cast: null, lines: [], cards: [] });
+  if (l.kind === "bar") {
+    const bar = timedBar(l, T.get(l.id), scenes.at(-1)?.bar, front.cold_open);
+    scenes.push({ n: l.scene, part: l.part, bar, cast: null, lines: [], cards: [] });
+  }
   const sc = scenes[scenes.length - 1];
   if (!sc || sc.n !== l.scene) continue;
-  if (l.kind === "cast") sc.cast = l;
+  if (l.kind === "cast") sc.cast = castNotes(l, roster);
   if (l.kind === "card") {
     const t = T.get(l.id);
     if (t && t.start != null) sc.cards.push({ ...l, t0: t.start, t1: t.end ?? t.start + 3.2 });
   }
-  if (l.kind === "narration") {
+  if (l.kind === "narration" || l.kind === "action") {
     const t = T.get(l.id);
     if (!t || t.start == null) continue;
-    sc.lines.push({ ...l, t0: t.start, t1: t.end ?? t.start + 2 });
+    sc.lines.push({ ...visualLine(l), t0: t.start, t1: t.end ?? t.start + 2 });
   }
 }
 
@@ -195,7 +212,7 @@ const femaleOf = (c) => /^f/i.test(String(c?.voice?.sex || c?.sex || c?.track ||
 function rosterMatch(name) {
   const w = words(name);
   if (!w.length) return null;
-  if (w.length === 1 && w[0] === "you") return "you";
+  if ((w.length === 1 && w[0] === "you") || namedHero(name, front)) return "you";
   for (const [id, c] of roster) {
     if (id === "you") continue;
     const pool = new Set([...words(id.replace(/_/g, " ")), ...words(c.name), ...words(c.who)]);
@@ -220,10 +237,13 @@ function peopleOf(scene, stage, crowdsOut = null) {
   const counters = {};
   for (const it of items) {
     const state = it.state || "";
-    if (/voice only|\bgone\b|off[- ]?screen|on the radio/i.test(state)) continue;
+    if (remoteCast(state)) continue;
     if (isCastVehicleEntry(it.who, state)) continue;
-    const g = groupCount(it.who);
+    const numbered = groupCount(it.who);
     const dead = isDeadState(state) || isDeadState(it.who);
+    const known = !numbered && rosterMatch(it.who);
+    const directed = !dead && directedGroup(scene.lines, it.who, numbered, known && roster.get(known)?.role !== "extras");
+    const g = directed || numbered;
     if (g) {
       const noun = g.noun.toLowerCase();
       const extra = [...roster.values()].find((c) => c.role === "extras" && words(c.who).some((x) => words(noun).includes(x)));
@@ -235,10 +255,11 @@ function peopleOf(scene, stage, crowdsOut = null) {
         scene.lines.some((l) => (l.tags || []).includes("FIGHT"))
         || /\b(bites?|bitten|turns[,.]|eyes? (?:gone|go|snap)|pinning|wrestling)\b/i.test(sceneTxt)
       );
-      const n = g.n > CROWD_MAX
+      const useCrowd = g.n > CROWD_MAX || (directed && !needsFgLiving);
+      const n = useCrowd
         ? (dead ? CROWD_MAX : (needsFgLiving ? Math.min(2, g.n) : 0))
         : g.n;
-      if (g.n > CROWD_MAX) {
+      if (useCrowd) {
         if (crowdsOut) {
           counters[`${prefix}_crowd`] = (counters[`${prefix}_crowd`] || 0) + 1;
           crowdsOut.push({
@@ -295,9 +316,10 @@ function resolveWho(who, people) {
 
 /** The subject of a sentence: dialogue speaker, "You …", a named character, a group noun, or the dead. */
 function subjectOf(line, people) {
+  if (line.direction) return people.find(p => p.id === line.direction.actor) || null;
   if (line.dialogue) return people.find((p) => p.id === line.speaker) || null;
   const t = line.text.trim();
-  if (/^you\b/i.test(t)) return people.find((p) => p.id === "you");
+  if (/^you\b/i.test(t) || namedHero(t, front)) return people.find((p) => p.id === "you");
   const head = t.split(/[,:;]/)[0];
   for (const p of people) {
     if (p.id === "you" || p.zombie) continue;
@@ -310,7 +332,7 @@ function subjectOf(line, people) {
 }
 
 // ---------- one stage ----------
-async function compileStage(scene, idx, keepOnly = false) {
+async function compileStage(scene, memory, selection) {
   const entry = placeOfBar(front, scene.bar.text);
   const bp = barPlace(scene.bar.text);
   const placeName = entry?.place || bp || `scene ${scene.n}`;
@@ -320,22 +342,31 @@ async function compileStage(scene, idx, keepOnly = false) {
   if (brief) stage.brief = brief;
   const dir = path.join(OUT, "stages", id);
   const old = readJson(path.join(dir, "scene.json"), null);
+  if (selection === "replay") {
+    memory.resume(old);
+    return null;
+  }
   // hand work is never overwritten: "hand": true, or a todo someone finished (done_by) — delete the stage folder to recompile it
   // a scene left out of --scenes keeps what it has (the part's episode file still lists it)
   const keep = (why) => {
+    memory.resume(old);
     const todo = [].concat(old.todo || []);
     Object.assign(stage, { kept: why, duration: old.duration, todo, fight_s: r3(todo.filter((t) => t.kind === "fight").reduce((s, t) => s + (t.t1 - t.t0), 0)), people: Object.keys(old.actors || {}).length, shots: old.camera?.shots?.length ?? 0, speech: (old.speech || []).length });
     console.log(`  ${id}: kept (${why})`);
     return { stage, dir, duration: old.duration };
   };
-  if (keepOnly && old) return keep("not in --scenes");
+  if (selection === "keep" && old) return keep("not in --scenes");
   if (old?.hand || [].concat(old?.todo || []).some((t) => t.done_by)) return keep(old.hand ? 'hand-finished, "hand": true' : "hand-finished, a todo done_by");
   const day = scene.day ?? scene.bar.day ?? scene.bar.cold_day ?? scene.bar.exhibit_day ?? scene.bar.memory_day ?? 0;
-  const hm = scene.bar.text.match(/\b(\d{1,2}):(\d{2})\b/);
+  const hm = situationLabel(scene.bar, front.cold_open).match(/\b(\d{1,2}):(\d{2})\b/);
   const hour = hm ? Number(hm[1]) + Number(hm[2]) / 60 : 12;
   const layout0 = layoutFor(layouts, entry, bp);
   // zone states of the day (`then` changes): lost / held decide where the dead wander
   let layout = layout0 && { ...layout0, zones: layout0.zones.map((z) => ({ ...z, state: zoneStateOn(placeName, z.id, day) || z.state })) };
+  const blocking = staging[scene.n];
+  if (blocking?.exterior && layout) {
+    layout = { ...layout, outdoor: true, zones: layout.zones.map(z => ({ ...z, outdoor: true })) };
+  }
   for (const g of layout0?.gaps || []) gap(stage, g);
   if (!entry) gap(stage, { kind: "place", what: `bar "${bp}" matches no building_map entry` });
   // fortify: built on day D shows from the NEXT visit of the place (it is built during the scene that tells it)
@@ -348,7 +379,7 @@ async function compileStage(scene, idx, keepOnly = false) {
   const clsPre = classifyPlace(placeName, entry?.look || "", scene.bar.text, atlasPre, (layout?.zones || []).some((z) => !z.outdoor));
   const cityAnchor = await resolveCityAnchor({
     atlasSite: atlasPre,
-    category: layout?.category || clsPre.category,
+    category: blocking?.pavement ? "street" : layout?.category || clsPre.category,
     outdoor: layout?.outdoor ?? clsPre.outdoor,
     wantDoorKind: (layout?.doors || []).find((d) => (d.between || []).includes("outside"))?.kind || null,
   });
@@ -370,7 +401,9 @@ async function compileStage(scene, idx, keepOnly = false) {
       for (const n of got.plan.notes || []) gap(stage, { kind: "layout", what: `building plan: ${n}` });
     } else if (got) gap(stage, { kind: "layout", what: `building plan: "${placeName}" names no room of the ${clsPre.category} plan (stand-in layout used)` });
   }
-  const vehDet = detectSceneVehicles({ scene, front, entry, placeName, hour, cityAnchor, layout });
+  const vehDet = blocking?.coaches
+    ? { coaches: blocking.coaches, vehicles: blocking.coaches, estDist: 0 }
+    : detectSceneVehicles({ scene, front, entry, placeName, hour, cityAnchor, layout });
   if (vehDet.nonRoadNotice) gap(stage, { kind: "layout", what: vehDet.nonRoadNotice, at: stage.id });
   const set = buildSet(layout, {
     name: `${placeName} · ${scene.bar.text.split("·")[1]?.trim() || ""}`,
@@ -389,6 +422,8 @@ async function compileStage(scene, idx, keepOnly = false) {
     cityAnchor,
     roadSpan: vehDet.roadSpan,
   });
+  if (blocking?.clearRoadside) clearRoadside(set.world);
+  fitCoachGround(set.world, blocking?.coaches);
   for (const g of set.gaps) gap(stage, g);
   if (args["no-film"]) set.world.look = { ...set.world.look, mode: "ink" };
   if (set.world?.city && vehDet.vehicles.length && vehDet.estDist > 45) {
@@ -418,6 +453,10 @@ async function compileStage(scene, idx, keepOnly = false) {
   const crowdSpecs = [];
   const people = withHands(peopleOf(scene, stage, crowdSpecs), day, st.hands);
   const P = new Map(people.map((p) => [p.id, p]));
+  const performanceGap = (r, reason) => gap(stage, { kind:"performance", priority:"production",
+    scene:scene.n, line:r.line, what:(r.line ?? id) + " · " + reason });
+  if (memory.missing) performanceGap({}, "Recompile from scene " + memory.missing + " to verify prior state");
+  restoreHands(P, st.hands, memory.opening.props, props, performanceGap);
   for (const raw of st.raw) gap(stage, { kind: "layout", what: `% STAGE part not by marks: "${raw}" (kept for the fight agent)` });
   // where people go when the script places nobody: the plan's room of the scene, else the biggest zone
   const mainZone = (zones) => (layout?.focus && set.zones.get(layout.focus)) || zones.reduce((a, b) => ((b.x1 - b.x0) * (b.z1 - b.z0) > (a.x1 - a.x0) * (a.z1 - a.z0) ? b : a));
@@ -489,6 +528,7 @@ async function compileStage(scene, idx, keepOnly = false) {
   }
 
   // --- tracks ---
+  if (crowdSpecs.length) clearCrowdLane(L, crowdSpecs, people, set, solids);
   const tr = new Map(people.map((p) => [p.id, { segs: [], ride: [], board: [], alight: [], reach: [], upper: [], layers: [], look: [], aim: [], expr: [], showAt: null, hideAt: null }]));
   const at = new Map(people.map((p) => [p.id, [...p.pos]])); // where each one stands as the lines play
   const busy = new Map(people.map((p) => [p.id, []])); // [t0, t1] windows of upper-body work
@@ -821,6 +861,10 @@ async function compileStage(scene, idx, keepOnly = false) {
     || (tr.get(id)?.board || []).some((b) => t >= b.t - 0.3 && t <= b.t + 2.2)
     || (tr.get(id)?.alight || []).some((a) => t >= a.t - 0.2 && t <= a.t + 1.8);
 
+  const spatial = L.some(l => l.direction?.spatial) ? spatialDirector({
+    set, people: P, at, tr, busy, solids, stage, gap, speed: WALK, isVehBusyAt, vehicleBlock: routeAroundVehicles,
+  }, L, props) : null;
+  if (spatial) stage.spatial = spatial.records;
   const speech = [];
   const accentLines = new Set();
   for (let i = 0; i < L.length; i++) {
@@ -828,6 +872,14 @@ async function compileStage(scene, idx, keepOnly = false) {
     const f = inFight(i);
     const subj = subjectOf(l, people);
     l.subject = subj?.id || null;
+    if (l.direction?.spatial) {
+      spatial.direct(l, f);
+      if (l.spatialPlan) {
+        entered.add(l.subject);
+        if (l.direction.react && l.direction.react !== l.spatialPlan.to) directReaction(l, tr);
+      }
+      continue;
+    }
     if ((l.tags || []).includes("BEAT")) accentLines.add(i);
     // entrances: a "from" person walks in on the first line they act in (move verb), or the first line
     for (const p of people.filter((x) => x.from && !x.zombie && !entered.has(x.id))) {
@@ -847,7 +899,7 @@ async function compileStage(scene, idx, keepOnly = false) {
       moveTo(p, Math.max(0, l.a + 0.2), dest, /\b(runs?|sprints?|dash(es)?)\b/i.test(l.text) ? "run" : "walk", l.b, l);
     }
     const low = l.text.toLowerCase();
-    if (!f && subj && !l.dialogue) { // fight lines: the fight agent (or the draft below) owns the moves
+    if (!f && subj && !l.dialogue && !(l.direction && /\b(?:never|not|won't|can't|doesn't|don't|cannot)\b/i.test(low))) { // fight lines: the fight agent (or the draft below) owns the moves
       const subjRiding = isVehBusyAt(subj.id, l.a);
       const isVehLine = vehDet.vehicles.length > 0 && (VEH_BOARD_RE.test(low) || VEH_ALIGHT_RE.test(low) || VEH_DRIVE_RE.test(low) || VEH_SWERVE_RE.test(low) || VEH_BRAKE_RE.test(low) || VEH_REVERSE_RE.test(low) || VEH_STUNT_RE.test(low));
       for (const v of VERBS) {
@@ -948,11 +1000,12 @@ async function compileStage(scene, idx, keepOnly = false) {
         }
         if (v.needItem && !(subj.hands?.R === v.needItem || subj.hands?.L === v.needItem || (v.needItem === "pistol" && subj.id === "you"))) continue;
         if (v.upper) {
-          let t = l.a + 0.3;
+          let t = l.a + (l.direction ? Math.min(0.3, (l.b - l.a) / 4) : 0.3);
           for (const c of v.upper) { tr.get(subj.id).upper.push({ t0: r3(t), clip: c, fade: 0.15 }); t += c === "pistol_draw" ? 0.6 : 0.9; }
           const keep = v.upper.includes("pistol_aim") || v.upper.includes("pistol_draw");
-          if (!keep) tr.get(subj.id).upper.push({ t0: r3(Math.min(l.b + 0.6, D)), clip: null, fade: 0.45 });
-          busy.get(subj.id).push([l.a, keep ? D : l.b + 0.6]);
+          const release = l.direction ? l.b : l.b + 0.6;
+          if (!keep) tr.get(subj.id).upper.push({ t0: r3(Math.min(release, D)), clip: null, fade: 0.45 });
+          busy.get(subj.id).push([l.a, keep ? D : release]);
           if (v.upper.includes("pistol_draw")) subj.drawAt = l.a + 0.3;
         }
         if (v.full) tr.get(subj.id).segs.push({ t0: r3(l.a + 0.2), clip: v.full, fade: 0.35 });
@@ -960,10 +1013,11 @@ async function compileStage(scene, idx, keepOnly = false) {
         break;
       }
     }
+    if (l.direction && !f) directReaction(l, tr);
     if (l.dialogue) {
       const sp = P.get(l.speaker);
       if (!sp) { gap(stage, { kind: "other", what: `${l.id}: speaker "${l.speaker}" is not in this scene's % CAST — no mouth / facing` }); continue; }
-      const to = P.get(l.to) || (sp.id !== "you" ? you : people.find((x) => x !== sp && !x.zombie));
+      const to = l.to ? P.get(l.to) : (sp.id !== "you" ? you : people.find((x) => x !== sp && !x.zombie));
       if (to) {
         const yaw = yawTo(at.get(sp.id), at.get(to.id));
         if (!sp.posture && !/sit_|sit_floor|pin_hold|z_/.test(sp.base) && !isVehBusyAt(sp.id, l.a)) tr.get(sp.id).segs.push({ t0: r3(Math.max(0, l.a - 0.25)), clip: sp.base, yaw, fade: 0.45 });
@@ -1518,7 +1572,8 @@ async function compileStage(scene, idx, keepOnly = false) {
     let shot, key;
     const l = U.l;
     const sid = l.subject && P.get(l.subject) ? l.subject : null;
-    if (primaryV && ridersAt(U.a).length > 0) {
+    const onFoot = sid && !rideAt(sid, U.a);
+    if (primaryV && !onFoot && ridersAt(U.a).length > 0) {
       const rList = ridersAt(U.a);
       const vid = primaryV.id;
       const foc = fightFocus.get(U.i);
@@ -1563,6 +1618,22 @@ async function compileStage(scene, idx, keepOnly = false) {
       const ids = people.filter((p) => seenAt(p, U.a)).map((p) => p.id);
       shot = { frame: { on: ids.length ? ids : ["you"], size: "wide", from: FROM0, angle: "high" }, follow: "still" };
       key = `fight:${U.i}`;
+    } else if (l.spatialPlan?.to) {
+      const pair = [sid, l.spatialPlan.to];
+      const [a,b] = pair.map(id => posAt(id, l.spatialPlan.arrive));
+      const from = Math.round(yawTo(a,b)*180/Math.PI + 90);
+      shot = { frame: { two: pair, size: "medium", from }, follow: "still" };
+      key = "interaction:" + l.id;
+    } else if (!U.fight && l.direction?.crowd && !l.direction.camera) {
+      const from = crowdAngle(l.direction.crowd, set.world, centroid(people), FROM0);
+      shot = { frame: { on: visibleIds, size: "wide", from }, crowdView: l.direction.crowd.action, crowdDoor: l.direction.crowd.door, follow: "still" };
+      key = "crowd:" + l.direction.crowd.group;
+    } else if (!U.fight && l.direction && P.has(l.direction.focus ?? sid) && seenAt(P.get(l.direction.focus ?? sid), U.a)) {
+      const target = l.direction.focus ?? sid;
+      const moving = tr.get(target).segs.some(s => s.to && s.t0 >= l.a && s.t0 < l.b);
+      const from = moving ? nextFrom() : performanceAngle(target, U.a, P, tr, posAt, faceFrom);
+      shot = { frame: { on: target, size: moving ? "full" : "medium", from }, follow: moving ? "pan" : "still" };
+      key = `directed:${target}`;
     } else if (accentLines.has(U.i) && U.fight && (fightFocus.get(U.i) || []).length > 1) {
       // a fight beat: the shooter and what it shoots, together (no push-in on a pair)
       shot = { frame: { on: fightFocus.get(U.i), size: "medium", from: faceFrom(fightFocus.get(U.i), U.a, fightFace.get(U.i)) ?? fromInside(fightFocus.get(U.i), U.a) }, follow: "pan", beat: l.text.slice(0, 80) };
@@ -1584,12 +1655,16 @@ async function compileStage(scene, idx, keepOnly = false) {
       shot = { frame: { on: [who, ...near], size: "full", from: nextFrom() }, follow: "pan" };
       key = `fl:${U.i}`;
       }
-    } else if (u === 0 || (l.tags || []).includes("WIDE")) {
+    } else if ((u === 0 && !(l.dialogue && P.has(l.speaker))) || (l.tags || []).includes("WIDE")) {
       shot = { frame: { on: visibleIds, size: "wide", from: FROM0, angle: "high" }, follow: "still" };
       key = "wide";
     } else if (l.dialogue && P.get(l.speaker)) {
       const sp = l.speaker, to = speech.find((x) => x.line === l.id)?.to;
-      if (to && P.get(to)) { shot = { frame: { two: [to, sp], size: "medium", from: FROM0 } }; key = `pair:${to}>${sp}`; }
+      if (scene.bar.cold && u === 0) {
+        const from = performanceAngle(sp, l.a, P, tr, posAt, faceFrom);
+        shot = { frame: { on: sp, size: "medium", from }, follow: "still" };
+        key = `med:${sp}`;
+      } else if (to && P.get(to)) { shot = { frame: { two: [to, sp], size: "medium", from: FROM0 } }; key = `pair:${to}>${sp}`; }
       else { shot = { frame: { on: sp, size: "medium", from: nextFrom() } }; key = `med:${sp}`; }
     } else if (sid) {
       const moving = tr.get(sid).segs.some((x) => x.to && x.t0 >= l.a - 0.3 && x.t0 < l.b);
@@ -1604,9 +1679,10 @@ async function compileStage(scene, idx, keepOnly = false) {
     const isMemoryLine = (l.tags || []).includes("MEMORY");
     if (isMemoryLine) { shot.look = "memory"; key = `mem:${key}`; }
     const intent = shot.frame.vehicle ? "vehicle" : shot.frame.size === "wide" ? "geography" :
-      U.fight || l.tags?.includes("DANGER") ? "action" : l.dialogue ? "dialogue" : shot.beat ? "reaction" :
-      shot.follow === "pan" ? "travel" : "observe";
-    shotsCam.push({ t0: U.a, t1: U.b, ...shot, subjects, intent, key });
+      U.fight || l.tags?.includes("DANGER") ? "action" : l.dialogue || l.spatialPlan?.to ? "dialogue" : shot.beat ? "reaction" :
+      shot.follow === "pan" ? "travel" : l.direction ? "reaction" : "observe";
+    shotsCam.push({ t0: U.a, t1: U.b, ...shot, subjects, intent, key,
+      cameraCue: ["reaction", "follow"].includes(l.direction?.camera) });
   }
   // cover the whole stage: first shot from 0, each shot until the next, the last to the end
   shotsCam.forEach((s, k) => { s.t0 = k === 0 ? 0 : shotsCam[k - 1].t1; s.t1 = k === shotsCam.length - 1 ? D : shotsCam[k + 1].t0; });
@@ -1648,7 +1724,6 @@ async function compileStage(scene, idx, keepOnly = false) {
     ...(s.frame?.vehicle ? {} : { cut: anchorCut({ room: roomsOf(subjects, s.t0, s.t1) },anchors) }),
     subjects,
   },threshold,posAt));
-  const accentS = camShots.filter((s) => s.move || s.beat).reduce((a, s) => a + s.t1 - s.t0, 0);
 
   // --- % SHOW motion graphics & live 3D screens ---
   const showOut = compileShowForScene({ scene, L, front, entry, placeName, set, people, at, fortify, camShots,
@@ -1667,7 +1742,7 @@ async function compileStage(scene, idx, keepOnly = false) {
 
   // --- props lifecycle (createSceneItems() in items.js) ---
   const propOut = compileSceneProps({
-    props, people, L, set, tr, busy, subjectOf, findMark, D,
+    props, people, L, set, tr, busy, subjectOf, findMark, D, reservations: spatial?.reservations,
     shows: compiledShows,
     hour,
     isBlackout: set.disaster?.blackout === true,
@@ -1745,6 +1820,7 @@ async function compileStage(scene, idx, keepOnly = false) {
   }
   // the fight agent's actor list: where each one stands when the window opens and when it closes
   for (const t of stage.todo) if (t.kind === "fight") for (const a of t.actors) { a.pos = posAt(a.id, t.t0 - 0.01)?.map(r3) || a.pos; a.pos_end = posAt(a.id, t.t1)?.map(r3) || null; }
+  const statusCards = timedStatusCards(scene);
   const ruleCards = [
     ...(scene.cards || []).filter((c) => c.card?.type === "rule").map((c) => ({
       id: c.id, n: c.card.n, text: c.card.text, label: c.card.label,
@@ -1759,7 +1835,8 @@ async function compileStage(scene, idx, keepOnly = false) {
     ...(scene.bar.day_card_earlier ? { earlier: scene.bar.day_card_earlier } : {}),
   }] : [];
   const barT = scene.bar.day_card ? r3(scene.bar.day_card + 0.1) : 0.4;
-  const situationBars = scene.bar.hide ? [] : [{ t: barT, end: Math.min(D - 0.2, barT + 5.4), label: scene.bar.text }];
+  const situationBars = scene.bar.hide ? [] : [{ t: barT, end: Math.min(D - 0.2, barT + 5.4), label: situationLabel(scene.bar, front.cold_open) }];
+  crowds.push(...backgroundCast(blocking?.background, scene.n, L));
   const ambSpec = resolveStageAmbience({ world: set.world, scene: { title: `${placeName} · ${scene.bar.text}`, audio: { narration: "narration.wav" }, actors, crowds, todo: stage.todo } });
   const musicCues = planSceneMusicCues({ lines: L, fights, duration: D, sceneStart: stage.start });
 
@@ -1779,6 +1856,7 @@ async function compileStage(scene, idx, keepOnly = false) {
       situationBars,
       ...(dayCards.length ? { dayCards } : {}),
       ...(ruleCards.length ? { ruleCards } : {}),
+      ...(statusCards.length ? { statusCards } : {}),
       ...(compiledShows.length ? { shows: compiledShows } : {}),
     },
     camera: { fov: 50, accentMax: 0.15, shots: camShots },
@@ -1823,11 +1901,24 @@ async function compileStage(scene, idx, keepOnly = false) {
     Object.assign(scenePlay, prepareVenue(set.world, scenePlay));
   }
   const livingIds = people.filter(p => !p.zombie && !p.turned && !p.behind).map(p => p.id);
+  const crowdIssue = r => gap(stage, {
+    kind: "crowd", priority: "production", scene: scene.n, line: r.line, what: r.line + " · " + r.group + " · " + r.reason,
+  });
+  const behavior = directCrowds(scenePlay, set.world, L, crowdSpecs, crowdIssue);
+  if (behavior.length) stage.crowdBehavior = scenePlay.compiled.crowdBehavior = behavior;
   stageDoorReactions(scenePlay, set.world, livingIds, posAt);
   stageArrivals(scenePlay, livingIds);
+  const performances = memory.active ? directPerformance(scenePlay, L, livingIds, memory.opening.expressions) : [];
+  for (const r of performances) if (r.reason) performanceGap(r, r.actor + " · " + r.reason);
   // the camera gate on the compiled cameras: a wall it names (camera inside it / a subject behind it) is taken out of that
   // shot (cut.hide — the invisible cutaway); up to 3 rounds, what is left is reported
   const castFile = { rig: "d", actors: actorsCast };
+  if (L.some(l => l.direction)) {
+    const { directCinematic } = await import("./compile/cinematic.mjs");
+    const decisions = directCinematic(scenePlay, castFile, set.world, L);
+    if (decisions.length) stage.cinematic = scenePlay.compiled.cinematic = decisions;
+  }
+  reframeCuts(scenePlay, blocking?.camera);
   for (let round = 0; round < 3; round++) {
     const g = await camGate({ world: set.world, cast: castFile, scene: scenePlay, framingHz: 0 });
     const errs = (g.errors || []).filter((e) => /CAM_IN_WALL|CAM_BLOCKED|CAM_CITY|SPEAKER_CUT|SPEAKER_SMALL|CAM_DOOR_FLOAT/.test(e));
@@ -1889,12 +1980,11 @@ async function compileStage(scene, idx, keepOnly = false) {
     }
     if (!fixed) break;
   }
+  let cameraReport;
   {
+    if (behavior.length) frameCrowdDoors(scenePlay.camera.shots, set.world, posAt);
     const g = await camGate({ world: set.world, cast: castFile, scene: scenePlay });
-    for (const e of g.errors || []) gap(stage, { kind: "other", what: `camera gate after the compiler's fixes: ${e}` });
-    stage.cam_errors = (g.errors || []).length;
-    stage.framing = g.framing;
-    stage.framingWarnings = g.warnings.filter(w => /^\[CAM_(SCALE|EDGE|VISIBILITY|REPEAT|AXIS)\]/.test(w));
+    cameraReport = g;
     // hero set: the place's near detail (canon pool, saved) drawn where this scene's cameras look (docs/h3-hero-sets.md)
     if (!args["no-dressing"]) {
       const views = (g.report || []).flatMap((r) => r.views || []);
@@ -1938,12 +2028,42 @@ async function compileStage(scene, idx, keepOnly = false) {
     for (const g of vc.gaps) gap(stage, g);
   }
   ensureDir(path.join(dir, "audio"));
+  addSoundCues(scenePlay, blocking?.sounds, L, dir);
   visit?.finish(scenePlay);
   writeJson(path.join(dir, "world.json"), set.world);
   writeJson(path.join(dir, "cast.json"), { rig: "d", actors: actorsCast });
   const narrationPath = path.join(dir, "audio", "narration.wav");
   const cut = cutAudio(NARR, scene.start, D, narrationPath);
   if (cut && scenePlay.speech?.length) timeDialogue(scenePlay.speech, readDialogueWav(narrationPath));
+  const finalScene = { scene: scenePlay, cast: castFile, world: set.world };
+  if (stage.dressing || stage.vehicle_clear) cameraReport = await camGate(finalScene);
+  const { gate: g, qa, sim } = await auditFilm({ ...finalScene, lines: L, records: behavior, performances, gate: cameraReport });
+  for (const e of g.errors || []) gap(stage, { kind: "other", what: `camera gate after the compiler's fixes: ${e}` });
+  stage.cam_errors = (g.errors || []).length;
+  stage.framing = g.framing;
+  if (stage.cinematic) {
+    const { reviewCinematic } = await import("./compile/cinematic.mjs");
+    reviewCinematic(scenePlay, stage, g.report, gap);
+  }
+  stage.framingWarnings = g.warnings.filter(w => /^\[CAM_(SCALE|EDGE|VISIBILITY|REPEAT|AXIS)\]/.test(w));
+  stage.direction = directionPlan(L, scenePlay, stage, gap);
+  scenePlay.compiled.direction = stage.direction;
+  if (spatial) {
+    if (spatial.records.some(r => r.give && r.status === "planned")) {
+      const { auditTransfers } = await import("./compile/spatial-audit.mjs");
+      auditTransfers(scenePlay, castFile, set.world, spatial.records);
+      for (const r of spatial.records.filter(r => r.status === "review"))
+        gap(stage, { kind: "interaction", priority: "story", scene: stage.scene, line: r.line, what: r.line + " · " + r.reason });
+    }
+    scenePlay.compiled.spatial = spatial.records;
+  }
+  if (behavior.some(r => r.action === "pass" && r.status === "planned")) {
+    const { auditPassage } = await import("./compile/crowd-audit.mjs");
+    auditPassage(scenePlay, castFile, set.world, behavior, crowdIssue, sim);
+  }
+  const performance = memory.finish(performances, spatial?.records ?? [], scenePlay.items);
+  if (performance) stage.performance = scenePlay.compiled.performance = performance;
+  stage.filmQA = scenePlay.compiled.filmQA = finishFilmQA(stage, qa, g, gap);
   writeJson(path.join(dir, "scene.json"), scenePlay);
 
   const stubS = stage.todo.filter((t) => t.kind === "fight").reduce((s, t) => s + (t.t1 - t.t0), 0);
@@ -1951,8 +2071,9 @@ async function compileStage(scene, idx, keepOnly = false) {
   const crowdN = crowds.reduce((s, c) => s + (c.count || 0), 0);
   const disInfo = set.disaster ? { day: set.disaster.day, blackout: set.disaster.blackout, decay: r2(set.disaster.decay), city: !!set.world.city } : null;
   const anchorInfo = set.world.city ? { layout: set.world.city.layout, model: set.cityAnchor?.model || null, lot: set.cityAnchor?.lot || null, yaw: set.world.city.yaw ?? 0 } : null;
-  Object.assign(stage, { duration: D, people: people.length, ...(crowdN ? { crowd: crowdN } : {}), ...(disInfo ? { disaster: disInfo } : {}), ...(anchorInfo ? { city_anchor: anchorInfo } : {}), shots: camShots.length, accent_share: r3(accentS / D), fight_s: r3(stubS), items: propOut.items.length, show: compiledShows.length, show_stubs: (showOut.unresolved || []).length, show_s: r3(showS), speech: speech.length, ambience: ambSpec?.id || null, music_cues: musicCues.length });
-  console.log(`  ${id}: ${D.toFixed(1)} s · ${people.length} people${crowdN ? ` (+${crowdN} crowd)` : ""}${anchorInfo ? ` · city:${anchorInfo.layout}` : ""}${disInfo ? ` · day ${disInfo.day}${disInfo.blackout ? " blackout" : ""}` : ""} · ${camShots.length} shots (accent ${(accentS / D * 100).toFixed(0)} %) · ${speech.length} spoken · ${propOut.items.length} item(s) · ${compiledShows.length} show(s) · fight stub ${stubS.toFixed(1)} s · ${ambSpec?.id || "no-amb"} · ${musicCues.length} cue(s) · ${stage.gaps.length} gap(s)${stage.dressing?.pool ? ` · dressing ${stage.dressing.base}+${stage.dressing.near} of ${stage.dressing.pool} (${stage.dressing.reused ? "saved set" : "new set"})` : ""}`);
+  const accentS = scenePlay.camera.shots.filter(s => s.move || s.beat).reduce((a, s) => a + s.t1 - s.t0, 0);
+  Object.assign(stage, { duration: D, people: people.length, ...(crowdN ? { crowd: crowdN } : {}), ...(disInfo ? { disaster: disInfo } : {}), ...(anchorInfo ? { city_anchor: anchorInfo } : {}), shots: scenePlay.camera.shots.length, accent_share: r3(accentS / D), fight_s: r3(stubS), items: propOut.items.length, show: compiledShows.length, show_stubs: (showOut.unresolved || []).length, show_s: r3(showS), speech: speech.length, ambience: ambSpec?.id || null, music_cues: musicCues.length });
+  console.log(`  ${id}: ${D.toFixed(1)} s · ${people.length} people${crowdN ? ` (+${crowdN} crowd)` : ""}${anchorInfo ? ` · city:${anchorInfo.layout}` : ""}${disInfo ? ` · day ${disInfo.day}${disInfo.blackout ? " blackout" : ""}` : ""} · ${scenePlay.camera.shots.length} shots (accent ${(accentS / D * 100).toFixed(0)} %) · ${speech.length} spoken · ${propOut.items.length} item(s) · ${compiledShows.length} show(s) · fight stub ${stubS.toFixed(1)} s · ${ambSpec?.id || "no-amb"} · ${musicCues.length} cue(s) · ${stage.gaps.length} gap(s)${stage.dressing?.pool ? ` · dressing ${stage.dressing.base}+${stage.dressing.near} of ${stage.dressing.pool} (${stage.dressing.reused ? "saved set" : "new set"})` : ""}`);
   return { stage, dir, duration: D };
 }
 function splitExpr(list, D, base) {
@@ -1982,10 +2103,13 @@ console.log(`[S3] ${ep.episode_id}: ${chosen.length} scene(s) → ${OUT}`);
 // hands of the day per character (provisional Đ4 `hands` / loadout words), and % STAGE "<item> right hand" for you
 const results = [];
 {
-  const inParts = storyScenes.filter((s) => (!wantParts || wantParts.has(s.part)) && (s.lines.length || s.cards.length));
-  for (const [k, s] of inParts.entries()) {
-    if (args["stages-only"] && !chosen.includes(s)) continue;
-    const r = await compileStage(s, k, !chosen.includes(s));
+  const memory = performanceMemory(ep);
+  for (const s of storyScenes) {
+    if (!s.lines.length && !s.cards.length) continue;
+    const selection = chosen.includes(s) ? "compile" : (args["stages-only"] || (wantParts && !wantParts.has(s.part))) ? "replay" : "keep";
+    const state = memory.begin(s);
+    if (selection === "replay" && !state.active) continue;
+    const r = await compileStage(s, state, selection);
     if (r) results.push(r);
   }
 }
@@ -2218,6 +2342,7 @@ const stages = results.map((r) => r.stage);
 const film = stages.reduce((s, x) => s + (x.duration || 0), 0);
 const fightS = stages.reduce((s, x) => s + (x.fight_s || 0), 0);
 report.stages = stages;
+report.filmQA = filmSummary(stages, storyScenes.filter(s => s.lines.length || s.cards.length).length, report.gaps);
 if (ep.bridge) {
   const {prioritize} = await import("./bridge/requests.mjs");
   report.bridge.requests = prioritize([...ep.bridge.requests, ...report.gaps]);
@@ -2231,6 +2356,32 @@ const md = [
   `${stages.length} stage(s), ${film.toFixed(1)} s of film: ${(film - fightS).toFixed(1)} s compiled (calm coverage, dialogue, walks, ${report.totals.shows_compiled} % SHOW graphic(s)), ${fightS.toFixed(1)} s in fight stubs (\`todo: fight\`${draftFights ? ", with a gun / blow draft" : ""}), ${report.totals.show_stubs} unresolved % SHOW stub(s).`, "",
   "| stage | place | s | people | shots | accent | spoken | fight stub | gaps |", "|---|---|---|---|---|---|---|---|---|",
   ...stages.map((s) => `| ${s.id}${s.kept ? ` (kept: ${s.kept})` : ""} | ${s.place} | ${s.duration?.toFixed(1)} | ${s.people} | ${s.shots} | ${s.kept ? "–" : `${((s.accent_share || 0) * 100).toFixed(0)} %`} | ${s.speech} | ${(s.fight_s || 0).toFixed(1)} s | ${s.kept ? "–" : s.gaps.length} |`),
+  ...qualityLines(report.filmQA, stages),
+  ...(stages.some(s => s.spatial?.length) ? ["", "## Spatial direction (stage seconds)", "",
+    ...stages.flatMap(s => (s.spatial || []).map(r => [
+      "- " + s.id, r.line, r.status, r.actor + " → " + (r.to ?? r.mark),
+      r.path && (r.metres + " m, arrival " + r.arrive + " s"),
+      r.contact && (r.give + " " + r.fromHand + " → " + r.toHand + " at " + r.contact + " s"),
+      r.wristMetres != null && ("wrists " + r.wristMetres + " m apart"), r.reason,
+    ].filter(Boolean).join(" · "))) ] : []),
+  ...(stages.some(s => s.cinematic?.length) ? ["", "## Cinematic Camera V3", "",
+    ...stages.flatMap(s => (s.cinematic || []).map(r => [
+      "- " + s.id, r.line, r.request, r.status, r.shots.length && ("shots " + r.shots.join(", ")),
+      r.contact && ("detail at " + r.contact + " s"), r.reaction && ("reaction " + r.reaction),
+      r.focus, r.reason,
+    ].filter(Boolean).join(" · "))) ] : []),
+  ...(stages.some(s => s.crowdBehavior) ? ["", "## Crowd behavior", "",
+    ...stages.flatMap(s => (s.crowdBehavior ?? []).map(r =>
+      "- " + [s.id, r.line, r.group, r.count, r.action, r.door, r.status, r.crossed != null && r.crossed + "/" + r.count + " crossed", r.reason].filter(Boolean).join(" · "))),
+  ] : []),
+  ...(stages.some(s => s.performance) ? ["", "## Character performance", "",
+    ...stages.flatMap(s => (s.performance?.records ?? []).map(r =>
+      "- " + s.id + " · " + r.line + " · " + r.actor + " · " + r.pose + " · " + r.status + (r.reason ? " · " + r.reason : ""))),
+    ...stages.flatMap(s => (s.performance?.opening.expressions ?? []).map(r =>
+      "- " + s.id + " · " + r.actor + " starts " + r.pose + " from " + r.line)),
+    ...stages.flatMap(s => (s.performance?.opening.props ?? []).map(r =>
+      "- " + s.id + " · " + r.actor + " starts with " + r.prop + " in " + r.hand + " from " + r.line)),
+  ] : []),
   "", "## Hand work (todo)", "",
   ...stages.flatMap((s) => s.todo.map((t) => `- ${s.id} ${t.t0.toFixed(1)}–${t.t1.toFixed(1)} s · **${t.kind}**${t.done_by ? ` (done by ${t.done_by})` : ""} · ${t.kind === "fight" ? t.lines.map((l) => l.id).join(", ") : t.what}`)),
   ...(report.totals.paced ? ["", "## Moves paced to their lines (walk → brisk → jog → sprint, or set off early)", "", ...stages.flatMap((s) => (s.paces || []).map((x) => `- ${s.id} · ${x.id} ${x.d} m · **${x.pace}**${x.preroll ? ` · set off ${x.preroll} s before its line` : ""}${x.line ? ` (${x.line})` : ""}`))] : []),

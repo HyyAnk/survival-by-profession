@@ -381,7 +381,7 @@ export function compileSurvival({
     // 2) Legacy item in scene.items (from compile/props.mjs) -> upgrade in place to Wave 7 `{ id, kit, at }`
     for (let i = 0; i < scene.items.length; i++) {
       const it = scene.items[i];
-      if (it?.kit) continue;
+      if (it?.kit || propOut?.reservations?.has(it?.name)) continue;
       if (!ids.includes(it?.id)) continue;
       const v = it.params?.variant || KIT_DEFAULT_VARIANTS[it.id] || null;
       if (variants && v && !variants.includes(v)) continue;
@@ -409,7 +409,7 @@ export function compileSurvival({
       if (p.zombie) continue;
       const h = p.hands || {};
       for (const side of ["R", "L"]) {
-        if (!ids.includes(h[side])) continue;
+        if (!ids.includes(h[side]) || propOut?.reservations?.has(h.props?.[side])) continue;
         const v = h.variants?.[side] || KIT_DEFAULT_VARIANTS[h[side]] || null;
         if (variants && v && !variants.includes(v)) continue;
         const w7 = {
@@ -442,7 +442,7 @@ export function compileSurvival({
     }
     // 4) Đ4 `props[]`
     for (const pr of props || []) {
-      if (!ids.includes(pr?.id)) continue;
+      if (!ids.includes(pr?.id) || propOut?.reservations?.has(pr.prop)) continue;
       const v = pr.variant || KIT_DEFAULT_VARIANTS[pr.id] || null;
       if (variants && v && !variants.includes(v)) continue;
       if (exactSource && scene.items.some(it => it.kit?.id === pr.id && it.at?.place === preferPlace.id)) continue;
@@ -760,7 +760,7 @@ export function compileSurvival({
 
   for (let i = 0; i < L.length; i++) {
     const l = L[i];
-    if (l.dialogue) continue;
+    if (l.dialogue || l.direction?.spatial) continue;
     if (inFight(i)) continue;
     const text = String(l.text || "");
     const low = text.toLowerCase();

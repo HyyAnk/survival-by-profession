@@ -2,6 +2,7 @@ import { memberLook, separateLooks } from "./crowd-wardrobe.js";
 import { dressMember } from "./wardrobe-context.js";
 import { bearingAt, zombieManner } from "./zombie-acting.js";
 import { constrainWalls, touchesWall, wallSide } from "./crowd-walls.js";
+import { prepareFlow } from "./crowd-flow.js";
 import { crowdReactions } from "./crowd-reaction.js";
 import { variantIndex } from "./crowd-identity.js";
 import { STREET_CUTS, zombieLook, ZOMBIE_SHIRTS } from "./zombie-looks.js";
@@ -880,6 +881,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
   // Generate all members across all crowds
   const members = [];
   const mounds = [];
+  const flowByGroup = new Map();
   const crowdMoundIdx = new Map();
   const handoffMembers = [];
   const castActors = cast?.actors
@@ -956,6 +958,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       }
     }
     separateLooks(list);
+    if (cr.kind === "living" && cr.behavior?.length) flowByGroup.set(cr.id, prepareFlow(list, cr.behavior, doors, actorPosFn));
     members.push(...list);
   });
   const N = members.length;
@@ -1683,7 +1686,16 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         }
       }
 
-      const resTgt = resolveTarget(m.crowdSpec, t, actorPosFn, doors);
+      const guidance = !s.panicked && flowByGroup.get(m.crowdId)?.(m,s,t,st);
+      if (guidance && !guidance.target) {
+        s.state = CS_IDLE;
+        const [x,z] = guidance.face ?? [s.x,s.z];
+        integrate(s,0,0,KIN.livingWalk,x-s.x,z-s.z);
+        continue;
+      }
+      const resTgt = guidance
+        ? { pt: guidance.target, pace: "walk" }
+        : resolveTarget(m.crowdSpec, t, actorPosFn, doors);
       let resolvedPt = resTgt.pt;
       let pace = resTgt.pace;
 
@@ -1741,7 +1753,8 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       const distRaw = Math.hypot(rawPt[0] - s.x, rawPt[1] - s.z);
       if (distRaw < 0.35) {
         s.state = m.living && s.panicked ? CS_COWER : CS_IDLE;
-        integrate(s, 0, 0, restK, rawPt[0] - s.x, rawPt[1] - s.z);
+        const face = guidance?.face ?? rawPt;
+        integrate(s, 0, 0, restK, face[0] - s.x, face[1] - s.z);
         continue;
       }
 

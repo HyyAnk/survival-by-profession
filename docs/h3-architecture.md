@@ -56,6 +56,10 @@ pipeline/h3/
   snapshot.mjs      Renders PNG verification frames via hyperframes@0.8.156 (--browser-gpu)
   render.mjs        Acquires GPU lock, runs segmented render (hyperframes@0.9.28) + -14 LUFS loudnorm (one composition alone)
   render-blocks.mjs Block render cache + patch of a whole episode (run.mjs render / patch) — docs/render-patch-cache.md "H3"
+  production-plan.mjs    Verify reusable blocks, explain misses, retain current and previous cache entries
+  production-cache.mjs   SHA-256 receipts, ordered delivery identity and verified MP4 replacement
+  production-audio.mjs   PCM reuse per episode file and one master across the timeline
+  production-run.mjs     Single writer per episode, batch limit, progress and disk estimate
   blocks.mjs        Its model: blocks per place, the content hash of each, the block composition (clock shifted to the block)
   motion-check.mjs  Measures a motion-core stage in plain node: planted-foot drift, ground slide, floor, pops
   motion-fx.mjs     Writes the FX demo stage episodes/_h3_fx_test/ (fire, explosion among the dead, burning bodies)
@@ -138,9 +142,17 @@ node pipeline/h3/render.mjs episodes/H3-SLICE-E046_p1
 
 A whole episode renders through the **block render cache** (2026-12-11, `run.mjs render H3-E###`; after a fix `run.mjs patch
 H3-E### --dry-run` → `patch`): a block per place (places start on whole frames), hashed on every built file its frames read,
-only changed blocks re-rendered, joined frame-exact, one sound mix and one −14 LUFS pass — docs/render-patch-cache.md "H3".
+only changed blocks re-rendered, joined frame-exact, one soundtrack at −14 LUFS. [Production Optimization](render-patch-cache.md#h3-production-optimization) records progress in `renders/production.json`. Content receipts allow interrupted captures to resume even before the first manifest exists. A checked ordered list of picture and audio digests determines whether the final is current. A new candidate must pass stream verification and complete its film scan before replacing the current MP4.
 
 ## Scene compiler (S3, 2026-12-10, `pipeline/h3/compile-scene.mjs` — a locked, voiced H3 script → stage folders)
+
+**Production Pilot (Đợt 15)**. The compiler reads day-card holds and day jumps from the recorded timeline. For a same-day cold open it compares the single clock in `cold_open.from` with the next Situation Bar. The opening time is visible in the bar. A direction to cut back in time remains a shot review item for the physical clock. `scene.overlays.statusCards` carries silent ledger rows and local times to the shared H3 overlay builder. A named cast member can carry a trailing action or radio note. The first on-camera line in a cold open favors the speaker. A bus leaving the scene alone does not put the entire cast inside. See [full-episode inspection](render-patch-cache.md#h3-production-pilot).
+
+The optional local `episodes/<episode>/staging.json` binds to the exact S5 `bridge` digest. Each entry in `scenes` identifies a Situation Bar by `bar`. For exterior scenes, `exterior` opens the layout and `pavement` requests a street anchor. For an open crossing on a local exterior street, `clearRoadside: true` omits the generated tree and lamp rows in that scene. Apply consistently across reverse angles. Atlas streets are excluded. An explicit `coaches` list replaces inferred transit for that scene, including an empty list for a mention off camera. A coach takes `driver` (an on-set ID), `yaw` in radians, `lights` and `path` keys with local `pos: [x,z]`. The first key starts at zero. Later keys use `at` with a line ID or `end`. Optional `sounds` entries use library `name`, `line`, `edge` (default end), `offset` and `length` in seconds and `level` in LUFS. The local FX stem is mixed alongside automatic Foley. Each optional `background` group supplements the foreground cast with `kind` (living or zombie), `count`, a spawn `box` [x0,z0,x1,z1] and an ordered `route` of `to` points [x,z] with `pace`. The first point starts at zero and later points use `at` with a line ID. Inspect crowd density and visibility in the rendered shot. Local street ground extends to cover the full coach approach. After screening, use an optional `camera` list for obscured shots. Each correction selects an existing cut by its exact scene-local `at` in seconds and sets `on` (actor ID or IDs), `from` in degrees, `size` and `height` in metres. It replaces the old move with a fixed frame and runs before camera and film QA. An unknown or repeated cut fails compilation. Inspect the affected scene again after a retake. Duplicate bars, missing cues and stale packages fail compilation. Recompile and rebuild before patching. These overrides stay in V and do not modify the locked script.
+
+**Automated Film QA (13).** After timing speech and finalizing the set, `compile/film-view.mjs` projects posed heads and upright crowd proxies at roughly 5 Hz (3–48 samples per interval). It checks declared speakers, reactions and selective group turns. `compile/film-qa.mjs` may propose a bounded height or yaw change on at most three eligible shots per stage. It keeps the original on a failed camera gate, new warnings or lost framing. The final camera feeds cinematic and handoff review. Passage checks share the crowd simulation. `scene.compiled.filmQA` mirrors the stage report. Skipped or preserved scenes carry no fresh evidence. See [QA review](h3-story-package.md#đợt-13--automated-film-qa).
+
+Both stage and block rendering run stream validation then `film-output.mjs` using the H3 profile in `qc-mp4.mjs`. The adjacent MP4 QA report records file size and modification time, audio metrics, dark intervals (mean Y ≤ 52 sampled at 2 Hz for at least 2 s), black, freeze and silence findings. Editorial findings are advisory. Scan failures return a nonzero exit code. For PCM mixes only, `film-mix.mjs` tries one correction when integrated drift exceeds 1.5 LU and is at most 4 LU. The candidate must be closer, within tolerance, ≤ −1 dBTP, within 50 ms of picture and add no silence events. The block audio key versions this policy. The standalone verifier never edits media.
 
 The bridge step S3 (`docs/script-h3-bridge.md` §3): the script data does the blocking, agents only finish what the compiler marks.
 
@@ -372,6 +384,8 @@ listener) and `voice/voice.json` (a line in several voices: `voices` + `spans` �
 `auto: true` and are rewritten each run (a hand-set `to` / `turn` / `listen` carries over); hand entries are kept. `env` is
 re-read from the stage's narration (`scene.audio.narration`) every run: loudness against the line sets how wide, the dip between
 syllables (against the loudest frame within ± 120 ms) shuts it again — unless `envHand: true`.
+
+An explicit radio or offstage listener remains in the script. Only a listener present in the local cast (after `--map`) is a valid `speech.to` or eyeline target. The speech pass reports an absent listener and retains the on-camera speaker and mouth timing.
 
 **Gate** (`cam-gate.mjs`, run by validate): `[SPEAKER_CUT]` (error) a speaker in the shot with the head over the frame edge, or the
 chest in and the head out, for half the line or more; `[SPEAKER_SMALL]` (advice — a wide on purpose is fine) under 15 % of the frame
@@ -1436,6 +1450,7 @@ the roadmap), there is no blow picker, no hit-stop, no fight gates yet.
   rain, snow, fog, night blizzard, golden hour, clear night (4 s each, 40 s).
 - Regression (2026-12-09): `_h3_city_test` with and without the sky edits differs by ≤ 1 level on ≤ 3 pixels — the same as
   two renders of the same build.
+- Multi-place H3 compositions register a readiness promise before loading scene modules, then signal the fast renderer once all places, ending pictures and the timeline are mounted. Snapshots have up to six minutes to initialise. Inspect the pixels as well as the CLI result.
 - Known: `pipeline/h3/snapshot.mjs` (hyperframes snapshot 0.8.156) returns the FIRST capture of a run blank in city
   scenes (raising `--timeout` and warming up the page did not help; a plain puppeteer seek draws it): put a throw-away
   time first in `--at`.
@@ -1608,9 +1623,7 @@ has two halves, and the gate keeps the second one rare.
   behind the camera is out (the invisible use — nothing of the cut is in frame at `full` or tighter; a `wide` from outside
   shows the floor's edge and the void, so it reads as a cut).
 
-**Where the bodies are** — the director bakes every actor's feet and head from the POSED figures once at load (10 Hz over the
-scene, only when a shot has `frame`), so a body on the floor is framed where it lies and the camera can lock to where a body
-stood at the cut. The gate has no figures: it estimates from path / motion track / track `pos` with the head 1.5 m up.
+**Where the bodies are** — the director samples posed feet and heads on the same 10 Hz grid as the camera gate. During setup, `cameraBake` caches the two neighbouring samples for each sight line, cut, or entrance. It fills the complete smoothing window for moving shots, then playback reads only the finished table. A body on the floor is framed where it lies and a still shot can lock to where a body stood at the cut. Static city collision boxes are filtered by 8 m cells before the exact local test. Moving objects remain in order, and edits or deletions invalidate the affected cache. The gate has no figures: it estimates from path / motion track / track `pos` with the head 1.5 m up.
 
 **Gate** (`pipeline/h3/cam-gate.mjs`, same command) — errors: `[CAM_FRAME]` (unknown actor, an actor never on stage in the
 shot, bad size) next to the cutaway's `[CAM_BLOCKED]` / `[CAM_IN_WALL]` / `[CAM_CUT]`, now run on the kit's camera (a kit camera

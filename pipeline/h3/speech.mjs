@@ -124,7 +124,11 @@ export function speechFromEpisode(epDir, { offset = 0, duration, actors, map = {
       const direction = dj.lines?.[e.id] || dj[e.id];
       const text = line.dialogue ? line.text : direction?.parts?.[index]?.say;
       const whole = t0 >= 0 && t1 <= duration && typeof text === "string";
-      out.push({ actor, ...(whole ? { text, manner: line.manner } : {}), t0: Math.max(0, t0), t1: Math.min(duration, t1), ...(line.to && line.dialogue ? { to: map[line.to] || line.to } : {}), line: e.id, auto: true });
+      const listener = line.dialogue && line.to ? map[line.to] || line.to : null;
+      const present = listener && actors.has(listener);
+      if (listener && !present) notes.push(`${e.id}: listener "${listener}" off stage, no facing target`);
+      out.push({ actor, ...(whole ? { text, manner: line.manner } : {}), t0: Math.max(0, t0), t1: Math.min(duration, t1),
+        ...(present ? { to: listener } : {}), line: e.id, auto: true });
     }
   }
   return { list: out, notes };
@@ -178,7 +182,10 @@ async function main() {
         if (o.visemesHand) Object.assign(s, { visemesHand: true, visemes: o.visemes });
         if (o.envHand) Object.assign(s, { envHand: true, env: o.env });
       }
-      for (const k of ["to", "turn", "listen", "acting", "emotion", "reaction", "manner"]) if (o && o[k] !== undefined && s[k] === undefined) s[k] = o[k];
+      for (const k of ["to", "turn", "listen", "acting", "emotion", "reaction", "manner"]) {
+        if (k === "to" && !actors.has(o?.to)) continue;
+        if (o && o[k] !== undefined && s[k] === undefined) s[k] = o[k];
+      }
     }
     speech = [...speech.filter((s) => !s.auto), ...list].sort((a, b) => a.t0 - b.t0);
     for (const n of notes) log("WARN", n);

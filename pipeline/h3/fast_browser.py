@@ -63,10 +63,14 @@ class BrowserWorker:
         await page.expose_function("__h3WriteChunk", self.write_chunk)
         await page.goto(url, wait_until="domcontentloaded", timeout=120_000)
         try:
-            # The final card mounts its source rooms sequentially before capturing stills.
-            await page.wait_for_function("() => window.__hf?.buildReady?.h3 === true", timeout=300_000)
-        except Error as exc:
-            raise RuntimeError(f"Worker {self.worker_id} mount failed: {self.errors[:3] or exc}") from exc
+            # E047's long crowd shot takes over four minutes even on a single
+            # lane. A host-side deadline also covers a busy browser main thread.
+            await asyncio.wait_for(
+                page.wait_for_function("() => window.__hf?.buildReady?.h3 === true", timeout=900_000),
+                timeout=910,
+            )
+        except (Error, asyncio.TimeoutError) as exc:
+            raise RuntimeError(f"Worker {self.worker_id} mount failed: {self.errors[:3] or str(exc) or 'timeout'}") from exc
         draw_bar = await page.evaluate_handle(SITBAR, VIEWPORT) if canvas_bars_enabled() else None
         try:
             await page.evaluate(ENCODER, {**VIEWPORT, "drawBar": draw_bar})

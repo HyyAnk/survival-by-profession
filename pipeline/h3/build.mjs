@@ -1,4 +1,5 @@
 import { current, modelIds } from "../atlas/current/catalogue.mjs";
+import { createGiStager } from "./gi/stage.mjs";
 import { stageCity } from "./stage-city.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -318,7 +319,7 @@ export async function buildBgmFor(stageDir, data, duration, outFile, opts = {}) 
 
 export { copyRecursive };
 
-export async function buildH3Episode(epDirInput, { skipCheck = false, soundStage = null } = {}) {
+export async function buildH3Episode(epDirInput, { skipCheck = false, soundStage = null, giCacheDir } = {}) {
   const epDir = path.resolve(epDirInput);
   const val = await validateH3Episode(epDir);
   if (!val.ok) {
@@ -341,10 +342,13 @@ export async function buildH3Episode(epDirInput, { skipCheck = false, soundStage
   copyRecursive(path.join(epDir, "textures"), path.join(assetsDir, "textures"));
   copyRecursive(path.join(epDir, "audio"), path.join(assetsDir, "audio"));
   stageAtlas([epDir], assetsDir, videoDir);
+  const cacheStage = createGiStager(assetsDir, giCacheDir);
 
   for (const name of ["world.json", "cast.json", "scene.json"]) {
     fs.copyFileSync(path.join(epDir, name), path.join(assetsDir, name));
   }
+
+  const gi = cacheStage(val.world, assetsDir);
 
   // sky & weather sound (world.sky, pipeline/h3/sky-audio.mjs): rain / wind beds + thunder on the picture's flashes
   let sceneForHtml = val.scene;
@@ -411,7 +415,7 @@ export async function buildH3Episode(epDirInput, { skipCheck = false, soundStage
     console.log(`[H3 BUILD] HyperFrames check PASSED (${videoDir})`);
   }
 
-  return { videoDir, duration: val.scene.duration };
+  return { videoDir, duration: val.scene.duration, gi };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {

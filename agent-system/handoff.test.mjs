@@ -6,10 +6,14 @@ import {createHash} from "node:crypto";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {roomRoot, video} from "./registry/roots.mjs";
+import {reviewedSample} from "./acceptance/writing-fixture.mjs";
 
 const id = "H3-E999", final = id + "_script_final.md", drive = "exampleDriveFile123";
-const draft = ["---", "story_id: " + id, "production_method: H3", "status: draft",
-  "world: {id: W01}", "parts: [1,2,3,4,5,6,7,8,9,10]", "---", "The last ferry returns."].join("\n");
+
+const {draft, review: fightReview} = reviewedSample(["---", "story_id: " + id, "production_method: H3", "status: draft",
+  "world: {id: W01}", "parts: [1,2,3,4,5,6,7,8,9,10]", "combat: {level: ORDINARY}",
+  "mass_kill: [{day: 21}, {day: 49}]", "---", "The last ferry returns.",
+  ...Array(10).fill("You reach the pier. [FIGHT]"), "@ STATUS", "> SCORECARD"].join("\n"));
 const locked = draft.replace("status: draft", "status: locked\nlocked_on: 2026-12-14\nversion: v01");
 const notes = ["- 2026-12-14 [approve concept_v01.md] Duyệt đề cương.",
   "- 2026-12-14 [lock draft_v01.md] Khóa bản này.",
@@ -168,6 +172,8 @@ test("separate processes resume by ID, record explicit decisions and compare a r
   assert.equal(run(sCli, [id]).stage, "approved");
   recordDraft();
   write(final, locked);
+  assert.match(lock(1), /fights\.json/);
+  write("draft_v01.fights.json", fightReview);
   assert.equal(lock().stage, "locked_local");
   assert(ingest(2).story.attention.some(a => a.includes("Drive")));
   const received = [id, "--file", path.join(story, final)];

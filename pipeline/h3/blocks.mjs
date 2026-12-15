@@ -22,11 +22,17 @@ import { pathToFileURL } from "node:url";
 export const fix = (v) => (Math.abs(v) < 5e-10 ? 0 : v).toFixed(9).replace(/\.?0+$/, "");
 const sha = (s) => crypto.createHash("sha1").update(s).digest("hex").slice(0, 16);
 
-// ---------------------------------------------------------------- file hashes (memo per path|size|mtime, persisted)
+// ---------------------------------------------------------------- file hashes (memo per path|size|mtime|ctime, persisted)
 let FH = null, FH_FILE = null, FH_DIRTY = false;
-export function useHashCache(file) {
+export function useHashCache(file, { refresh = false } = {}) {
   FH_FILE = file;
-  try { FH = JSON.parse(fs.readFileSync(file, "utf8")); } catch { FH = {}; }
+  FH_DIRTY = false;
+  FH = {};
+  if (refresh) return;
+  try {
+    const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) FH = saved;
+  } catch (error) { if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error; }
 }
 export function saveHashCache() {
   if (FH_FILE && FH_DIRTY) { try { fs.writeFileSync(FH_FILE, JSON.stringify(FH)); } catch { /* only a speed-up */ } FH_DIRTY = false; }
@@ -34,12 +40,13 @@ export function saveHashCache() {
 export function hashFile(p) {
   if (!fs.existsSync(p) || !fs.statSync(p).isFile()) return "missing";
   FH = FH || {};
-  const st = fs.statSync(p), k = `${p}|${st.size}|${st.mtimeMs}`;
-  if (!FH[k]) {
+  const st = fs.statSync(p), k = `${p}|${st.size}|${st.mtimeMs}|${st.ctimeMs}`;
+  if (!/^[a-f0-9]{16}$/.test(FH[k])) {
     const h = crypto.createHash("sha1"), fd = fs.openSync(p, "r"), buf = Buffer.allocUnsafe(1 << 22);
     let n;
-    while ((n = fs.readSync(fd, buf, 0, buf.length)) > 0) h.update(n === buf.length ? buf : buf.subarray(0, n));
-    fs.closeSync(fd);
+    try {
+      while ((n = fs.readSync(fd, buf, 0, buf.length)) > 0) h.update(buf.subarray(0, n));
+    } finally { fs.closeSync(fd); }
     FH[k] = h.digest("hex").slice(0, 16);
     FH_DIRTY = true;
   }
@@ -59,6 +66,17 @@ const attr = (tag, name) => tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
 // ---------------------------------------------------------------- the model of one built composition
 /** Parse <chunk>/video (built by pipeline/h3/episode.mjs). Throws on a composition this module does not know. */
 export async function loadModel(videoDir) {
+  const entry = path.join(videoDir, "index.html");
+  const sourceStamp = (p) => {
+    const stat = fs.statSync(p);
+    return `${stat.size}/${stat.mtimeMs}/${stat.ctimeMs}`;
+  };
+  const stamps = new Map([[entry, sourceStamp(entry)]]);
+  function assertCurrent() {
+    for (const [p, stamp] of stamps) {
+      if (stamp !== sourceStamp(p)) throw new Error(`Built input changed during render: ${p}. Finish the build and retry.`);
+    }
+  }
   const html = fs.readFileSync(path.join(videoDir, "index.html"), "utf8");
   const mainOpen = html.match(/<div\b[^>]*data-composition-id="main"[^>]*>/);
   if (!mainOpen) throw new Error(`${videoDir}/index.html: no main composition`);
@@ -136,7 +154,11 @@ export async function loadModel(videoDir) {
     if (/^assets\/img\//.test(r)) { imgs.add(r); continue; }
     global[r] = null;
   }
-  const H_ = (r) => hashFile(path.join(videoDir, r));
+  const H_ = (r) => {
+    const file = path.join(videoDir, r);
+    if (!stamps.has(file) && fs.existsSync(file)) stamps.set(file, sourceStamp(file));
+    return hashFile(file);
+  };
   const refs = (txt) => [...new Set([...txt.matchAll(/\bassets\/[^"')\s]+/g)].map((x) => decodeURI(x[0])))];
 
   // per place: its files, its rig models, the kit if it uses it
@@ -185,7 +207,7 @@ export async function loadModel(videoDir) {
   const audioSig = sha(audios.map((x) => `${x.tag} ${H_(attr(x.tag, "src") || "")}`).join("\n") + `\n${frames}`);
 
   return {
-    videoDir, html, fps, W, H, duration, frames, C, elems, audios, tweens, places, globalHash, globalFiles, audioSig,
+    videoDir, html, fps, W, H, duration, frames, C, elems, audios, tweens, places, globalHash, globalFiles, audioSig, assertCurrent,
     imgHash: (r) => H_(r), refs, mainOpen: mainOpen[0],
   };
 }
@@ -253,6 +275,8 @@ export function blockSig(M, f0, f1, { global = M.globalHash, barRenderer } = {})
     lines.push(`el ${e.id} ${span(e.s, e.s + e.d)} win=${e.win ? `${span(e.win.start, e.win.end)}${e.win.opaque ? "!" : ""}` : "-"} ${sha(canon)} img=${imgs || "-"}`);
     for (const t of M.tweens) if (t.root === e.id) lines.push(`tw ${t.pre}@${r(t.pos)}${t.post}`);
   }
+  // Invalidate old crops only where the score panel is actually visible.
+  if (roots.has("h3-scorecard")) lines.push("scorecard full-frame-v1");
   if (barRenderer && [...roots].some((id) => /^h3-bar-\d+$/.test(id))) {
     lines.push(`sitbar ${barRenderer}`);
   }

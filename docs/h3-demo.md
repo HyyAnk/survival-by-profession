@@ -34,3 +34,17 @@ S3 cũng bật `motion.solidContacts` cho từng nhân vật. Chỉ hai zombie c
 Các cảnh khác dùng trình biên dịch chung. Khi một cảnh phụ thuộc vào trạng thái của cảnh trước, cần dựng các cảnh liên quan trong cùng lần biên dịch để kiểm tra tính liên tục. Để làm việc trên bản đã chỉnh tay, tiếp tục dùng quy trình `compile` và `build` của tập. Lệnh `render` riêng dùng bản đã dựng sẵn.
 
 Mã nguồn nằm trong Git. Bản thu, thư viện nội bộ và phim xuất nằm trên máy dựng.
+
+## Ngày 30 H3-E047
+
+Thử nghiệm giới hạn ở cảnh cửa kính trong Outline v01 của Làn về. Từ V chạy
+
+```powershell
+node pipeline/h3/pilot/narrated-preview.mjs "../SBP Script Room/stories/H3-E047/pilot/day30_v01.json"
+```
+
+Thêm `--build-only` để kiểm tra trước khi render. Cần bộ Kokoro của HyperFrames trong `~/.cache/hyperframes/tts` gồm synth-v3.py, model và voices, cùng Python có kokoro_onnx, soundfile và thư viện âm thanh cục bộ. Mỗi lần tạo một `episodes/_h3_demo_day30-*` mới. Kiểm tra `clock.json`, `demo.json`, `renders/demo.mp4` và chạy `node pipeline/h3/validate.mjs <thư-mục>`.
+
+Tệp S dùng `h3-narrated-preview/1`, đối chiếu SHA-256 của Outline đi kèm. Mỗi nhịp có ID và chỉ dẫn hình ảnh. Thời lượng `narration` và `dialogue` lấy từ WAV cộng khoảng nghỉ `after`. Chỉ `dialogue` tạo khẩu hình cho nhân vật có giọng riêng. `action` dùng `seconds`, không gửi cho TTS. Vì vậy khi thay câu đọc, các mốc sau nó dịch cùng nhau. Nếu thiếu giọng, sai phiên bản, sai thứ tự hoặc ngắn hơn chuyển động, phải điều chỉnh nguồn hay dàn cảnh rồi dựng lại.
+
+Các ID gọi dàn cảnh viết tay trong `day30-stage.mjs` và hiệu ứng trong `preview-audio.mjs`. Trường `visual` dành cho đạo diễn đọc. Mô hình cửa sổ và bãi xe chỉ để thử điểm nhìn, bộ đàm cầm tay thay cho loa. Không suy ra Venue Fit, khả năng tự dàn cảnh từ văn xuôi hoặc hỗ trợ ngôi thứ ba trong trình nhập tập. Không tạo bản khóa, ghi Tracker hay thay đổi demo chuẩn.

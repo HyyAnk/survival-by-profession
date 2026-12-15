@@ -173,3 +173,40 @@ node pipeline/run.mjs patch H3-E047                    # render them, splice, on
   (10 Hz crowd sample) differed by where the render started (place start vs mid-way). A re-rendered block can therefore differ
   slightly from the frames it replaces even with unchanged data. `fx-seek-check.mjs` cannot see it on city places (its first
   snapshot is taken before the city loads: black). Owner of the fix: the crowd engine (`crowd-instanced.js` / `crowd-sim.js`).
+
+## H3 Production Optimization
+
+Đợt 14 áp dụng cho `render` và `patch` theo khối. Lệnh dựng một cảnh, `--chunk` và `--full` giữ quy trình riêng.
+
+```powershell
+node pipeline/run.mjs render H3-E047 --dry-run --verify-cache
+node pipeline/run.mjs render H3-E047 --max-blocks 3
+node pipeline/run.mjs render H3-E047
+node pipeline/run.mjs patch H3-E047 --dry-run --verify-cache
+```
+
+- Run only on a checked build. A dry run reads the build and cache, shows pending work, master and PCM reuse, estimated extra space and free space. The estimate depends on compression and excludes temporary browser and worker data. A warning does not block the render.
+- A batch captures up to `--max-blocks N` missing picture blocks. If more remain it returns normally with `phase=paused` and leaves the final untouched. Repeat with the same limit or omit it to finish. Do not combine a batch limit with `--force`, which explicitly invalidates the selected blocks on every invocation.
+- Read `renders/production.json` for the latest run. `summary.picturePercent` measures verified picture frames including cached blocks. At 100% the master, joins and QA may still be pending. Only `phase=complete` means the whole job succeeded. Inspect the separate `qa` result for editorial review. An abrupt kill may leave the last recorded phase and PID. Rerun the same command after the worker exits. An interrupted first render resumes with `render`, since `patch` needs an earlier successful manifest.
+- One writer owns each episode. A competing writer exits without modifying its files. The existing GPU guard still queues GPU work across episodes. If a tracked input changes during capture, finish the build and restart. Recovery always derives work from the current build and validated media receipts, independent of the progress file.
+- The default checks each block signature and recorded file size, mtime and ctime. Changed stamps trigger SHA-256 verification. `--verify-cache` also bypasses persisted source hashes and rereads cached media. Old signed blocks without a checksum get stream and packet verification before a checksum is recorded. Missing or damaged block receipts cause a targeted capture. A first upgrade rebuilds audio and assembles the film once to establish the new receipts.
+- `pcm_<hash>.wav` caches each part's unnormalized stereo mix at 48 kHz. A change to just one part reuses the others. One master is encoded from the ordered mixes, with the bounded retry from Đợt 13. Current and previous cache entries are retained after successful assembly. The final is reused only when its receipt matches the ordered picture signatures, output digests and master digest. A reverted edit can require assembly even with zero pending picture blocks.
+- The candidate is checked for streams, frame count, join frames, sync and film QA before replacement. A failed scan retains the current film. `review` remains advisory. Use `--keep-old` to save the earlier film as `<ID>_final.prev.mp4`. Publication and metadata each use a temporary file and rename. Restart after interruption to reconcile the manifest and QA report.
+
+Test the policy with `node --test pipeline/h3/production-cache.test.mjs pipeline/h3/render-workers.test.mjs pipeline/h3/film-output.test.mjs`.
+
+## H3 Production Pilot
+
+Run `node pipeline/h3/production-pilot.mjs H3-E047` on a full, locally ingested H3 film. It writes `production-pilot.json` beside `episode.json`. Run it again after each delivery. The report is a snapshot, with no automatic approval or upload.
+
+- `incomplete` (exit 2) lists missing evidence. Check the locked source, full recorded timeline, ordered stages and chunks, silent cards, scorecard and close. Each part needs a successful HyperFrames browser check at least as recent as its built index. Check `build` for absent, failed or unchecked parts. Multi-place builds allow six minutes for startup, or fifteen for parts longer than 450 seconds, and retain all browser samples. WebCodecs workers also allow fifteen minutes to mount a heavy block before retrying. Resume an interrupted render with the original command. Exit 1 indicates an inspection error.
+- `review` (exit 0) means a verified master exists with outstanding checks. Use `voice.flagged`, `voice.offCamera`, scene notes, the compiler's gaps and final scan issues. Radio, recordings and public announcements can legitimately lack mouth animation.
+- `ready-for-screening` (exit 0) means the automated checks found no outstanding items. Inspect the edit in playback. Review who is speaking, what the audience can see and hear during action, the continuity of props and injuries, and whether each time jump reads clearly.
+
+For changes since the last build, rebuild affected chunks and run `node pipeline/run.mjs patch H3-E047 --dry-run --verify-cache` before screening. A receipt checks film bytes, stream integrity, the matching scan, ordered source IDs and the completed job. It cannot prove staging accuracy or detect every edit to source assets on disk. Keep the script and S5 package intact. Never treat a fixture or an estimated cut as the finished film.
+
+Use `voice.fights` to compare seconds allocated to narration, character dialogue and gaps in the marked action. It intersects recorded takes with the union of scene-local fight windows. A take can contain breaths and pauses. A gap may contain music or effects. These numbers describe only the marked windows and never trigger an automatic creative decision.
+
+Check the scorecard both before and after the underlying scene ends. WebCodecs captures the full frame for that card, because the portrait bounds exclude the score panel and the stamp. Only blocks showing the card get the new capture signature.
+
+Regression tests use `node --test pipeline/h3/render-workers.test.mjs pipeline/h3/production-pilot.test.mjs pipeline/h3/scene-clock.test.mjs pipeline/h3/production-staging.test.mjs`.

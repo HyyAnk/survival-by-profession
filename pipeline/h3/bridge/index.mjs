@@ -1,3 +1,4 @@
+import {applyBeats} from "./beats.mjs";
 import {parseScript} from "../../lib/script.mjs";
 import {checkScript} from "../../lib/script-check.mjs";
 import {checkPlaces} from "../../lib/atlas-sites.mjs";
@@ -36,7 +37,18 @@ export async function analyze(md,{source,plan,notes,previous,venue,mode="preview
   const draftHash = source?.draftHash??hash(md);
   if (notes && (notes.draftHash!==draftHash || !Array.isArray(notes.scenes) ||
       Object.keys(notes).some(k=>!["draftHash","scenes"].includes(k)))) throw new Error("Invalid or stale directions");
-  const scenes = sceneMap(ep,plan,notes?.scenes);
+  const directed = applyBeats(ep,notes?.scenes??[]);
+  const scenes = sceneMap(directed,plan,notes?.scenes);
+  if (directed!==ep) {
+    const seconds = directed.stats.action_seconds;
+    check.counts.actionSeconds = seconds;
+    check.counts.minutes = +(ep.stats.words/162+seconds/60).toFixed(1);
+    for (const p of check.counts.parts) {
+      p.actionSeconds = +directed.lines.filter(l=>l.part===p.n && l.kind==="action")
+        .reduce((sum,l)=>sum+l.seconds,0).toFixed(3);
+      p.minutes = +(p.words/162+p.actionSeconds/60).toFixed(1);
+    }
+  }
   if (!scenes.length) throw new Error("No H3 story scenes");
   const atlas = checkPlaces(front,lines), layout = checkLayout(front,lines);
   const registry = capabilities();

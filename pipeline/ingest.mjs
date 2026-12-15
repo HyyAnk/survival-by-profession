@@ -19,7 +19,7 @@ if (!args.file) {
   process.exit(1);
 }
 const md = fs.readFileSync(args.file, "utf8");
-const parsed = parseScript(md);
+let parsed = parseScript(md);
 const f = parsed.front;
 
 const {id: epId, errors} = scriptSource(parsed, {legacyH2: Boolean(args["legacy-h2"])});
@@ -32,6 +32,9 @@ if (errors.length) {
 if (args.bridge) {
   const {forIngest} = await import("./h3/bridge/packet.mjs");
   parsed.bridge = forIngest(args.bridge, md, parsed);
+  const {applyBeats} = await import("./h3/bridge/beats.mjs");
+  parsed = applyBeats(parsed, parsed.bridge.scenes
+    .filter(s => s.direction?.beats !== undefined).map(s => ({n:s.n, beats:s.direction.beats})));
 }
 const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 const worldShort = slug(f.world?.name).split("_")[0];

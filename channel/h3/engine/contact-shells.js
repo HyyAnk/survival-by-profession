@@ -51,7 +51,8 @@ export function capsulePush(p, r, [a,b,radius], from, allowance = 0) {
 export function nearbySolids(colliders, root, reach) {
   const boxes = [];
   if (!colliders) return boxes;
-  for (const c of colliders.map.values()) {
+  const map = colliders.map;
+  for (const c of map.candidates?.(root, reach) ?? map.values()) {
     let center, half;
     const co = Math.cos(c.rotY || 0), si = Math.sin(c.rotY || 0);
     if (c.kind === "door") {
@@ -84,7 +85,9 @@ export function boxPush(p, r, {center,half,co,si}, from) {
     const x=v.x-center[0], z=v.z-center[2];
     return [x*co-z*si,v.y-center[1],x*si+z*co];
   };
-  const q = local(p), start = local(from);
+  const q = local(p), start = p === from ? q : local(from);
+  // Body probes test a single point, with no swept segment to clip.
+  if (p === from && (Math.abs(q[0]) >= half[0]+r || Math.abs(q[1]) >= half[1]+r || Math.abs(q[2]) >= half[2]+r)) return null;
   // Clip the approach to the first face, including a very thin door that the
   // whole hand could otherwise cross between two frames.
   let enter=0, exit=1, face=-1;

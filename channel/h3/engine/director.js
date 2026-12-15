@@ -29,7 +29,7 @@ import { createHeroHighlight } from "./hero.js";
 import { preloadRigAssets, rigAssetsFor } from "./assets.js";
 import { createPrefabContext, buildWorldPrefabs } from "./prefabs.js";
 import { createCutter, shotFov } from "./cutaway.js";
-import { isKitShot, resolveKitCamera, cameraSamples, tableAt, cityBlocker, avoidCity, treesInView } from "./camera-kit.js";
+import { isKitShot, resolveKitCamera, cameraSamples, cameraBake, cityBlocker, avoidCity, treesInView } from "./camera-kit.js";
 import { createFxSystem } from "./fx.js";
 import { shotCues, bindSetContact, bindShotContact, sampleRelease } from "./shot-contact.js";
 import { createImpactMarks } from "./impact-marks.js";
@@ -609,7 +609,8 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // Film keeps the ink and shared depth pass. Explicit "cine" retains its separate composer.
   const composer = world.look?.mode === "cine"
     ? createCineComposer(renderer, scene, camera, world.look)
-    : createOutlineComposer(renderer, scene, camera, { excludeFromOutline, inkStrength: world.outline ?? 1, film, aerial: city?.aerial === true });
+    : createOutlineComposer(renderer, scene, camera, { excludeFromOutline, inkStrength: world.outline ?? 1, film,
+        doorOpening: id => prefabsById.get(id)?.opening, aerial: city?.aerial === true });
   if (fxScene && composer.addFxPass) composer.addFxPass(fxScene.overlayPass());   // particles after the AO (fx-scene.js)
   // world.hero = the opt-in hero highlight (hero.js): one figure reads first among the extras and the dead
   const heroFig = world.hero ? figures.get(world.hero.actor || "you") : null;
@@ -1224,28 +1225,23 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   const applyImpactMarks = createImpactMarks(scene, shotEvents, excludeFromOutline);
 
   // camera kit (camera-kit.js, opt-in per camera shot: `frame`): set-ups by name, built from where the bodies ARE.
-  // Bake every actor's feet and head over the whole scene once (10 Hz), so the camera can lock to where a body stood
-  // at the cut and follow it smoothly, at any seek time. No shot with a `frame` = no bake, nothing changes.
-  let kitAt = null;
+  // Bake the exact 10 Hz samples needed for setup and playback before any seek.
+  let kitAt = null, bake = null;
   if ((sceneSpec.camera?.shots || []).some(isKitShot)) {
-    const KIT_HZ = 10;
     const dur = Math.max(sceneSpec.duration ?? 72.25, sceneSpec.time?.dur ?? 0);
-    const rows = {};
-    for (const id of figures.keys()) rows[id] = [];
     const head = new THREE.Vector3();
-    for (let i = 0; i <= Math.ceil(dur * KIT_HZ); i++) {
-      const tt = Math.min(dur, i / KIT_HZ);
+    bake = cameraBake(figures.keys(), dur, (tt, rows, i) => {
       for (const inst of prefabInstances) inst.update?.(tt);
       evaluateAllActors(tt);
       for (const [id, fig] of figures) {
-        if (!fig.root.visible) { rows[id].push(null); continue; }
+        if (!fig.root.visible) { rows[id][i] = null; continue; }
         fig.root.updateMatrixWorld(true);
         if (fig.head) fig.head.getWorldPosition(head);
         else head.set(fig.root.position.x, fig.root.position.y + 1.5, fig.root.position.z);
-        rows[id].push([fig.root.position.x, fig.root.position.z, head.x, head.y, head.z, groundOffset.get(id) ?? 0]);
+        rows[id][i] = [fig.root.position.x, fig.root.position.z, head.x, head.y, head.z, groundOffset.get(id) ?? 0];
       }
-    }
-    kitAt = tableAt(rows, KIT_HZ);
+    });
+    kitAt = bake.at;
   }
 
   // World Atlas city: a kit camera never stands inside a building or films its subject through one — each kit shot is
@@ -1289,6 +1285,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   const cutter = (sceneSpec.camera?.shots || []).some((cs) => cs.cut)
     ? createCutter(world, sceneSpec.camera.shots, prefabInstances, kitAt ? (cs) => (isKitShot(cs) ? cameraSamples(cs, kitAt, defaultFov, 5, vehiclesById) : null) : null)
     : null;
+  if (bake) kitAt = bake.finish(sceneSpec.camera.shots, defaultFov, vehiclesById);
   let lastKitCam = null;
 
   const lookCtrl = createLookController(canvas, sceneSpec);

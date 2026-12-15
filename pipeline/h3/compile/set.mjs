@@ -432,6 +432,9 @@ function buildOutdoorSet({ prefabs, marks, category, zones, atlasSite, seed = 1,
   prefabs.push({ id: "street_asphalt", type: "floor_plane", pos: [r3(cx), 0, r3(cz)], size: [r3(W + 8), r3(D + 4)], color: roadColor });
 
   if (category === "street") {
+    // Keep each 1.65 m crown clear of the 14 cm lamp poles, including on narrow pavements.
+    const besideLamp = (x, z) => prefabs.some(p => p.id?.startsWith("lamp_pole_")
+      && Math.abs(p.pos[0] - x) < 0.9 && Math.abs(p.pos[2] - z) < 0.9);
     if (alongZ) {
       const swWc = roadX - roadW * 0.5 - swDepth * 0.5;
       addStaticBox("sidewalk_west", [swWc, 0.08, cz], [swDepth, 0.13, D + 8], pal.sidewalk);
@@ -462,7 +465,7 @@ function buildOutdoorSet({ prefabs, marks, category, zones, atlasSite, seed = 1,
         if (!blackout) prefabs.push({ id: `lamp_glow_${Math.round(sz)}`, type: "glow_orb", pos: [r3(lx + 0.85), 4.02, r3(sz)], color: 0xffe4a0 });
       }
       for (let tz = minZ + 2, tIdx = 0; tz <= maxZ - 2; tz += 12.0, tIdx++) {
-        const tx = swWc + 0.2;
+        const tx = swWc + (besideLamp(swWc + 0.2, tz) ? -0.1 : 0.2);
         addStaticBox(`st_trunk_${tIdx}`, [tx, 1.15, tz], [0.22, 2.0, 0.22], pal.trunk);
         addStaticBox(`st_leaf_${tIdx}`, [tx, 2.90, tz], [1.65, 1.45, 1.65], tIdx % 2 ? pal.leafA : pal.leafB);
       }
@@ -501,7 +504,7 @@ function buildOutdoorSet({ prefabs, marks, category, zones, atlasSite, seed = 1,
     }
 
     for (let tx = minX + 1.5, tIdx = 0; tx <= maxX - 1.5; tx += 9.5, tIdx++) {
-      const tz = swZc + 0.2;
+      const tz = swZc + (besideLamp(tx, swZc + 0.2) ? -0.1 : 0.2);
       addStaticBox(`st_trunk_${tIdx}`, [tx, 1.15, tz], [0.22, 2.0, 0.22], pal.trunk);
       addStaticBox(`st_leaf_${tIdx}`, [tx, 2.90, tz], [1.65, 1.45, 1.65], tIdx % 2 ? pal.leafA : pal.leafB);
     }
@@ -1242,6 +1245,9 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
   const world = {
     name,
     category: L.category,
+    ...(!L.outdoor && indoorZones.length ? {
+      giLocation: { world: worldId, site: atlasSite.siteId || L.campus?.lot || place || name },
+    } : {}),
     ...(layout0?.venueId ? { venueId: layout0.venueId } : {}),
     outdoor: !!L.outdoor,
     background: L.outdoor || hasCity ? skyColorBg : lighting.bg,

@@ -7,6 +7,8 @@ import { acquireGpu } from "../lib/gpu-guard.mjs";
 import { measureLoudness, loudnormArgs } from "../lib/loudness.mjs";
 import { mixProjectAudio } from "../lib/ffmpeg-audio.mjs";
 import { fastRender, resolveFastMode } from "./fast-render.mjs";
+import { encodeMaster } from "./film-mix.mjs";
+import { inspectOutput } from "./film-output.mjs";
 import { verifyOutputMp4, expectedFrameCount } from "./verify-render.mjs";
 
 const args = process.argv.slice(2);
@@ -50,7 +52,7 @@ const relRawOut = `../renders/${rawName}`;
 
 await acquireGpu(`H3 render ${path.basename(epDir)}`);
 
-let expectAudio = null;
+let expectAudio = null, mix;
 let renderedFast = false;
 if (fastMode.enabled) {
   try {
@@ -96,16 +98,18 @@ if (fastMode.enabled) {
     expectAudio = hasMixedAudio;
     if (hasMixedAudio) {
       console.log(`[H3 FAST RENDER] Normalizing audio loudness to -14 LUFS...`);
-      const lnArgs = loudnormArgs(measureLoudness(wavPath, -14), -14);
-      const ai = lnArgs.indexOf("-af");
-      if (ai >= 0) lnArgs[ai + 1] = `apad=pad_dur=0.2,${lnArgs[ai + 1]}`;
-      const ffRes = spawnSync(
-        "ffmpeg",
-        ["-y", "-hide_banner", "-i", rawPath, "-i", wavPath, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-t", (frames / fps).toFixed(6), ...lnArgs, "-movflags", "+faststart", finalPath],
-        { stdio: "inherit" }
-      );
-      try { fs.unlinkSync(wavPath); } catch (_) {}
-      if (ffRes.status !== 0 || !fs.existsSync(finalPath)) throw new Error(`ffmpeg mux/loudnorm failed (exit ${ffRes.status})`);
+      const audioPath = wavPath + ".m4a";
+      try {
+        mix = await encodeMaster(wavPath, audioPath, frames / fps);
+        const ffRes = spawnSync(
+          "ffmpeg",
+          ["-y", "-hide_banner", "-i", rawPath, "-i", audioPath, "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-movflags", "+faststart", finalPath],
+          { stdio: "inherit" }
+        );
+        if (ffRes.status !== 0 || !fs.existsSync(finalPath)) throw new Error(`ffmpeg mux failed (exit ${ffRes.status})`);
+      } finally {
+        for (const file of [wavPath, audioPath]) fs.rmSync(file, { force: true });
+      }
     } else {
       try { fs.unlinkSync(wavPath); } catch (_) {}
       const ffRes = spawnSync(
@@ -117,6 +121,7 @@ if (fastMode.enabled) {
     }
     renderedFast = true;
   } catch (err) {
+    mix = undefined;
     if (fastMode.forced) throw err;
     console.warn(`[H3 RENDER] Fast GPU render failed (${err.message}) — falling back to HyperFrames...`);
     try { fs.unlinkSync(rawPath); } catch (_) {}
@@ -173,4 +178,6 @@ try {
   fs.unlinkSync(rawPath);
 } catch (_) {}
 
+const qa = await inspectOutput(finalPath, { expectAudio, mix });
+if (qa.status === "incomplete") process.exitCode = 1;
 console.log(`[H3 RENDER] DONE: ${finalPath}`);

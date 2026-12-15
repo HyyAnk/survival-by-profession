@@ -1,5 +1,7 @@
 # Dựng thử
 
+Riêng khi thử nhịp kể ngày 30 H3-E047 ở giai đoạn Outline, xem [bản thử độc lập](../../docs/h3-demo.md#ngày-30-h3-e047). Tệp pilot của S chỉ phục vụ cảnh đã dàn riêng. Không đưa vào ingest, gói S5 hoặc dùng để thay bản thu của demo chính thức.
+
 `production.preview` dùng cùng bản thu, timeline và mã tập. Phân biệt số cảnh toàn tập với số Part. Nếu yêu cầu chỉ nói “đoạn mở đầu”, đối chiếu chỉ mục trước khi chọn.
 
 - Muốn xem phim → xuất demo theo [hướng dẫn](../../docs/h3-demo.md). Muốn kiểm tra đóng gói → dùng `--build-only`.

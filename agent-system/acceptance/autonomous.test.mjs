@@ -67,6 +67,9 @@ function annotate(form) {
   form.matches[0].part = 10;
   form.matches[0].quote = "She takes the last ferry.";
   for (const round of form.rounds) Object.assign(round, {finding: round.topic + " đã rà tại bến.", action: "Giữ lời hứa."});
+  for (const item of form.audience) Object.assign(item, {
+    part: 10, quote: "She takes the last ferry.", response: "Đã đối chiếu cảnh chia tay tại bến.",
+  });
   form.ending = "Cô lên phà.";
   form.additions = ["Thêm tiếng chuông."];
   form.warnings = "Đã đối chiếu cảnh thử.";
@@ -88,7 +91,7 @@ test("S4 binds planning to an actual writing session and validates offset, actio
   assert(!fs.existsSync(path.join(f.folder, "writing")));
 });
 
-test("S4 ten internal Parts, nine reviews, reader copies, owner report and exactly one approval", t => {
+test("S4 ten internal Parts, ten reviews, reader copies, owner report and exactly one approval", t => {
   const f = setup(t), work = begin(f);
   const saveText = md => f.write(path.join(work, "script.md"), md);
   assert.equal(f.run(["plan", "--rev", "3"]).status, "resuming");
@@ -104,15 +107,42 @@ test("S4 ten internal Parts, nine reviews, reader copies, owner report and exact
   f.save(3, "feedback", "--scope", "scene", "--target", "Bến", "--note", "2");
   f.run(["prepare", "--rev", "3"], 1);
   const prepare = () => f.run(["prepare", "--rev", "4"]);
+  const finish = ["finish", "--rev", "4", "--by", "editor", "--vi"];
+  const pending = prepare();
+  assert.equal(pending.status, "independent_review");
+  const {file: snapshot, source, response} = pending.independent;
+  const original = f.read(path.join(work, snapshot));
+  assert.equal(original.match(/^## Part /gm).length, 10);
+  assert.match(original, /### DAY 0 · 10:00 · PIER/);
+  assert.doesNotMatch(original, /score_ledger|% CAST|\[HOOK\]|plan\.json|R10/);
+  assert.equal(prepare().independent.source, source);
+  assert.match(f.run(finish, 1), /independent subagent/);
+  for (const name of ["draft_v01.md", "read_en_v01.md"]) assert(!fs.existsSync(path.join(f.folder, name)));
+  const reportFile = path.join(work, response);
+  const raw = JSON.stringify({source, reviewer: "reader-test", summary: "The bell is heard before boarding.", findings: []});
+  f.write(reportFile, raw);
   const file = path.join(work, prepare().review);
   const form = JSON.parse(f.read(file));
-  const finish = ["finish", "--rev", "4", "--by", "editor", "--vi"];
   assert.match(f.run(finish, 1), /evidence/);
   annotate(form);
   const update = () => f.write(file, JSON.stringify(form));
   form.rounds[5].finding = "";
   update();
   assert.match(f.run(finish, 1), /R6/);
+  annotate(form);
+  assert.equal(form.rounds.at(-1).id, "R10");
+  assert.equal(form.audience.length, 10);
+  const last = form.rounds.pop();
+  update();
+  assert.match(f.run(finish, 1), /R10/);
+  form.rounds.push(last);
+  form.audience[0].part = 1;
+  update();
+  assert.match(f.run(finish, 1), /R10.*knowledge/);
+  annotate(form);
+  form.audience.at(-1).response = "";
+  update();
+  assert.match(f.run(finish, 1), /R10.*objection/);
   annotate(form);
   form.decisions = ["Đổi kết?"];
   update();
@@ -150,8 +180,64 @@ test("S4 ten internal Parts, nine reviews, reader copies, owner report and exact
   assert.equal(f.status().review.decisions.length, 1);
   assert.equal(f.status().workflow, "EDITORIAL_REVIEW");
   assert(!f.status().lock);
+  f.write(reportFile, raw + "\n");
+  assert.equal(f.status(2).workflow, "REVIEW_REQUIRED");
+  f.write(reportFile, raw);
   f.write("read_en_v01.md", "Changed");
   assert.equal(f.status(2).workflow, "REVIEW_REQUIRED");
+});
+
+test("S4 binds one independent read to v01, resolves findings on the corrected text and exempts v02", t => {
+  const f = setup(t), work = begin(f);
+  const save = (name, value) => f.write(path.join(work, name), JSON.stringify(value));
+  const prepare = (exit = 0) => f.run(["prepare", "--rev", "3"], exit);
+  const finish = ["finish", "--rev", "3", "--by", "editor"];
+  f.write(path.join(work, "script.md"), script);
+  const {file, source, response} = prepare().independent;
+  const initial = f.read(path.join(work, file));
+  f.write(path.join(work, file), initial + "x");
+  assert.match(prepare(1), /Changed independent reading/);
+  f.write(path.join(work, file), initial);
+  const finding = {severity: "major", part: 1, quote: "Wait for the bell.", issue: "Which signal?",
+    suggestion: "Specify two bells."};
+  const report = {source, reviewer: "fresh-reader", summary: "Check the boarding signal.", findings: [finding,
+    {...finding, severity: "minor", quote: "You hear the bell.", issue: "Does she board?", suggestion: "Show her boarding."}]};
+  save(response, {...report, source: "wrong"});
+  assert.match(prepare(1), /original source/);
+  save(response, {...report, findings: [{...finding, part: 2}]});
+  assert.match(prepare(1), /finding 1/);
+  save(response, report);
+  const formFor = name => annotate(JSON.parse(f.read(path.join(work, name))));
+  const before = prepare().review;
+  const form = formFor(before);
+  save(before, form);
+  assert.match(f.run(finish, 1), /finding 1/);
+  form.responses = [{finding: 1, outcome: "fixed", part: 1, quote: "Wait for the bell.", reason: "Specified signal."},
+    {finding: 2, outcome: "kept", part: 10, quote: "She takes the last ferry.", reason: "Boarding shown in the ending."}];
+  save(before, form);
+  assert.match(f.run(finish, 1), /did not change/);
+  f.write(path.join(work, "script.md"), script.replace("Wait for the bell.", "Wait for two bells."));
+  assert.match(f.run(finish, 1), /prepare/);
+  const after = prepare().review;
+  assert.notEqual(before, after);
+  assert.equal(f.read(path.join(work, file)), initial);
+  const revised = formFor(after);
+  revised.responses = form.responses;
+  save(after, revised);
+  assert.match(f.run(finish, 1), /finding 1/);
+  revised.responses[0].quote = "Wait for two bells.";
+  save(after, revised);
+  assert.match(f.run([...finish.slice(0, -1), "fresh-reader"], 1), /cannot be the writer/);
+  assert.equal(f.run(finish).rev, 4);
+  assert.match(f.read("read_en_v01.md"), /Wait for two bells/);
+  assert.doesNotMatch(f.read("read_en_v01.md") + f.read("changes_v01.md"), /fresh-reader|Which signal/);
+  f.save(4, "begin", "--phase", "revision", "--summary", "Adjust the final scene.");
+  const next = f.run(["plan", "--rev", "5"]);
+  const planFile = path.join(next.work, "plan.json");
+  f.write(planFile, JSON.stringify(complete(JSON.parse(f.read(planFile)))));
+  f.write(path.join(next.work, "script.md"), script);
+  assert.equal(f.run(["prepare", "--rev", "5"]).status, "editorial_review");
+  assert(!fs.readdirSync(next.work).some(x => x.startsWith("first-read-")));
 });
 
 test("S4 refuses a broken timeline, bad score, changed Bible, wrong story or withdrawn approval", t => {

@@ -495,6 +495,19 @@ function addHeadwear(skull, cfg, R, toon, hangOn, cinematic) {
     hat.scale.y = 1.05;
     hat.castShadow = true;
     skull.add(hat);
+    // Paired paint marks follow the back of the cap, including its tilt and scale.
+    if (cfg.capThumbprints) {
+      const paint = toon(cfg.capThumbprints);
+      for (const side of [-1, 1]) {
+        const mark = new THREE.Mesh(cached(GEO, `thumbprint_${R}`, () =>
+          new THREE.SphereGeometry(R * 0.16, 16, 10)), paint);
+        const normal = new THREE.Vector3(side * 0.25, 0.34 + side * 0.035, -1).normalize();
+        mark.position.copy(normal).multiplyScalar(R * 1.08);
+        mark.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+        mark.scale.set(0.86, 1.08, 0.19);
+        hat.add(mark);
+      }
+    }
     if (cfg.bobble) {
       const ball = new THREE.Mesh(cached(GEO, `bobble_${R}`, () => new THREE.SphereGeometry(R * 0.2, 14, 10)), toon(cfg.bobble));
       ball.position.set(0, R * 1.26, 0);

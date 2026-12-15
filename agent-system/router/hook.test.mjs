@@ -94,6 +94,7 @@ test("advice stays bounded, distinguishes decisions, and omits unrelated reading
   assert.match(advice("story.create"), /WRITER/);
   assert.match(advice("story.review"), /--story H3-E###/);
   assert.match(advice("story.lock"), /Codex.*Claude/);
+  assert.match(advice("Duyệt"), /kịch bản hoàn chỉnh gồm khóa, giao Drive và cập nhật Tracker/);
   assert.match(advice("production.preview"), /DIRECTOR → PRODUCTION/);
   for (const id of ["story.lock", "story.approve", "ops.publish"])
     assert.match(advice(id), /quyết định riêng/);
@@ -115,7 +116,7 @@ test("V resolves a relocated room with spaces and reports missing documents ther
   });
   const query = () => invoke("node agent-system/router/hook.mjs", video, payload("story.review"),
     {SBP_SCRIPT_ROOM: moved}).out.hookSpecificOutput.additionalContext;
-  for (const file of ["CLAUDE.md", "rules/v7/README.md", "rules/owner_notes.md", "stories/README.md", "rules/v7/09_EDITORIAL_REVIEW.md"]) {
+  for (const file of ["CLAUDE.md", "rules/v7/README.md", "rules/owner_notes.md", "stories/README.md", "rules/v7/06_NARRATION_DIALOGUE.md", "rules/v7/09_EDITORIAL_REVIEW.md"]) {
     mkdirSync(path.dirname(path.join(moved, file)), {recursive: true});
     writeFileSync(path.join(moved, file), "test");
     if (file === "CLAUDE.md") assert.match(query(), /Thiếu S\/rules\/v7\/README.md/);

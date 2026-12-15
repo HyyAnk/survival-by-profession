@@ -28,6 +28,11 @@ test("A8.4 writer brief uses live evidence, Vietnamese and selective agent guida
   assert.equal(brief("mẤt ĐIỆN").entries[0].id,"disaster");
   assert.equal(brief("may quay").entries[0].id,"shots");
   assert.equal(brief("bOi").entries[0].id,"swim");
+  const acting = brief("diễn xuất xuyên cảnh").entries[0];
+  assert.equal(acting.id,"performance");
+  assert.equal(acting.level,"compiler");
+  assert.equal(brief("đám đông").entries.find(e=>e.id==="crowd").level,"compiler");
+  assert.equal(brief("Automated Film QA").entries.find(e=>e.id==="film-qa").level,"compiler");
   assert.deepEqual(brief("no-such-id").entries,[]);
   const lookup = spawnSync(process.execPath,[app,"brief","thoi tiet"],{encoding:"utf8",env:{...process.env,SBP_REPO:video}});
   assert.equal(lookup.status,0,lookup.stderr);

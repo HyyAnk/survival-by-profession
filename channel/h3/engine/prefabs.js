@@ -18,6 +18,12 @@ import { createScreenSurface } from "./screens3d.js";
 import { filmSurface, alarmLens } from "./film-surfaces.js";
 import { waterMaterial, waterAttrs, setWaterTime, SEA_STATES } from "./water.js";
 
+// Read the final pose, including shutter travel, crowd pressure and legacy
+// opening tracks. Never infer physical openness from camera cutaway visibility.
+function leafOpening(angle) {
+  return 1 - Math.cos(Math.min(Math.abs(angle), Math.PI/2));
+}
+
 function hexOrNum(c, fallback) {
   if (c == null) return fallback;
   return typeof c === "string" ? parseInt(c.replace("#", ""), 16) : c;
@@ -199,8 +205,9 @@ const PREFAB_BUILDERS = {
       leaf.position.y = sp.pos[1]+sy*(1-leaf.scale.y)/2;
     };
     position(openFrac);
-    if (!sp.venueDoors) return { group:g };
-    return {group:g,update(t){
+    const opening = () => 1 - leaf.scale.y;
+    if (!sp.venueDoors) return { group:g, opening };
+    return {group:g,opening,update(t){
       position(fraction(sp.venueDoors,t,openFrac));
       ctx.colliders.setBox(sp.id,leaf.position.toArray(),[sx,sy*leaf.scale.y,sz]);
     }};
@@ -357,7 +364,7 @@ const PREFAB_BUILDERS = {
       }
     };
 
-    return { group: piv, root, leaf, update };
+    return { group: piv, root, leaf, update, opening: () => leafOpening(piv.rotation.y) };
   },
 
   storm_backdrop(ctx, sp) {
@@ -667,7 +674,8 @@ const PREFAB_BUILDERS = {
       });
     };
 
-    return { group: g, update, getBoomK: (t) => {
+    const opening = () => (leafOpening(leftPivot.rotation.y) + leafOpening(rightPivot.rotation.y)) / 2;
+    return { group: g, update, opening, getBoomK: (t) => {
       let bk = 0;
       for (const bt of booms) {
         const age = t - bt;

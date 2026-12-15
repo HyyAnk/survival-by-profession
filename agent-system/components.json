@@ -45,21 +45,21 @@
       "domain": "script-room",
       "repo": "room",
       "status": "active",
-      "purpose": "Đọc quy tắc phòng viết và sao chép các nguồn từ V",
+      "purpose": "Đồng bộ quy tắc cục bộ từ V và xuất bản hướng dẫn của S lên Drive qua Claude",
       "entry": "tools/sync-agents.mjs",
-      "sources": ["AGENTS.md", "CLAUDE.md", "rules/owner_notes.md", "rules/drive_sources.json", ".agents/hooks.json", ".claude/settings.json", ".codex/hooks.json", "tools/workspace.mjs", "tools/agent-router.mjs", "tools/doctor.mjs", "tools/sync-agents.test.mjs"],
+      "sources": ["AGENTS.md", "CLAUDE.md", "rules/owner_notes.md", "rules/drive_sources.json", ".agents/hooks.json", ".claude/settings.json", ".codex/hooks.json", "tools/workspace.mjs", "tools/agent-router.mjs", "tools/doctor.mjs", "tools/sync-agents.test.mjs", "tools/drive_sync/"],
       "read": ["room-agents", "room-rules", "owner-notes"],
       "dependsOn": ["script.bridge", "world.atlas"],
-      "verify": "node tools/sync-agents.mjs --check và node --test tools/sync-agents.test.mjs",
+      "verify": "node tools/sync-agents.mjs --check, node --test tools/sync-agents.test.mjs, python -B -m unittest discover -s tools/drive_sync và python -B tools/drive_sync/sync.py --check",
       "generated": [".agents/rules/", "rules/repo/"]
     },
     "room.story": {
       "domain": "script-room",
       "repo": "room",
       "status": "active",
-      "purpose": "Ý tưởng, bản viết theo phiên bản, quyết định và bàn giao bản khóa",
+      "purpose": "Ý tưởng, bản viết theo phiên bản, kiểm tra kết quả chiến đấu, quyết định và bàn giao bản khóa",
       "entry": "stories/README.md",
-      "sources": ["stories/", "rules/writing/", "tools/bridge.mjs", "tools/bridge/export.mjs", "tools/write.mjs", "tools/writing/plan.mjs", "tools/writing/session.mjs", "tools/writing/script.mjs", "rules/outline/", "rules/v7/", "rules/drive/", "tools/handoff.mjs", "tools/handoff/model.mjs", "tools/handoff/store.mjs", "tools/handoff/transfer.mjs", "tools/handoff/inspect.mjs", "tools/handoff/save.mjs", "tools/handoff/versions.mjs", "tools/handoff/workflow.mjs"],
+      "sources": ["stories/", "rules/writing/", "tools/bridge.mjs", "tools/bridge/export.mjs", "tools/write.mjs", "tools/writing/plan.mjs", "tools/writing/independent.mjs", "tools/writing/session.mjs", "tools/writing/script.mjs", "rules/outline/", "rules/v7/", "rules/drive/", "tools/handoff.mjs", "tools/handoff/model.mjs", "tools/handoff/store.mjs", "tools/handoff/transfer.mjs", "tools/handoff/inspect.mjs", "tools/handoff/save.mjs", "tools/handoff/fights.mjs", "tools/handoff/versions.mjs", "tools/handoff/workflow.mjs"],
       "read": ["room-rules", "writing-v7", "owner-notes", "stories"],
       "dependsOn": ["room.sync", "script.parser", "script.bridge"],
       "verify": "node tools/handoff.mjs H3-E### --history ở S. Tại V chạy node --test agent-system/handoff.test.mjs agent-system/acceptance/revisions.test.mjs agent-system/acceptance/autonomous.test.mjs"
@@ -90,12 +90,12 @@
       "domain": "script-room",
       "repo": "video",
       "status": "active",
-      "purpose": "Tra năng lực H3 cho người viết, đối chiếu nhu cầu từng cảnh với mã hiện tại và phản hồi từ bản biên dịch đúng gói S5",
+      "purpose": "Tra năng lực H3, phân tích nhịp, đường đi, diễn xuất và phản ứng theo dòng, đối chiếu nhu cầu từng cảnh với phản hồi đúng gói S5",
       "entry": "pipeline/h3/bridge/index.mjs",
-      "sources": ["pipeline/h3/bridge/", "pipeline/script-needs.mjs", "agent-system/acceptance/bridge.test.mjs", "agent-system/acceptance/capabilities.test.mjs", "docs/script-agent-places-needs-prompt.md", "docs/script-agent-dialogue-prompt.md"],
+      "sources": ["pipeline/h3/bridge/", "pipeline/script-needs.mjs", "agent-system/acceptance/bridge.test.mjs", "agent-system/acceptance/direction.test.mjs", "agent-system/acceptance/capabilities.test.mjs", "docs/script-agent-places-needs-prompt.md", "docs/script-agent-dialogue-prompt.md"],
       "read": ["bridge-contract", "bridge-guide", "script-agent-dialogue-prompt", "script-agent-places-needs-prompt"],
       "dependsOn": ["script.parser", "script.continuity", "world.kit", "venue.fit", "h3.engine"],
-      "verify": "node --test agent-system/acceptance/bridge.test.mjs agent-system/acceptance/capabilities.test.mjs"
+      "verify": "node --test agent-system/acceptance/bridge.test.mjs agent-system/acceptance/capabilities.test.mjs agent-system/acceptance/direction.test.mjs"
     },
     "script.score": {
       "domain": "script-room",
@@ -137,8 +137,8 @@
       "purpose": "Nhập bản khóa từ Drive, ghi nguồn tập và lịch sử địa điểm",
       "entry": "pipeline/ingest.mjs",
       "sources": ["agent-system/handoff.mjs"],
-      "read": ["episode-start", "video-readme"],
-      "dependsOn": ["room.story", "script.parser", "script.continuity"],
+      "read": ["episode-start", "video-readme", "bridge-contract"],
+      "dependsOn": ["room.story", "script.parser", "script.continuity", "script.bridge"],
       "verify": "Kiểm tra mã thoát, ID, nguồn và phiên bản trong episode.json",
       "generated": ["episodes/<episode>/episode.json"]
     },
@@ -146,10 +146,10 @@
       "domain": "h3-production",
       "repo": "video",
       "status": "active",
-      "purpose": "Phân giọng, thu lời và lập timeline",
+      "purpose": "Phân giọng thoại và lời kể, thu lời và lập timeline có nhịp hành động không lời",
       "entry": "pipeline/dialogue-voices.mjs",
       "sources": ["pipeline/tts.py", "pipeline/tts_chatterbox.py", "pipeline/plan.mjs", "pipeline/chatterbox_opt.py", "pipeline/lib/elevenlabs.mjs", "pipeline/lib/pauses.mjs", "pipeline/voice_fit.py"],
-      "read": ["episode-start", "script-agent-dialogue-prompt"],
+      "read": ["episode-start", "script-agent-dialogue-prompt", "bridge-contract"],
       "dependsOn": ["production.ingest"],
       "verify": "Nghe các câu bị đánh dấu và kiểm tra thời gian lời thoại",
       "generated": ["episodes/<episode>/timeline.json", "episodes/<episode>/voice/narration.wav"]
@@ -173,33 +173,37 @@
       "domain": "h3-production",
       "repo": "video",
       "status": "active",
-      "purpose": "Biên dịch lời thoại, bố cục, diễn xuất, bối cảnh và việc cần chỉnh",
+      "purpose": "Biên dịch lời thoại, bố cục, đường đi, trao đạo cụ, diễn xuất xuyên cảnh, hành vi nhóm và lối đi, điểm cắt theo nhịp diễn, bối cảnh và kiểm tra tầm nhìn để tự sửa góc máy",
       "entry": "pipeline/h3/compile-scene.mjs",
-      "sources": ["pipeline/h3/compile/", "pipeline/h3/speech.mjs", "pipeline/h3/plan-sheet.py"],
-      "read": ["h3-architecture", "h3-hero-sets"],
-      "dependsOn": ["script.parser", "script.continuity", "production.voice", "world.release", "venue.sets", "h3.audio", "h3.camera", "h3.motion", "h3.city"],
-      "verify": "Đối chiếu compile_report.md với nguồn tập và chạy kiểm tra cảnh",
-      "generated": ["episodes/<episode>/h3/compile_report.md"]
+      "sources": ["pipeline/h3/compile/", "pipeline/h3/production-staging.test.mjs", "pipeline/h3/scene-clock.test.mjs", "pipeline/h3/film-qa.test.mjs", "agent-system/acceptance/spatial.test.mjs", "agent-system/acceptance/performance.test.mjs", "agent-system/acceptance/crowd.test.mjs", "agent-system/acceptance/directed-fixture.mjs", "pipeline/h3/performance-state.test.mjs", "pipeline/h3/speech.mjs", "pipeline/h3/plan-sheet.py"],
+      "read": ["h3-architecture", "h3-hero-sets", "bridge-contract", "h3-character-v3"],
+      "dependsOn": ["script.parser", "script.continuity", "script.bridge", "production.voice", "world.release", "venue.sets", "h3.audio", "h3.camera", "h3.motion", "h3.characters", "h3.crowds", "h3.city"],
+      "verify": "node --test agent-system/acceptance/spatial.test.mjs agent-system/acceptance/performance.test.mjs pipeline/h3/performance-state.test.mjs agent-system/acceptance/crowd.test.mjs pipeline/h3/film-qa.test.mjs pipeline/h3/scene-clock.test.mjs pipeline/h3/production-staging.test.mjs và đối chiếu compile_report.md với nguồn tập",
+      "generated": ["episodes/<episode>/h3/compile_report.md", "episodes/<episode>/h3/compile_report.json"]
     },
     "h3.build": {
       "domain": "h3-production",
       "repo": "video",
       "status": "active",
-      "purpose": "Kiểm tra và đóng gói cảnh hoặc Part với engine và tài sản",
+      "purpose": "Kiểm tra và đóng gói cảnh hoặc Part với engine và tài sản, tạo và tái sử dụng cache hình học, ánh sáng từng phòng và ánh sáng truyền qua cửa",
       "entry": "pipeline/h3/build.mjs",
-      "sources": ["pipeline/h3/episode.mjs", "pipeline/h3/validate.mjs", "pipeline/h3/stage-city.mjs", "pipeline/h3/ending-stills.mjs", "pipeline/h3/make-brick-texture.mjs", "pipeline/h3/overlays.mjs"],
+      "sources": ["pipeline/h3/episode.mjs", "pipeline/h3/gi/", "pipeline/h3/validate.mjs", "pipeline/h3/stage-city.mjs", "pipeline/h3/ending-stills.mjs", "pipeline/h3/make-brick-texture.mjs", "pipeline/h3/overlays.mjs"],
       "read": ["h3-architecture", "h3-film-upgrade"],
-      "dependsOn": ["h3.scene-compiler", "h3.engine", "world.release", "h3.audio"],
-      "verify": "node pipeline/h3/validate.mjs <stage> và kiểm tra HyperFrames"
+      "dependsOn": ["h3.scene-compiler", "h3.engine", "h3.lighting", "world.release", "h3.audio"],
+      "verify": "node --test pipeline/h3/gi/*.test.mjs, node pipeline/h3/validate.mjs <stage> và kiểm tra HyperFrames"
     },
     "h3.render": {
       "domain": "h3-production",
       "repo": "video",
       "status": "active",
-      "purpose": "Ảnh kiểm tra, render theo khối và vá bản dựng H3",
+      "purpose": "Ảnh kiểm tra, render và phục hồi theo khối, tái sử dụng bản phối từng phần, vá và kiểm tra phim H3",
       "entry": "pipeline/h3/render-blocks.mjs",
       "sources": [
+        "pipeline/h3/film-output.mjs", "pipeline/h3/film-mix.mjs", "pipeline/h3/film-output.test.mjs",
         "pipeline/h3/render.mjs", "pipeline/h3/snapshot.mjs", "pipeline/h3/verify-render.mjs",
+        "pipeline/h3/production-plan.mjs", "pipeline/h3/production-cache.mjs", "pipeline/h3/production-run.mjs",
+        "pipeline/h3/production-audio.mjs", "pipeline/h3/production-cache.test.mjs",
+        "pipeline/h3/production-pilot.mjs", "pipeline/h3/pilot-coverage.mjs", "pipeline/h3/pilot-build.mjs", "pipeline/h3/production-pilot.test.mjs",
         "pipeline/h3/block-capture.mjs", "pipeline/h3/blocks.mjs", "pipeline/h3/fast-encoder.js",
         "pipeline/h3/fast-render.mjs", "pipeline/h3/fast-sitbar.js", "pipeline/h3/fast_browser.py",
         "pipeline/h3/fast_mux.py", "pipeline/h3/fast_ranges.py", "pipeline/h3/fast_render.py",
@@ -208,19 +212,19 @@
       ],
       "read": ["render-patch-cache", "video-readme"],
       "dependsOn": ["h3.build", "h3.audio"],
-      "verify": "node --test pipeline/h3/render-workers.test.mjs",
-      "generated": ["episodes/<episode>/renders/"]
+      "verify": "node --test pipeline/h3/render-workers.test.mjs pipeline/h3/film-output.test.mjs pipeline/h3/production-cache.test.mjs pipeline/h3/production-pilot.test.mjs",
+      "generated": ["episodes/<episode>/production-pilot.json", "episodes/<episode>/renders/", "episodes/<episode>/renders/<file>.mp4.qa.json", "episodes/<episode>/renders/production.json", "episodes/<episode>/renders/.h3blocks/"]
     },
     "h3.demo": {
       "domain": "demo",
       "repo": "video",
       "status": "active",
-      "purpose": "Dựng thử độc lập từ dữ liệu và bản thu của tập",
+      "purpose": "Dựng thử từ bản thu của tập hoặc diễn thử ngày 30 H3-E047 bằng tệp nhịp kể riêng của Script Room",
       "entry": "pipeline/h3/demo.mjs",
       "sources": ["pipeline/h3/demo-source.mjs", "pipeline/h3/part/", "pipeline/h3/pilot/"],
       "read": ["h3-demo", "h3-e902-phase7"],
-      "dependsOn": ["h3.build", "h3.render"],
-      "verify": "node --test pipeline/h3/demo-source.test.mjs",
+      "dependsOn": ["h3.build", "h3.render", "room.story", "h3.scene-compiler"],
+      "verify": "node --test pipeline/h3/demo-source.test.mjs pipeline/h3/pilot/narrated-clock.test.mjs",
       "generated": ["episodes/_h3_demo_*"]
     },
     "h3.engine": {
@@ -247,16 +251,17 @@
       "domain": "h3-engine",
       "repo": "video",
       "status": "active",
-      "purpose": "Đạo diễn, trục nhìn, bố cục và kiểm tra khung hình",
+      "purpose": "Đạo diễn, trục nhìn, bố cục, điểm cắt theo hành động và kiểm tra khung hình",
       "entry": "channel/h3/engine/director.js",
       "sources": [
         "channel/h3/engine/camera-kit.js", "pipeline/h3/cam-gate.mjs", "pipeline/h3/framing.mjs",
         "channel/h3/engine/cutaway-extension.js", "channel/h3/engine/cutaway.js", "channel/h3/engine/steady-pan.js",
-        "channel/h3/engine/vehicle-cam.js", "pipeline/h3/cam-intent-proto.mjs", "pipeline/h3/projection.mjs"
+        "channel/h3/engine/vehicle-cam.js", "pipeline/h3/cam-intent-proto.mjs", "pipeline/h3/projection.mjs",
+        "pipeline/h3/camera-direction.test.mjs", "pipeline/h3/cinematic.test.mjs"
       ],
       "read": ["h3-architecture", "h3-e902-phase6"],
       "dependsOn": [],
-      "verify": "node --test pipeline/h3/camera-direction.test.mjs"
+      "verify": "node --test pipeline/h3/camera-direction.test.mjs pipeline/h3/cinematic.test.mjs agent-system/acceptance/spatial.test.mjs"
     },
     "h3.characters": {
       "domain": "h3-engine",
@@ -348,10 +353,10 @@
       "domain": "h3-engine",
       "repo": "video",
       "status": "active",
-      "purpose": "Mô phỏng đám đông, nhận diện và mức chi tiết",
+      "purpose": "Mô phỏng đám đông, phản ứng nhóm, xếp hàng, qua cửa, nhận diện và mức chi tiết",
       "entry": "channel/h3/engine/crowd.js",
       "sources": [
-        "channel/h3/engine/crowd-sim.js", "channel/h3/engine/crowd-lod.js", "channel/h3/engine/crowd-batches.js",
+        "channel/h3/engine/crowd-sim.js", "channel/h3/engine/crowd-flow.js", "pipeline/h3/crowd-flow.test.mjs", "channel/h3/engine/crowd-lod.js", "channel/h3/engine/crowd-batches.js",
         "channel/h3/engine/crowd-bones.js", "channel/h3/engine/crowd-face-atlas.js", "channel/h3/engine/crowd-identity.js",
         "channel/h3/engine/crowd-instanced.js", "channel/h3/engine/crowd-marks.js", "channel/h3/engine/crowd-near.js",
         "channel/h3/engine/crowd-reaction.js", "channel/h3/engine/crowd-registry.js", "channel/h3/engine/crowd-rigid.js",
@@ -362,9 +367,9 @@
         "pipeline/h3/crowd-benchmark.js", "pipeline/h3/crowd-benchmark.py", "pipeline/h3/crowd-check.mjs",
         "pipeline/h3/hero-highlight-test.mjs"
       ],
-      "read": ["h3-zombie-v3", "h3-zombie-performance"],
+      "read": ["h3-zombie-v3", "h3-zombie-performance", "bridge-contract"],
       "dependsOn": ["h3.characters"],
-      "verify": "node --test pipeline/h3/zombie-lod.test.mjs"
+      "verify": "node --test pipeline/h3/crowd-flow.test.mjs pipeline/h3/zombie-lod.test.mjs agent-system/acceptance/crowd.test.mjs"
     },
     "h3.fx": {
       "domain": "h3-engine",
@@ -433,10 +438,11 @@
       "domain": "h3-engine",
       "repo": "video",
       "status": "active",
-      "purpose": "Ánh sáng, bầu trời, nắng qua cửa và vật liệu nội thất dùng chung cho Film và trình xem Phim trường",
+      "purpose": "Ánh sáng, bầu trời, nắng qua cửa và vật liệu nội thất cho Film và trình xem Phim trường, ánh sáng gián tiếp theo phòng và độ mở cửa cho bản dựng Film",
       "entry": "channel/h3/engine/film-look.js",
       "sources": [
         "channel/h3/engine/sky.js", "channel/h3/engine/film-bounce.js", "channel/h3/engine/cine.js",
+        "channel/h3/engine/film-probes.js", "channel/h3/engine/probe-format.js", "channel/h3/engine/probe-transfers.js",
         "channel/h3/engine/contact-shadow.js", "channel/h3/engine/film-composite.js", "channel/h3/engine/film-scatter.js",
         "channel/h3/engine/film-surfaces.js", "channel/h3/engine/water-reflect.js",
         "channel/h3/engine/window-sun.js", "channel/h3/engine/surface-layers.js",
@@ -444,7 +450,7 @@
       ],
       "read": ["h3-film-upgrade", "h3-v2-lighting", "h3-window-sun", "h3-surface-layers"],
       "dependsOn": [],
-      "verify": "node --test pipeline/h3/film-look.test.mjs pipeline/h3/window-sun.test.mjs pipeline/h3/surface-layers.test.mjs"
+      "verify": "node --test pipeline/h3/film-look.test.mjs pipeline/h3/window-sun.test.mjs pipeline/h3/surface-layers.test.mjs pipeline/h3/gi/*.test.mjs"
     },
     "h3.audio": {
       "domain": "h3-engine",
@@ -453,7 +459,7 @@
       "purpose": "Âm thanh môi trường, Foley và nhạc nền",
       "entry": "pipeline/h3/audio-score.mjs",
       "sources": [
-        "pipeline/h3/impact-foley.mjs", "pipeline/h3/fx-foley.mjs", "pipeline/audio-lib.mjs", "pipeline/analyze-music.py",
+        "pipeline/h3/mix-tracks.mjs", "pipeline/h3/impact-foley.mjs", "pipeline/h3/fx-foley.mjs", "pipeline/audio-lib.mjs", "pipeline/analyze-music.py",
         "pipeline/audio-regen-missing.mjs", "pipeline/duck_fx.py", "pipeline/foley-kit.mjs", "pipeline/foley_kit.py",
         "pipeline/gemini-take.sh", "pipeline/h3/sky-audio.mjs", "pipeline/lib/ffmpeg-audio.mjs",
         "pipeline/lib/kie-suno.mjs", "pipeline/lib/loudness.mjs", "pipeline/lib/openrouter.mjs", "pipeline/lib/sfxmix.mjs",

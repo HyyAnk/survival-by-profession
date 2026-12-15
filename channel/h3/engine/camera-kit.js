@@ -335,15 +335,47 @@ export function trackPosAt(tracks, t) {
   return null;
 }
 
+// Setup queries (sight lines, trees, cuts) request exact samples on demand.
+// Finish all playback reads before the first render: camera evaluation during
+// playback must never move a figure or update a door at a different time.
+export function cameraBake(ids, duration, sample) {
+  const hz = 10, last = Math.ceil(duration * hz);
+  const rows = Object.fromEntries([...ids].map(id => [id, new Array(last + 1)]));
+  const done = new Uint8Array(last + 1);
+  function prepare(i) {
+    if (done[i]) return;
+    sample(Math.min(duration, i / hz), rows, i);
+    done[i] = 1;
+  }
+  const at = tableAt(rows, hz, prepare);
+  function finish(shots, fov, vehicles) {
+    for (const shot of shots) {
+      if (!isKitShot(shot)) continue;
+      if (shot.follow === "still" && !isVehicleShot(shot)) {
+        // Includes the first visible sample of an actor who enters late.
+        resolveKitCamera(shot, shot.t0, at, fov, vehicles);
+        continue;
+      }
+      const pad = Math.max(...SMOOTH.map(Math.abs));
+      const lo = Math.max(0, Math.floor((shot.t0 - pad) * hz));
+      const hi = Math.min(last, Math.floor((shot.t1 + pad) * hz) + 1);
+      for (let i = lo; i <= hi; i++) prepare(i);
+    }
+    return tableAt(rows, hz);
+  }
+  return { at, finish };
+}
+
 /**
  * A table of baked bodies -> `at(id, t)`. `rows[id][i]` = [x, z, hx, hy, hz] | null at t = i / hz.
  */
-export function tableAt(rows, hz) {
+export function tableAt(rows, hz, prepare = null) {
   return (id, t) => {
     const r = rows[id];
     if (!r) return null;
     const f = Math.min(r.length - 1, Math.max(0, t * hz));
     const i = Math.floor(f), j = Math.min(r.length - 1, i + 1);
+    if (prepare) { prepare(i); prepare(j); }
     const a = r[i] || r[j], b = r[j] || r[i];
     if (!a || !b || (!r[i] && !r[j])) return null;
     const u = f - i;

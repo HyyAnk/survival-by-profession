@@ -14,6 +14,7 @@ import {
   escapeHtml,
   sitbar,
   dayCard,
+  statusCard,
   survivalRuleCard,
   ruleCard,
   scorecard,
@@ -311,6 +312,7 @@ export function buildH3Overlays({
   const sitBars = [];
   const dayCards = [];
   const ruleCards = [];
+  const statusCards = [];
   for (const p of places) {
     const ov = p.scene.overlays || {};
     const tr = p.transition || p.scene.transition;
@@ -329,6 +331,10 @@ export function buildH3Overlays({
     for (const d of ov.dayCards || []) {
       if (d.t >= p.duration) continue;
       dayCards.push({ ...d, t: p.start + d.t, end: p.start + Math.min(p.duration, d.end ?? d.t + (d.dur || 1.3)) });
+    }
+    for (const card of ov.statusCards || []) {
+      if (card.t >= p.duration) continue;
+      statusCards.push({ ...card, t: p.start + card.t, end: p.start + Math.min(p.duration, card.end) });
     }
     for (const r of ov.ruleCards || []) {
       if (r.t >= p.duration) continue;
@@ -412,8 +418,15 @@ export function buildH3Overlays({
         r.t,
         dur
       );
-      html.push(fixTrack(o.html, trackIdx++));
-      js.push(o.js);
+      // A long sentence must fit above the bottom of the paper, even when the
+      // source has no diagram. Hide unrevealed words until their own tween.
+      const length = String(r.text ?? "").length;
+      const size = length > 60 ? 62 : length > 42 ? 70 : 88;
+      // Charcoal stays legible on both the paper and a dark reveal frame.
+      const sheet = (art ? o.html : o.html.replace('<div class="txt">', `<div class="txt" style="font-size:${size}px">`))
+        .replaceAll('<span class="w">', '<span class="w" style="color:#616161">');
+      html.push(fixTrack(sheet, trackIdx++));
+      js.push(o.js.split("\n").map(line => line.includes(`"#${id} .w"`) ? line.replaceAll("opacity:", "autoAlpha:") : line).join("\n"));
       windows.push({ id, start: r.t, end: r.t + dur, opaque: true });
       addSfx("paper-slide", r.t + 0.05, 0.8);
       addSfx(pick("pencil-scribble", "paper-rustle", "paper-slide"), r.t + 0.45, 0.45);
@@ -433,6 +446,19 @@ export function buildH3Overlays({
       addSfx("paper-slide", r.t + 0.05, 0.6);
       addSfx(pick("hit-cinematic", "impact-low"), r.t + 0.38, 0.25);
     }
+    needsOverlayCss = true;
+  });
+
+  statusCards.forEach(({ label, t, end, rows }, idx) => {
+    const id = `h3-status-${idx}`;
+    if (!rows?.length || !Number.isFinite(end - t) || end <= t) throw new Error(`Invalid status card ${id}`);
+    const kit = { desk: endingKit(worldId, "desk"), inside: endingKit(worldId, "inside") };
+    const o = statusCard(id, { title: label, rows, kit }, t, end - t);
+    html.push(fixTrack(o.html, trackIdx++));
+    js.push(o.js);
+    windows.push({ id, start: t, end, opaque: true });
+    addSfx("paper-slide", t + 0.05, 0.65);
+    if (o.stampAt != null) addSfx(pick("stamp-real", "stamp"), t + o.stampAt - 0.03, 0.7);
     needsOverlayCss = true;
   });
 
@@ -748,6 +774,9 @@ export function buildH3Overlays({
       .h3-fontload .m { font-family: "IBM Plex Mono", monospace; font-weight: 700; }
       .h3-fontload .i { font-family: "Inter", sans-serif; font-weight: 700; }
       ${needsOverlayCss ? SEGMENT_CSS.replace(/#root/g, "#main") : ""}
+      /* Preserve the channel's 0.04em tracking as a gap between painted glyphs. */
+      #main .sitbar .txt { display: inline-flex; background-color: inherit; }
+      #main .sitbar .ch { background-color: inherit; letter-spacing: 0; margin-right: 0.04em; }
       #main .clip.score, #main .clip.fc, #main .clip.srule, #main .clip.daycard, #main .clip.card, #main .clip.sitbar-wrap { z-index: 45; pointer-events: none; visibility: hidden; }
   `;
 

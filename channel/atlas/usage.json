@@ -7,6 +7,13 @@
         "BEL-park": "featured",
         "BEL-police": "featured"
       }
+    },
+    "H3-E047": {
+      "lots": {
+        "BEL-aquatics": "featured",
+        "BEL-olympic": "featured",
+        "BEL-busdepot": "featured"
+      }
     }
   }
 }

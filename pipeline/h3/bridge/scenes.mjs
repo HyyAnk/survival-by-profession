@@ -1,3 +1,4 @@
+import {readScene,visualLine} from "./beats.mjs";
 import {barPlace,placeOfBar} from "../../lib/atlas-sites.mjs";
 import {VERBS,NEGATED} from "../compile/lexicon.mjs";
 import {detectSceneVehicles} from "../compile/vehicles.mjs";
@@ -10,6 +11,11 @@ function readLines(scene) {
     const {id,manner,speaker} = line;
     const low = line.text.toLowerCase();
     if (manner) scene.emotions.push({line:id,who:speaker,value:manner});
+    if (line.direction?.spatial) {
+      const s=line.direction.spatial;
+      scene.actions.push({line:id,cues:s.give?["walk","hand_over"]:["walk"],text:line.text,spatial:s});
+      continue;
+    }
     if (line.dialogue || NEGATED.test(low)) continue;
     const mood = /\byou (?:feel|are|look) (\w+)/.exec(low)?.[1];
     if (mood && emotion.test(mood)) scene.emotions.push({line:id,who:"you",value:mood});
@@ -23,7 +29,7 @@ function direct(scene,part,index,note) {
   const cue = beat?.day===scene.day ? beat.action : null;
   const evidence = new Set([scene.bar.id,scene.castLine?.id,...scene.lines.map(l=>l.id)].filter(Boolean));
   if (note) {
-    if (Object.keys(note).some(k=>!["n","intent","events","requirements","features"].includes(k)) ||
+    if (Object.keys(note).some(k=>!["n","intent","events","requirements","features","beats"].includes(k)) ||
         note.intent!==undefined && !text(note.intent)) throw new Error("Invalid direction at scene "+scene.n);
     for (const event of note.events??[]) {
       if (!evidence.has(event.line) || scene.cutaway ||
@@ -35,7 +41,7 @@ function direct(scene,part,index,note) {
   return {intent:note?.intent??cue??scene.castLine?.stage??null,
     source:note?.intent?"agent":cue?"plan":scene.castLine?.stage?"stage":"unresolved",
     turn:part?.turn,rhythm:part?.rhythm,setupPayoff:part?.setupPayoff,
-    stage:scene.castLine?.stage,show:scene.castLine?.show};
+    ...(note?.beats?{beats:note.beats}:{}),stage:scene.castLine?.stage,show:scene.castLine?.show};
 }
 
 export function sceneMap(ep,plan,notes=[]) {
@@ -54,7 +60,7 @@ export function sceneMap(ep,plan,notes=[]) {
       scene.castLine = line;
       scene.cast = line.cast.items;
     }
-    if (["narration","camera","stage"].includes(line.kind)) scene.lines.push(line);
+    if (["narration","action","camera","stage"].includes(line.kind)) scene.lines.push(visualLine(line));
   }
   if (!Array.isArray(notes) || new Set(notes.map(row=>row.n)).size!==notes.length ||
       notes.some(row=>!scenes.some(s=>s.n===row.n))) throw new Error("Orphan or duplicate scene direction");
@@ -65,6 +71,7 @@ export function sceneMap(ep,plan,notes=[]) {
     if (!scene.cutaway) counts.set(scene.part,index+1);
     const note = notes.find(row=>row.n===scene.n);
     readLines(scene);
+    scene.reading = readScene(scene,ep.front);
     const vehicles = detectSceneVehicles({scene:{...scene,cast:scene.castLine},front:ep.front,
       entry:placeOfBar(ep.front,scene.bar.text),placeName:scene.place});
     scene.vehicles = vehicles.vehicles.map(({castWho,castState,model,role})=>({castWho,castState,model,role}));

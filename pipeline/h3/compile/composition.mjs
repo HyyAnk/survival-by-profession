@@ -26,5 +26,9 @@ export function composeShot(shot, position) {
   }
   // Leave ground below a moving pair and a little height above a crowded foreground.
   if (intent === "action" || intent === "geography") frame.height = ids.length > 2 ? 2.1 : 1.65;
+  if (shot.crowdView) {
+    frame.height = 2.78;
+    frame.size = Math.max(frame.size, 5.3);
+  }
   return { ...shot, subjects: ids, frame, follow: travel > .35 || intent === "action" ? "pan" : "still" };
 }

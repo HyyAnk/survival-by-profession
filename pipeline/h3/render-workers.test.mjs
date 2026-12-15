@@ -16,7 +16,7 @@ test("only blocks with visible Situation Bar frames depend on its renderer", asy
   fs.writeFileSync(path.join(dir, "index.html"), [
     '<div data-composition-id="main" data-duration="3">',
     '<div id="h3-bar-0" data-start="1" data-duration="1"></div>',
-    '<div id="h3-day-0" data-start="2" data-duration="1"></div></div>',
+    '<div id="h3-scorecard" class="clip score" data-start="2" data-duration="1"></div></div>',
     ...Object.entries(constants).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`),
   ].join("\n"));
   const model = await loadModel(dir);
@@ -26,6 +26,9 @@ test("only blocks with visible Situation Bar frames depend on its renderer", asy
   assert.notEqual(key(30, "v1"), key(30, "v2"));
   assert.equal(key(30), key(30, null));
   assert.equal(key(60), key(60, "v1"));
+  // Old cropped scorecards must never be reused. Adjacent blocks stay valid.
+  const full = (f) => blockSig(model, f, f + 30).lines.includes("scorecard full-frame-v1");
+  assert.deepEqual([full(0), full(30), full(60)], [false, false, true]);
 });
 
 test("all renderer options resolve to a whole count between 1 and 4", () => {

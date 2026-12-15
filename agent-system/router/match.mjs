@@ -69,6 +69,10 @@ export function suggest(input, catalog) {
   if (catalog.plans.has(query)) return {status: "matched", ids: [query]};
   if (/^[a-z0-9-]+\.[a-z0-9-]+$/.test(query)) return {status: "unknown", candidates: []};
 
+  // A short reply inherits its subject from the conversation, never from the latest file alone.
+  if (/^(?:tôi\s+)?duyệt[.!]*$/iu.test(query))
+    return {status: "ambiguous", candidates: ["story.approve", "story.lock"]};
+
   const clauses = positiveClauses(query);
   const normalized = fold(clauses.join(" "));
   if (has(normalized, "h2")) {

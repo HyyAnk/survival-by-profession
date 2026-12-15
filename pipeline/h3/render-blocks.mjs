@@ -14,20 +14,24 @@
 //          --adopt-global    blocks that differ ONLY by the global hash are taken as current and re-filed under it (a change
 //                            that provably moves no pixel: a hash-definition change, an engine edit checked frame by frame)
 //          --force <ids>     also re-render these blocks (block numbers or place ids), e.g. after --ignore-global
+//          --max-blocks N    finish up to N pending picture blocks, then pause before assembly if more remain
+//          --verify-cache    rehash inputs and cached output bytes even if file timestamps match
 //          --workers N (≤ 4) · --keep-old (the previous final kept as <ID>_final.prev.mp4) · --no-cleanup
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { episodeDir, readJson, parseArgs, ensureDir, log, loadConfig, HF_RENDER } from "../lib/common.mjs";
+import { readRecord, saveRecord, recordBlock, deliveryKey, sameDelivery, fingerprint, publishFilm } from "./production-cache.mjs";
+import { audioPlan, mixParts } from "./production-audio.mjs";
+import { adoptBlocks, inspectBlocks, pruneCache } from "./production-plan.mjs";
+import { blockLimit, checkpoint, claimEpisode, diskPlan, event } from "./production-run.mjs";
+import { episodeDir, readJson, parseArgs, ensureDir, loadConfig, HF_RENDER } from "../lib/common.mjs";
 import { acquireGpu } from "../lib/gpu-guard.mjs";
-import { measureLoudness, loudnormArgs } from "../lib/loudness.mjs";
 import { segmentEnv } from "../lib/segments.mjs";
-import { mixProjectAudio } from "../lib/ffmpeg-audio.mjs";
 import { loadModel, planBlocks, blockSig, useHashCache, saveHashCache, hashFile } from "./blocks.mjs";
 import { MAX_RENDER_WORKERS, renderWorkers } from "../lib/render-workers.mjs";
 import { captureBlocks, groupBlocks, measuredStats } from "./block-capture.mjs";
 import { resolveFastMode } from "./fast-render.mjs";
+import { currentScan, inspectOutput } from "./film-output.mjs";
 import { verifyOutputMp4 } from "./verify-render.mjs";
 
 const args = parseArgs();
@@ -36,8 +40,8 @@ const cmd = args._[1] || "render";
 const CFG = loadConfig();
 const LUFS = CFG.audio?.final_lufs ?? -14;
 const EP = readJson(path.join(dir, "episode.json")).episode_id;
-const OUT = ensureDir(path.join(dir, "renders"));
-const CACHE = ensureDir(path.join(OUT, ".h3blocks"));
+const OUT = path.join(dir, "renders");
+const CACHE = path.join(OUT, ".h3blocks");
 const MAN = path.join(CACHE, "manifest.json");
 const FINAL = path.join(OUT, `${EP}_final.mp4`);
 const WORKERS = renderWorkers(args.workers);
@@ -45,7 +49,10 @@ const fastMode = resolveFastMode({ noFast: Boolean(args["no-fast"]), fast: args.
 const FAST = fastMode.enabled;
 const ENV = { ...process.env, HF_SEGMENTED_CAPTURE: "true", FFMPEG_PROCESS_TIMEOUT_MS: process.env.FFMPEG_PROCESS_TIMEOUT_MS || "3600000" }; // owner 2026-11-01: segmented only
 const DRY = Boolean(args["dry-run"]);
-const stop = (code, msg) => { console.error(`STOP: ${msg}`); process.exit(code); };
+const VERIFY = Boolean(args["verify-cache"]);
+const limit = blockLimit(args["max-blocks"]);
+if (limit !== Infinity && args.force) throw new Error("--force cannot be combined with --max-blocks. Run a targeted patch instead.");
+const stop = (code, msg) => { event("ERROR", cmd, msg); process.exit(code); };
 const run = (c, a, env = ENV) => {
   const r = spawnSync(c, a, { stdio: "inherit", shell: process.platform === "win32" && c === "npx", env });
   if (r.status !== 0) stop(r.status || 1, `${c} ${a.slice(0, 3).join(" ")}… failed (${r.status})`);
@@ -61,10 +68,17 @@ const H = path.join(dir, "h3");
 const chunkIds = fs.existsSync(H) ? fs.readdirSync(H).filter((d) => fs.existsSync(path.join(H, d, "h3_episode.json"))).sort() : [];
 if (!chunkIds.length) stop(2, `no compiled episode file in ${H} — run: node pipeline/run.mjs compile ${EP}`);
 for (const c of chunkIds) if (!fs.existsSync(path.join(H, c, "video", "index.html"))) stop(2, `${c} is not built — run: node pipeline/run.mjs build ${EP}`);
-useHashCache(path.join(CACHE, "filehash.json"));
+if (!DRY) {
+  await claimEpisode(dir);
+  ensureDir(CACHE);
+}
+useHashCache(path.join(CACHE, "filehash.json"), { refresh: VERIFY });
 const barRenderer = FAST && process.env.SBP_H3_CANVAS_BAR !== "0"
   ? hashFile(new URL("./fast-sitbar.js", import.meta.url)) : null;
-const man = fs.existsSync(MAN) ? readJson(MAN) : null;
+const man = readRecord(MAN);
+if (man && (man.ep !== EP || man.version !== 1 || !Array.isArray(man.chunks) || man.chunks.some(c => !Array.isArray(c?.blocks))))
+  stop(3, "Unrecognized or mismatched block manifest: " + MAN);
+if (!man && fs.existsSync(MAN)) event("WARN", "cache", "Unreadable manifest. Run render to recover from valid block records.");
 const forced = new Set(String(args.force || "").split(",").map((x) => x.trim()).filter(Boolean));
 
 const fileOf = (h) => path.join(CACHE, `${h}.mp4`);
@@ -84,7 +98,7 @@ for (const id of chunkIds) {
   const adopt = Boolean(args["adopt-global"] && prev?.global && prev.global !== M.globalHash);
   const blocks = planBlocks(M).map((b) => ({
     ...b, ...blockSig(M, b.f0, b.f1, { global, barRenderer }),
-    ...(adopt ? { alt: blockSig(M, b.f0, b.f1, { global: prev.global, barRenderer }).hash } : {}),
+    ...(adopt ? { alt: blockSig(M, b.f0, b.f1, { global: prev.global, barRenderer }) } : {}),
     chunk: id, gf0: offF + b.f0,
   }));
   // under --ignore-global the cached blocks still show the OLD engine: the manifest keeps the old global (as H2 does), so the
@@ -94,65 +108,8 @@ for (const id of chunkIds) {
   offF += M.frames;
 }
 const total = offF;
-const allBlocks = chunks.flatMap((c) => c.blocks);
-
-/** why a block must render: its signature against the previous render's block of the same place (or the same slot) */
-function reason(c, b) {
-  const P = c.prev;
-  if (!P) return "new (no earlier block render)";
-  // the old block that showed the same first place (the same piece of a split place), else the one at the same frame
-  const nth = (L, x) => L.filter((y) => y.places?.[0] === x.places[0] && y.f0 < x.f0).length;
-  const old = (b.places[0] && P.blocks.find((x) => x.places?.[0] === b.places[0] && nth(P.blocks, x) === nth(c.blocks, b))) || P.blocks.find((x) => x.f0 === b.f0);
-  if (!old?.sig) return "new block";
-  const A = new Set(old.sig), why = [];
-  const changed = b.lines.filter((l) => !A.has(l));
-  for (const l of changed) {
-    const k = l.split(" ")[0];
-    if (k === "global") {
-      const was = P.globalFiles || {}, now = c.M.globalFiles;
-      const files = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((f) => was[f] !== now[f]);
-      why.push(`engine/template (${files.slice(0, 4).join(", ")}${files.length > 4 ? ` +${files.length - 4}` : ""})`);
-    } else if (k === "place") {
-      const id = l.split(" ")[1], oldL = old.sig.find((x) => x.startsWith(`place ${id} `));
-      if (!oldL) { why.push(`place ${id} now in this block`); continue; }
-      const [, , st, du, fa, h] = l.split(" "), [, , st0, du0, fa0, h0] = oldL.split(" ");
-      if (h !== h0) {
-        const was = P.places?.[id]?.files || {}, now = c.M.places[id]?.files || {};
-        const files = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((f) => was[f] !== now[f]);
-        why.push(`place ${id} (${files.length ? files.join(", ") : "rig models / City Kit"})`);
-      }
-      if (du !== du0) why.push(`place ${id} length ${du0.slice(4)} → ${du.slice(4)} s`);
-      if (st !== st0 || fa !== fa0) why.push(`place ${id} timing in the block`);
-    } else if (k === "el") {
-      // the same element, content and images, only its span in the block differs → timing, not a changed overlay
-      const t = l.split(" "), o = old.sig.find((x) => x.startsWith(`el ${t[1]} `))?.split(" ");
-      why.push(o && o[4] === t[4] && o[5] === t[5] ? `overlay ${t[1]} timing` : `overlay ${t[1]}`);
-    } else if (k === "tw") why.push(`overlay ${(l.match(/"#([\w-]+)/) || [])[1]}`);
-    else if (k === "sitbar") why.push("Situation Bar renderer");
-    else if (k === "frame") why.push("block length");
-    else if (k === "cap") why.push(`card photo of ${(l.split(" ").find((x) => x.includes("@")) || "?").split("@")[0]}`);
-    else why.push(k);
-  }
-  const B = new Set(b.lines);
-  for (const l of old.sig.filter((x) => !B.has(x))) {
-    const k = l.split(" ")[0];
-    if (k === "sitbar") why.push("Situation Bar renderer");
-    else if (k === "el") why.push(`overlay ${l.split(" ")[1]} no longer in the block`);
-    else if (k === "cap" && old.sig.filter((x) => x.startsWith("cap ")).length > b.lines.filter((x) => x.startsWith("cap ")).length) why.push("fewer places mounted for card photos");
-    else if (k === "place" && !b.lines.some((x) => x.startsWith(`place ${l.split(" ")[1]} `))) why.push(`place ${l.split(" ")[1]} no longer in the block`);
-  }
-  return [...new Set(why)].join("; ") || "signature differs";
-}
-
-const isForced = (b, i) => forced.has(String(i + 1)) || b.places.some((p) => forced.has(p));
-const oldAt = new Map((man?.chunks || []).flatMap((c) => c.blocks.map((b) => [b.hash, (c.offF ?? 0) + b.f0])));
-for (const [i, b] of allBlocks.entries()) {
-  if (b.alt && !fs.existsSync(fileOf(b.hash)) && fs.existsSync(fileOf(b.alt)) && !isForced(b, i)) b.adopted = true;
-  b.cached = (fs.existsSync(fileOf(b.hash)) || b.adopted) && !isForced(b, i);
-  const was = oldAt.get(b.adopted ? b.alt : b.hash);
-  if (b.cached && was != null && was !== b.gf0) b.moved = (b.gf0 - was) / fps;
-  if (!b.cached) b.why = isForced(b, i) ? "--force" : reason(chunks.find((c) => c.id === b.chunk), b);
-}
+const allBlocks = inspectBlocks(chunks, CACHE, { forced, man, verify: VERIFY, dry: DRY });
+if (!Number.isSafeInteger(total) || total < 1 || !allBlocks.length) stop(2, "No frames to render");
 const todo = allBlocks.filter((b) => !b.cached);
 const secs = todo.reduce((a, b) => a + (b.f1 - b.f0) / fps, 0);
 // render speed: measured on this machine by earlier block renders (manifest.stats), else the E046 slice's 2.1 × real time
@@ -161,20 +118,29 @@ const rate = st.rate || 2.1, per = st.per_block ?? 25;
 const mounts = (blocks) => FAST ? groupBlocks(blocks).length : blocks.length;
 const estMin = (s, blocks) => (s * rate + mounts(blocks) * per + 60) / 60;
 
-console.log(`\n${EP} — H3 block render cache: ${chunks.length} episode file(s), ${allBlocks.length} blocks, ${mmss(total / fps)} (${total} frames)`);
+event("INFO", "start", `${EP} — H3 block render cache: ${chunks.length} episode file(s), ${allBlocks.length} blocks, ${mmss(total / fps)} (${total} frames)`);
 for (const [i, b] of allBlocks.entries()) {
   const s = b.gf0 / fps, e = (b.gf0 + b.f1 - b.f0) / fps;
   const status = b.cached ? `cached${b.adopted ? " (--adopt-global)" : ""}${b.moved ? ` (moved ${b.moved > 0 ? "+" : ""}${b.moved.toFixed(3)} s)` : ""}` : `RENDER — ${b.why}`;
-  console.log(`  ${String(i + 1).padStart(2)} ${b.chunk} ${mmss(s).padStart(7)} – ${mmss(e).padStart(7)}  ${(b.places.join("+") || "(no place)").padEnd(40)} ${status}`);
+  event(b.cached ? "INFO" : "STEP", "plan", `${String(i + 1).padStart(2)} ${b.chunk} ${mmss(s).padStart(7)} – ${mmss(e).padStart(7)}  ${(b.places.join("+") || "(no place)").padEnd(40)} ${status}`);
 }
-const hashOf = (x) => createHash("sha1").update(x).digest("hex").slice(0, 16);
-const audioKey = hashOf(chunks.map((c) => `${c.id} ${c.M.audioSig}`).join("\n") + `\n${LUFS}`);
-const AUDIO = path.join(CACHE, `audio_${audioKey}.m4a`);
-const audioCached = fs.existsSync(AUDIO);
-console.log(`  sound: ${audioCached ? "cached" : "re-mix (FFmpeg, every episode file) + one −14 LUFS pass"}`);
-console.log(`  workers: maximum ${WORKERS} (hard limit ${MAX_RENDER_WORKERS})`);
-console.log(`  renderer: ${FAST ? `fast WebCodecs GPU (${fastMode.forced ? "forced" : "default"})` : `HyperFrames (${fastMode.reason})`}`);
-console.log(`  to render: ${secs.toFixed(1)} s of ${(total / fps).toFixed(1)} s (${((100 * secs) / (total / fps)).toFixed(1)} %) in ${todo.length} block(s) ≈ ${todo.length ? estMin(secs, todo).toFixed(0) : 0} min${st.rate ? "" : " (speed not measured here yet: 2.1 × real time + 25 s a block)"}\n`);
+const audio = audioPlan(CACHE, chunks, LUFS, VERIFY);
+const { key: audioKey, file: AUDIO } = audio;
+const audioCached = !!audio.hit;
+const countPCM = audio.parts.filter(p => p.hit).length;
+const batch = todo.slice(0,limit);
+const key = deliveryKey(allBlocks, audio.hit?.proof);
+const reuse = !todo.length && !allBlocks.some(b => b.adopted) && sameDelivery(man, FINAL, key, VERIFY);
+const disk = fs.statfsSync(dir);
+const free = disk.bavail * disk.bsize;
+const estimate = reuse ? 0 : diskPlan({total,fps,pending:Math.round(secs * fps),parts:audio.parts,masterCached:audioCached,previous:man,keepOld:args["keep-old"]});
+const gib = n => (n / 2**30).toFixed(2);
+event(estimate>free?"WARN":"INFO","plan",`${EP} · ${cmd} · ${DRY?"dry-run":"local"} · ${batch.length}/${todo.length} pending blocks this run · disk estimate ${gib(estimate)} GiB, free ${gib(free)} GiB`);
+event("INFO","cache",`master=${audioCached?"cached":"mix"} PCM=${countPCM}/${chunks.length} · final=${reuse?"unchanged":"assemble"} · verify=${VERIFY?"full":"on change"}`);
+event("INFO", "workers", `max=${WORKERS}/${MAX_RENDER_WORKERS} · ${FAST ? "WebCodecs GPU" : "HyperFrames"} · profiles=0`);
+const batchSeconds = batch.reduce((s,b) => s + (b.f1-b.f0)/fps, 0);
+const minutes = batch.length ? estMin(batchSeconds,batch).toFixed(1) : 0;
+event("INFO", "estimate", `${batchSeconds.toFixed(1)} s of picture this run · ${secs.toFixed(1)} s pending · ≈ ${minutes} min${st.rate ? "" : " (estimated rate)"}`);
 
 
 // ---------------------------------------------------------------- honest refusals (patch)
@@ -187,14 +153,21 @@ if (cmd === "patch") {
       `  Full render: node pipeline/run.mjs render ${EP}  (≈ ${estMin(total / fps, allBlocks).toFixed(0)} min)\n` +
       `  Or, ONLY if this edit cannot change this episode's pixels (read the diff first): node pipeline/run.mjs patch ${EP} --ignore-global [--force <blocks / places that do use it>]`);
   }
-  if (!todo.length && audioCached && fs.existsSync(FINAL) && man.final && fs.statSync(FINAL).size === man.final.size) { console.log(`nothing changed — ${FINAL} shows this build`); process.exit(0); }
 }
-if (DRY) process.exit(0);
-
-for (const b of allBlocks) if (b.adopted) {
-  try { fs.linkSync(fileOf(b.alt), fileOf(b.hash)); } catch { fs.copyFileSync(fileOf(b.alt), fileOf(b.hash)); }
-  fs.writeFileSync(path.join(CACHE, `${b.hash}.json`), JSON.stringify({ chunk: b.chunk, f0: b.f0, f1: b.f1, places: b.places, sig: b.lines, adoptedFrom: b.alt }, null, 1));
+if (DRY) {
+  event("OK", "dry-run", `total=${allBlocks.length} cached=${allBlocks.length-todo.length} pending=${todo.length} · no media written`);
+  process.exit(0);
 }
+const job = checkpoint({out:OUT,ep:EP,cmd,blocks:allBlocks,audio,workers:WORKERS,fps,mode:FAST?"WebCodecs":"HyperFrames",estimate,free});
+job.update("planned");
+if (reuse) {
+  for (const c of chunks) c.M.assertCurrent();
+  const qa = currentScan(FINAL) ?? await inspectOutput(FINAL,{targetLufs:LUFS,mix:audio.hit.mix});
+  if(qa.status==="incomplete")stop(6,"QA incomplete, retry render");
+  job.finish("complete",{delivery:key,qa:qa.status,final:FINAL,unchanged:true});
+  process.exit(0);
+}
+adoptBlocks(CACHE,allBlocks);
 
 // ---------------------------------------------------------------- render the missing blocks
 if (todo.length) await acquireGpu(`H3 ${cmd} ${EP} (${todo.length} block${todo.length > 1 ? "s" : ""})`); // owner 2026-11-05: wait, never stop
@@ -202,13 +175,14 @@ const t0 = Date.now();
 const timings = [];
 let completed = 0;
 for (const { id, M, videoDir } of chunks) {
-  const pending = todo.filter((b) => b.chunk === id);
+  const pending = batch.filter((b) => b.chunk === id);
   if (!pending.length) continue;
   await captureBlocks({
     model: M, blocks: pending, workers: WORKERS, mode: fastMode,
     destination: (b) => path.join(CACHE, `_${b.hash}.mp4`),
     onStart(b, workers) {
-      log(`[STEP] block ${completed + 1}/${todo.length}: ${id} ${mmss(b.gf0 / fps)} – ${mmss((b.gf0 + b.f1 - b.f0) / fps)} (${b.f1 - b.f0} frames, ${b.places.join("+") || "no place"}; mounts ${b.mount.join(", ") || "none"}; ${workers} worker(s))`);
+      M.assertCurrent();
+      event("STEP","capture",`block ${completed + 1}/${batch.length}: ${id} ${mmss(b.gf0 / fps)} – ${mmss((b.gf0 + b.f1 - b.f0) / fps)} (${b.f1 - b.f0} frames, ${b.places.join("+") || "no place"}; mounts ${b.mount.join(", ") || "none"}; ${workers} worker(s))`);
     },
     fallback(name, file, frames, workers) {
       const args = ["--yes", HF_RENDER, "render", `"${videoDir}"`, "--composition", name, "-o", `"${file}"`, "--workers", String(workers), "--browser-gpu", "--gpu"];
@@ -218,50 +192,41 @@ for (const { id, M, videoDir } of chunks) {
     onDone(b, tmp, ms, result) {
       const n = b.f1 - b.f0, got = nframes(tmp);
       if (got !== n) throw new Error(`Block ${id} ${mmss(b.gf0 / fps)} rendered ${got} frames, expected ${n} (${tmp} kept)`);
+      M.assertCurrent();
+      verifyOutputMp4(tmp, { width: M.W, height: M.H, fps, frames: n, expectAudio: false });
       fs.renameSync(tmp, fileOf(b.hash));
-      fs.writeFileSync(path.join(CACHE, `${b.hash}.json`), JSON.stringify({ chunk: id, f0: b.f0, f1: b.f1, places: b.places, sig: b.lines }, null, 1));
+      b.proof = recordBlock(CACHE,b);
+      job.rendered(b,ms,FAST && !result);
       timings.push({ s: n / fps, ms, mount: result && Math.max(...result.workers.map((w) => w.reused ? 0 : w.mount_s)) });
       completed++;
     },
   });
 }
 
-// ---------------------------------------------------------------- the sound: one mix of every episode file, one loudness pass
-if (!audioCached) {
-  const wavs = [];
-  for (const c of chunks) {
-    const w = path.join(CACHE, `_mix_${c.id}.wav`);
-    try {
-      const mx = mixProjectAudio({ srcDir: c.videoDir, totalDuration: c.M.duration, trimDuration: c.M.frames / fps, outWav: w });
-      log(`sound ${c.id}: ${mx.tracks} track(s) mixed in ${(mx.mixMs / 1000).toFixed(1)} s`);
-    } catch (e) {
-      // a feature the direct mix does not reproduce: HyperFrames' own mix (1-fps picture pass) of the full composition
-      log(`sound ${c.id}: direct mix refused (${e.message}) — HyperFrames audio pass`);
-      const tmpA = path.join(CACHE, `_aud_${c.id}.mp4`);
-      await acquireGpu(`H3 ${cmd} ${EP} (sound pass)`);
-      run("npx", ["--yes", HF_RENDER, "render", `"${c.videoDir}"`, "-o", `"${tmpA}"`, "--fps", "1", "--quality", "draft", "--workers", "1"]);
-      run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", tmpA, "-vn", "-af", "apad", "-t", (c.M.frames / fps).toFixed(6), "-c:a", "pcm_s24le", "-ar", "48000", "-ac", "2", w]);
-      fs.rmSync(tmpA, { force: true });
-    }
-    wavs.push(w);
-  }
-  let master = wavs[0];
-  if (wavs.length > 1) {
-    master = path.join(CACHE, "_mix_all.wav");
-    const list = path.join(CACHE, "_mix.txt");
-    fs.writeFileSync(list, wavs.map(q).join("\n") + "\n");
-    run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", master]);
-    fs.rmSync(list, { force: true });
-  }
-  const meas = measureLoudness(master, LUFS);
-  const ln = loudnormArgs(meas, LUFS);
-  const ai = ln.indexOf("-af");
-  ln[ai + 1] = `apad=pad_dur=0.2,${ln[ai + 1]}`; // flush loudnorm's look-ahead, then cut to the last frame (lib/ffmpeg-audio.mjs)
-  run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", master, "-vn", "-t", (total / fps).toFixed(6), ...ln, AUDIO]);
-  log(`sound: ${meas.input_i} LUFS → ${LUFS} LUFS (one pass over ${mmss(total / fps)})`);
-  for (const w of new Set([...wavs, master])) fs.rmSync(w, { force: true });
+saveHashCache();
+if (batch.length < todo.length) {
+  job.finish("paused",{remaining:todo.length-batch.length});
+  event("INFO","resume","Rerun the same command to continue. The final film is unchanged.");
+  process.exit(0);
 }
 
+job.update("audio");
+const master = audio.hit ?? await mixParts(audio,{
+  run,quote:q,
+  progress:(id,done)=>job.update("audio",{lastPart:id,mixedOrReused:done}),
+  async fallback(p,w,error) {
+    event("WARN","sound",p.id+" · "+error.message+" · trying HyperFrames");
+    const tmpA = path.join(CACHE, `_aud_${p.id}.mp4`);
+    await acquireGpu(`H3 ${cmd} ${EP} (sound pass)`);
+    run("npx", ["--yes", HF_RENDER, "render", `"${p.videoDir}"`, "-o", `"${tmpA}"`, "--fps", "1", "--quality", "draft", "--workers", "1"]);
+    run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", tmpA, "-vn", "-af", "apad", "-t", (p.model.frames / fps).toFixed(6), "-c:a", "pcm_s24le", "-ar", "48000", "-ac", "2", w]);
+    fs.rmSync(tmpA, {force:true});
+  }
+});
+const audioQA = master.mix;
+const delivery = deliveryKey(allBlocks,master.proof);
+if (!delivery) stop(6,"Missing block or audio receipt");
+job.update("join");
 // ---------------------------------------------------------------- join: stream copy, timestamps rebuilt from the frame number
 const list = path.join(CACHE, "_concat.txt"), next = path.join(OUT, `${EP}_final.blocks.mp4`);
 fs.writeFileSync(list, ["ffconcat version 1.0", ...allBlocks.flatMap((b) => [q(fileOf(b.hash)), `duration ${((b.f1 - b.f0) / fps).toFixed(6)}`])].join("\n") + "\n");
@@ -281,32 +246,30 @@ try {
 } catch (e) {
   stop(6, `${e.message} — ${path.basename(FINAL)} left as it was (${next} kept)`);
 }
-const prevF = path.join(OUT, `${EP}_final.prev.mp4`);
-if (fs.existsSync(FINAL)) { fs.rmSync(prevF, { force: true }); try { fs.renameSync(FINAL, prevF); } catch (e) { stop(6, `cannot move ${path.basename(FINAL)} (${e.code}) — the new video is ${next}`); } }
-fs.renameSync(next, FINAL);
-if (!args["keep-old"]) fs.rmSync(prevF, { force: true });
+job.update("qa");
+const qa = await inspectOutput(next, {targetLufs: LUFS, mix: audioQA});
+if (qa.status === "incomplete") stop(6,"QA failed. Previous final retained. Inspect "+next+".qa.json");
+for (const c of chunks) c.M.assertCurrent();
+publishFilm(next, FINAL, qa, args["keep-old"]);
 
 // ---------------------------------------------------------------- manifest + cache cleanup (keep this set and the one before)
 const rendered = timings.reduce((a, t) => a + t.s, 0), took = timings.reduce((a, t) => a + t.ms, 0) / 1000;
 const stats = timings.length ? measuredStats(timings, rendered, took, per) : st;
-const fst = fs.statSync(FINAL);
+const pcm = audio.parts.map(p=>p.key);
 const newMan = {
-  version: 1, ep: EP, fps, frames: total, updated: new Date().toISOString(), audio: audioKey,
-  final: { file: path.basename(FINAL), size: fst.size, mtimeMs: fst.mtimeMs, frames: total },
+  version: 1, ep: EP, fps, frames: total, updated: new Date().toISOString(), audio: audioKey, audioQA, pcm,
+  final: { file: path.basename(FINAL), ...fingerprint(FINAL), delivery, frames: total },
   stats,
   chunks: chunks.map((c) => ({
     id: c.id, offF: c.offF, frames: c.M.frames, global: c.global, globalFiles: c.globalFiles,
     places: Object.fromEntries(Object.entries(c.M.places).map(([id, p]) => [id, { hash: p.hash, files: p.files }])),
     blocks: c.blocks.map((b) => ({ f0: b.f0, f1: b.f1, hash: b.hash, places: b.places, sig: b.lines })),
   })),
-  prev: man ? [...new Set([...(man.chunks || []).flatMap((c) => c.blocks.map((b) => b.hash)), man.audio])] : [],
+  prev: man ? [...new Set([...(man.chunks || []).flatMap((c) => c.blocks.map((b) => b.hash)), man.audio, ...(man.pcm ?? [])])] : [],
 };
-fs.writeFileSync(MAN, JSON.stringify(newMan, null, 1));
-if (!args["no-cleanup"]) {
-  const keep = new Set(["manifest.json", "filehash.json", `audio_${audioKey}.m4a`, ...newMan.prev.flatMap((h) => [`${h}.mp4`, `${h}.json`, `audio_${h}.m4a`]), ...allBlocks.flatMap((b) => [`${b.hash}.mp4`, `${b.hash}.json`])]);
-  for (const f of fs.readdirSync(CACHE)) if (!keep.has(f)) fs.rmSync(path.join(CACHE, f), { force: true, recursive: true });
-}
-saveHashCache();
-const meas = measureLoudness(FINAL, LUFS);
-console.log(`\nH3 ${cmd}: ${todo.length}/${allBlocks.length} block(s) rendered (${secs.toFixed(1)} s of picture)${audioCached ? "" : " + sound re-mixed"} in ${((Date.now() - t0) / 60000).toFixed(1)} min`);
-console.log(`  ${FINAL}\n  ${mmss(total / fps)} · ${total} frames · ${meas.input_i} LUFS (true peak ${meas.input_tp} dBTP)`);
+saveRecord(MAN,newMan);
+if (!args["no-cleanup"]) pruneCache(CACHE,newMan);
+job.finish("complete",{delivery,qa:qa.status,final:FINAL,unchanged:false});
+const meas = qa.loudness;
+event("OK", "summary", `H3 ${cmd}: ${todo.length}/${allBlocks.length} block(s) rendered (${secs.toFixed(1)} s of picture)${audioCached ? "" : " + sound re-mixed"} in ${((Date.now() - t0) / 60000).toFixed(1)} min`);
+event("OK", "output", `${FINAL} · ${mmss(total / fps)} · ${total} frames · ${meas?.lufs ?? "unknown"} LUFS (true peak ${meas?.true_peak_dbtp ?? "unknown"} dBTP)`);

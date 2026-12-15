@@ -20,7 +20,7 @@ function readScenes(ep) {
     const scene=scenes.at(-1);
     if (!scene || scene.n!==line.scene) continue;
     if (line.kind==="cast") scene.cast=line;
-    if (["narration","dialogue","camera","stage"].includes(line.kind)) scene.lines.push(line);
+    if (["narration","dialogue","action","camera","stage"].includes(line.kind)) scene.lines.push(line);
   }
   return scenes;
 }
@@ -63,7 +63,7 @@ function collect(site,scene,entry,clauses) {
   read(scene.cast?.stage,"stage",scene.cast?.id);
   for (const [i,line] of list(scene.lines,"scene.lines").entries()) {
     if (line.kind==="held") continue;
-    read(line.text,line.dialogue?"dialogue":line.kind ?? "text",line.id ?? i+1);
+    read(line.direction?.visual??line.text,line.dialogue?"dialogue":line.kind ?? "text",line.id ?? i+1);
   }
   for (const c of clauses) {
     const src=source(scene.cast?.id,"stage",c.text ?? "");

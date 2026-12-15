@@ -1,4 +1,5 @@
 import { Vector3 } from "../vendor/three.module.js";
+import { createFilmProbes } from "./film-probes.js";
 import { bounceGLSL, createFilmBounce } from "./film-bounce.js";
 import { scatterGLSL, createFilmScatter } from "./film-scatter.js";
 
@@ -104,21 +105,23 @@ function groundReturn(lights, film) {
 
 // Bind a fixed shader variant at mount. A disabled effect consumes no taps,
 // uniforms or fragment work. View transforms are current after the colour draw.
-export function createFilmLighting(scene, camera, film) {
-  if (!film?.bounce && !film?.shafts) return null;
+export function createFilmLighting(scene, camera, film, doorOpening) {
+  const probes = createFilmProbes(camera, film, doorOpening);
+  if (!film?.bounce && !film?.shafts && !probes) return null;
   const lights = [];
   scene.traverse(node => { if (node.isLight) lights.push(node); });
   const bounce = createFilmBounce(lights, film);
   const scatter = createFilmScatter(lights, film);
   const ground = groundReturn(lights, film);
-  if (!bounce && !scatter && !ground) return null;
-  const uniforms = { ...bounce?.uniforms, ...scatter?.uniforms, ...ground?.uniforms,
+  if (!bounce && !scatter && !ground && !probes) return null;
+  const uniforms = { ...bounce?.uniforms, ...scatter?.uniforms, ...ground?.uniforms, ...probes?.uniforms,
     uInvLens: { value: camera.projectionMatrixInverse } };
   const glsl = /* glsl */ `
     uniform mat4 uInvLens;
     ${bounce ? bounceGLSL : ""}
     ${scatter ? scatterGLSL : ""}
     ${ground ? skyGLSL : ""}
+    ${probes?.glsl ?? ""}
     vec3 lightSurfaces(vec3 c, vec3 packedN, float z) {
       // A centre sample must be solid. Neighbouring geometry must never turn
       // an ink mask, the sky or the sea into a diffuse receiver.
@@ -127,6 +130,7 @@ export function createFilmLighting(scene, camera, film) {
       vec3 ray = (uInvLens * vec4(vUv * 2.0 - 1.0, 0.0, 1.0)).xyz;
       vec3 p = ray * (z / max(0.00001, -ray.z));
       ${bounce ? "c = filmBounce(c, p, n);" : ""}
+      ${probes ? "c = indirectLight(c, p, n);" : ""}
       ${ground ? "c = groundBounce(c, n, z);" : ""}
       ${scatter ? "c += filmScatter(p);" : ""}
       return c;
@@ -134,7 +138,13 @@ export function createFilmLighting(scene, camera, film) {
   `;
   return {
     uniforms, glsl,
-    update() { bounce?.update(camera); scatter?.update(camera); ground?.update(camera); },
-    setSky(state) { scatter?.setSky(state); ground?.setSky(state); },
+    update() { bounce?.update(camera); scatter?.update(camera); ground?.update(camera); probes?.update?.(); },
+    setSky(state) {
+      // Interior shafts have their own density, independent of outdoor fog.
+      if (film.outdoor) scatter?.setSky(state);
+      ground?.setSky(state);
+      probes?.setSky(state);
+    },
+    dispose() { probes?.dispose(); },
   };
 }

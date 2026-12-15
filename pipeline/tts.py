@@ -115,9 +115,22 @@ def main():
 
         model = kokoro_onnx.Kokoro(MODEL, VOICES)
     dp = os.path.join(ep_dir, "voice", "direction.json")
-    direction = (load_json(dp).get("lines", {}) if os.path.exists(dp) else {})
+    casting = load_json(dp) if os.path.exists(dp) else {}
+    direction = casting.get("lines", {})
+    directed = ep.get("method") == "H3" and (
+        ep["front"].get("narration_mode") == "third_person" or any(l.get("direction") for l in ep["lines"])
+    )
     for i, l in enumerate(todo):
-        key = hashlib.sha256(f"{voice}|{speed}|{l['text']}".encode()).hexdigest()[:16]
+        performer = voice
+        if directed and l.get("dialogue"):
+            parts = direction.get(l["id"], {}).get("parts", [])
+            actor = parts[0].get("voice") if len(parts) == 1 else l["speaker"]
+            ref = casting.get("voices", {}).get(actor, {}).get("reference", "")
+            sample = re.fullmatch(r"([ab][fm]_[a-z]+)_x1\.00\.mp3", os.path.basename(ref))
+            if not sample or sample[1] == voice:
+                raise ValueError(f"{l['id']}: run dialogue-voices first or use Chatterbox for custom voices")
+            performer = sample[1]
+        key = hashlib.sha256(f"{performer}|{speed}|{l['text']}".encode()).hexdigest()[:16]
         p = os.path.join(out_dir, f"{l['id']}.wav")
         prev = manifest["lines"].get(l["id"])
         fresh = prev and prev.get("key") == key and os.path.exists(p)
@@ -125,14 +138,15 @@ def main():
             continue
         if only and l["id"] not in only and fresh:
             continue
-        samples, sr = model.create(tts_text(l["text"]), voice=voice, speed=speed, lang=lang)
+        samples, sr = model.create(tts_text(l["text"]), voice=performer, speed=speed,
+                                   lang=lang if performer == voice else ("en-us" if performer.startswith("a") else "en-gb"))
         samples = trim_silence(np.asarray(samples, dtype=np.float32), sr)
         locked = None
         if (a.keep_timing or direction.get(l["id"], {}).get("lock_len")) and os.path.exists(p):
             from voice_fit import fit
             samples, locked = fit(samples, sr, sf.info(p).frames, cfg.get("lock_tempo_max", 0.08))
         sf.write(p, samples, sr)
-        manifest["lines"][l["id"]] = {"key": key, "duration": round(len(samples) / sr, 3), "sr": sr, **({"lock": locked} if locked else {})}
+        manifest["lines"][l["id"]] = {"key": key, "duration": round(len(samples) / sr, 3), "sr": sr, **({"voice": performer} if directed else {}), **({"lock": locked} if locked else {})}
         lk = f"  [locked {locked['raw_s']:.2f}s -> {locked['target_s']:.2f}s: {locked['how']}]" if locked else ""
         print(f"[tts] {i+1}/{len(todo)} {l['id']} {len(samples)/sr:.2f}s{lk}{'  ! forced fit: listen' if locked and locked['forced'] else ''}", flush=True)
     if not a.estimate:  # the voice engine may be writing this manifest right now
@@ -189,6 +203,11 @@ def main():
         elif last_seg is not None and l["segment"] != last_seg:
             t += cfg.get("chapter_gap_s", seg_gap) if not v5 and l["segment"] in cfg.get("chapter_segments", []) else seg_gap
         last_seg = l["segment"]
+        if l["kind"] == "action":
+            end = t + l["seconds"]
+            timeline.append({**l, "start": round(t, 3), "end": round(end, 3)})
+            t = end
+            continue
         if l["kind"] == "cast":
             # "% CAST" lines are planning data: no time, no voice; kept in the timeline for the planner
             timeline.append({"id": l["id"], "kind": "cast", "segment": l["segment"], "scene": l["scene"], "part": l.get("part"), "text": l["text"], "cast": l.get("cast"), **({"stage": l["stage"]} if l.get("stage") else {}), "start": round(t, 3)})
@@ -266,6 +285,7 @@ def main():
     total = t + tail
     if a.estimate:
         chunks = None
+    sr = sr or 24000  # A standalone silent scene has no recorded lines.
     buf = None if a.estimate else np.zeros(int(total * sr) + 1, dtype=np.float32)
     for start, s in chunks or []:
         i0 = int(round(start * sr))

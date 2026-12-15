@@ -69,7 +69,7 @@ test("two rounds, independent resume, impact evidence, exact diff and restore as
   const resolve = ["--feedback", "3", "--outcome", "applied", ...summary];
   save(3, "resolve", [...resolve, "--checks", "Chưa thay bản"], 1);
   assert.equal(save(3, "begin", ["--phase", "revision", ...summary]).workflow, "REVISION");
-  write("concept_v02.md", text.replace("Anh bước sang bên.", "Hà ở lại."));
+  write("concept_v02.md", text.replace("Bạn bước sang bên.", "Hà ở lại."));
   write("bible_v02.md", bible.replace("Hà trao", "Hà giữ"));
   publish(4, "concept_v02.md");
   save(5, "resolve", resolve, 1);

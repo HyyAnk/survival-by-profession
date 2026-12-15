@@ -1,5 +1,5 @@
 // Final MP4 stream & Rec.709 broadcast verification for H3 renders (adapted from print_film.py checks).
-//   node pipeline/h3/verify-render.mjs <file.mp4> [--frames N] [--fps 30] [--width 1920] [--height 1080] [--audio|--no-audio]
+//   node pipeline/h3/verify-render.mjs <file.mp4> [--frames N] [--fps 30] [--width 1920] [--height 1080] [--audio|--no-audio] [--qa]
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -135,7 +135,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   const argv = process.argv.slice(2);
   const file = argv.find((a) => !a.startsWith("-"));
   if (!file) {
-    console.error("Usage: node pipeline/h3/verify-render.mjs <file.mp4> [--frames N] [--fps 30] [--width 1920] [--height 1080] [--audio|--no-audio]");
+    console.error("Usage: node pipeline/h3/verify-render.mjs <file.mp4> [--frames N] [--fps 30] [--width 1920] [--height 1080] [--audio|--no-audio] [--qa]");
     process.exit(1);
   }
   const opt = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
@@ -148,8 +148,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
     frames: framesArg != null ? Number(framesArg) : null,
     expectAudio,
   });
+  if (argv.includes("--qa")) {
+    const { inspectOutput, currentScan } = await import("./film-output.mjs");
+    const media = path.resolve(file);
+    const report = await inspectOutput(media, { expectAudio: expectAudio !== false, mix: currentScan(media)?.mix });
+    if (report.status === "incomplete") process.exitCode = 1;
+  }
   console.log(
-    `[H3 VERIFY] OK: ${res.width}x${res.height} @ ${res.fps}fps, ${res.frames} frames (${res.duration.toFixed(3)}s), h264 yuv420p bt709 tv` +
+    `[H3 VERIFY] Streams OK: ${res.width}x${res.height} @ ${res.fps}fps, ${res.frames} frames (${res.duration.toFixed(3)}s), h264 yuv420p bt709 tv` +
       (res.hasAudio ? `, aac 48kHz 2ch (${res.audioDuration.toFixed(3)}s)` : ", silent")
   );
 }
