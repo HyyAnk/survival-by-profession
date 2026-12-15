@@ -236,7 +236,7 @@
       "sources": [
         "channel/h3/engine/renderer.js", "channel/h3/engine/actor-presence.js", "channel/h3/engine/assets.js",
         "channel/h3/engine/cabin-interior.js", "channel/h3/engine/colliders.js", "channel/h3/engine/interior-prints.js",
-        "channel/h3/engine/items.js", "channel/h3/engine/materials.js", "channel/h3/engine/prefabs-dressing.js",
+        "channel/h3/engine/items.js", "channel/h3/engine/item-finishes.js", "channel/h3/engine/item-hands.js", "channel/h3/engine/materials.js", "channel/h3/engine/prefabs-dressing.js",
         "channel/h3/engine/prefabs.js", "channel/h3/engine/screens3d.js", "channel/h3/engine/show-draw.js",
         "channel/h3/engine/show-overlay.js", "channel/h3/engine/tracker-frame.js", "channel/h3/engine/venue-actions.js",
         "channel/h3/engine/venue-environment.js", "channel/h3/engine/venue-item-fit.js",
@@ -306,7 +306,7 @@
         "channel/h3/engine/motion-props.js", "channel/h3/engine/motion-support.js", "channel/h3/engine/motion-terrain.js",
         "channel/h3/engine/motion-track.js", "channel/h3/engine/pace.js", "channel/h3/engine/parachute.js",
         "channel/h3/engine/prop-acting.js", "channel/h3/engine/prop-audit.js", "channel/h3/engine/prop-catalog.js",
-        "channel/h3/engine/prop-crate.js", "channel/h3/engine/prop-layers.js", "channel/h3/engine/prop-wrist.js",
+        "channel/h3/engine/prop-crate.js", "channel/h3/engine/prop-shield.js", "pipeline/h3/prop-pair.test.mjs", "pipeline/h3/prop-motion.test.mjs", "channel/h3/engine/prop-layers.js", "channel/h3/engine/prop-wrist.js",
         "channel/h3/engine/props-acting.js", "channel/h3/engine/props-pair.js", "channel/h3/engine/rail.js",
         "channel/h3/engine/reach-path.js", "channel/h3/engine/restraint-body.js", "channel/h3/engine/restraint-fit.js",
         "channel/h3/engine/restraint-state.js", "channel/h3/engine/support-plane.js", "channel/h3/engine/table-edge.js",

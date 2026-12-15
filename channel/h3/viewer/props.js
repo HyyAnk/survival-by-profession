@@ -26,6 +26,7 @@ const warnings = {
   head: "Có thể chạm đầu",
   body: "Có thể xuyên thân",
   arm: "Có thể chạm cẳng tay",
+  cuff: "Cẳng tay lệch khỏi quai khiên",
   leg: "Có thể chạm chân",
   hand: "Có thể chạm tay còn lại",
   pack: "Có thể xuyên ba lô",
@@ -108,6 +109,14 @@ async function load() {
   const config = Object.fromEntries(fields.map((key) => [key, el(key).value]));
   const changeHand = Object.hasOwn(HANDHELD, config.item);
   for (const key of ["variant", "right"]) el(key).parentElement.hidden = config.item !== "riot_shield";
+  el("stance").options[0].textContent = config.item === "riot_shield" ? "Đeo lưng" : "Cầm thường";
+  const rest = el("stance").querySelector('[value="rest"]');
+  if (config.item === "riot_shield" && !rest) {
+    el("stance").add(new Option("Nghỉ bên vai", "rest"), 1);
+  } else if (config.item !== "riot_shield" && rest) {
+    if (config.stance === "rest") el("stance").value = config.stance = "carry";
+    rest.remove();
+  }
   el("stance").parentElement.hidden = config.item === "crate";
   if (config.item === "crate") config.stance = "carry";
   el("handRow").hidden = !changeHand;

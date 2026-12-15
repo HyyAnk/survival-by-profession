@@ -51,7 +51,7 @@ function hullsOf(group) {
 function inspect(fig, entry, state, group, time, previous, result, layers, otherHand) {
   const points = [];
   const anchors = entry?.item.anchorNodes;
-  const sides = state.twoHand || result.pose.n.suppK > 0.5 ? ["R", "L"] : [state.hand];
+  const sides = entry?.spec.id === "riot_shield" ? (entry.active?.hand ? ["L"] : []) : state.twoHand || result.pose.n.suppK > 0.5 ? ["R", "L"] : [state.hand];
   for (const side of sides) {
     const joint = fig["hand" + side];
     const palm = joint.localToWorld(new THREE.Vector3(...FIST[side]));
@@ -71,6 +71,12 @@ function inspect(fig, entry, state, group, time, previous, result, layers, other
     time,
     previous,
   });
+  if (anchors?.arm_l && state.mode === "hand" && time >= state.t + state.blend) {
+    const pad = anchors.arm_l.getWorldPosition(new THREE.Vector3());
+    const arm = new THREE.Line3(fig.elbowL.getWorldPosition(new THREE.Vector3()), fig.handL.getWorldPosition(new THREE.Vector3()));
+    const gap = arm.closestPointToPoint(pad, true, new THREE.Vector3()).distanceTo(pad);
+    if (gap > 0.044 || gap < 0.02) flags.push("cuff");
+  }
   return { points, flags, center, time };
 }
 
@@ -114,7 +120,7 @@ export function makeReviewScene(config, shared, kit) {
       const entry = items?.entries[i];
       const group = entry?.wrapper || fig.pistolGroup || fig.longGun;
       const state = attach.findLast((s) => s.t <= time);
-      const otherHand = timeline.items[1 - i]?.attach[0].hand;
+      const otherHand = timeline.items[1 - i]?.attach.findLast((s) => s.t <= time)?.hand;
       const report = inspect(fig, entry, state, group, time, before ? null : previous[i], result, track.layers, otherHand);
       if (!before) previous[i] = { time, center: report.center };
       return report;

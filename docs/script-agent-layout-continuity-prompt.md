@@ -57,7 +57,8 @@ building_map:
 
 - Each `·` part = `who` + `from | at | to | by | behind | into | through | past | near | via | on | exit` + an id of THIS place's layout,
   written bare right after that word. `(…)` = a note (cover, crouched, back to the wall).
-- `<item> right hand` / `left hand` / `both hands` = what is held; it must be in that person's loadout on that day (§4). Add `(carry)`, `(ready)`, or `(stowed)` only when forcing a specific stance: by default, calm/patrol scenes carry weapons relaxed (`riot_shield` held horizontally at the hip, baton/axe low by the leg, rifle slung/one-hand), while work/dialogue/climbing/driving automatically stows them, and narration verbs (`draws`, `unslings`, `raises shield` ↔ `holsters`, `slings`, `sheathes`, `lowers shield`, `puts away`) transition smoothly.
+- A held riot shield always uses the left forearm and hand. In ordinary conversation the speaker or listener turns it beside the left shoulder, leaving the face and chest clear. Use `(ready)` to keep it in front during dialogue. A stowed shield stays on the back. Keep the right hand for any second item.
+- `<item> right hand` / `left hand` / `both hands` = what is held; it must be in that person's loadout on that day (§4). Add `(carry)`, `(ready)`, or `(stowed)` only when forcing a specific stance: by default, calm/patrol scenes carry weapons relaxed (baton/axe low by the leg, rifle slung/one-hand), while work/dialogue/climbing/driving automatically stows them, and narration verbs (`draws`, `unslings`, `raises shield` ↔ `holsters`, `slings`, `sheathes`, `lowers shield`, `puts away`) transition smoothly.
 - Plain words with "the" stay free prose (`by the air units`); LEFT / RIGHT / FAR / NEAR still work where a place has no layout.
 
 ### 3. `props` — the story's objects, each with a catalog id

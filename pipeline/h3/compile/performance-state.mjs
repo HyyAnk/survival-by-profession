@@ -1,4 +1,5 @@
 // Episode-local, chronological state. Skipped stages must prove the same input chain.
+import { rememberShields } from "./shield.mjs";
 import { createHash } from "node:crypto";
 import { performers } from "../bridge/beats.mjs";
 const hash = (data) => createHash("sha256").update(JSON.stringify(data)).digest("hex");
@@ -79,12 +80,13 @@ export function performanceMemory(episode) {
     const active =
       writes ||
       opening.expressions.length ||
+      opening.shields?.length ||
       opening.props.length ||
       scene.lines.some((l) => performers(l.direction).length);
     if (!detached) fingerprint = hash([fingerprint, scene, opening]);
     const source = fingerprint;
     function resume(old) {
-      if (detached || !active || missing) return;
+      if (detached || missing || (!active && !old?.compiled?.performance?.closing?.shields?.length)) return;
       const memo = old?.compiled?.performance;
       if (
         !old?.hand &&
@@ -94,14 +96,16 @@ export function performanceMemory(episode) {
         memo?.signature === hash([source, memo.closing])
       ) {
         current = memo.closing;
-      } else if (writes || opening.props.length || opening.expressions.length) {
+      } else if (writes || opening.props.length || opening.expressions.length || opening.shields?.length || memo?.closing?.shields?.length) {
         current = empty();
         missing = scene.n;
       }
     }
     function finish(records, spatial, items) {
-      if (!active && (!missing || detached)) return;
+      const shields = detached ? [] : rememberShields(opening.shields, items);
+      if (!active && !shields.length && (!missing || detached)) return;
       const closing = detached ? empty() : update(opening, records, spatial, scene.n);
+      if (shields.length) closing.shields = shields;
       // Respect later automatic releases and transfers on a carried object's real timeline.
       closing.props = closing.props.filter((state) => {
         const item = items?.find((x) => x.name === state.prop);

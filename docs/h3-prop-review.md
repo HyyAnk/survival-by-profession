@@ -45,11 +45,13 @@ Mở bằng **Mo H3 Viewer.bat**, chọn **Cầm nắm & đạo cụ** hoặc v�
 
 ## P6 · Khiên và tay phải
 
+Chọn **Nghỉ bên vai** để xem tư thế trò chuyện. Từ chính diện chỉ thấy cạnh khiên bên vai trái, mặt và ngực nhân vật để thoáng. Từ góc bên thấy cả mặt khiên. Khi đổi lượt nói, tay trái vẫn bám tay cầm và cẳng tay vẫn tì vào đệm.
+
 Trong Viewer, chọn **Khiên**, chọn **Loại khiên** và **Tay phải**, rồi chọn **Chuyển qua lại**. Hai lần đổi tư thế bắt đầu ở giây 1,50 và 4,30. Bật **Điểm chạm** và **Cận tay** để xem đồng thời cả hai bàn tay. Trên điện thoại, trang mở ở góc ¾, có thể đổi sang ba góc hoặc so sánh.
 
-Trước khi sửa, khiên trong đi cùng bộ đàm ở tư thế cầm thường có 1.704/1.740 khung bị cảnh báo chạm thân. Điểm neo vẫn khớp bàn tay. Phần hiệu chỉnh vai và cổ tay trước đây bị mất khi tay kia bận. Nay mỗi tay nhận hiệu chỉnh trước khi trộn lớp, khiên dẫn chuyển động thân và nét mặt. Đạo cụ đã có sẵn trên tay nhận tư thế ngay khung đầu, kể cả khi có lệnh nâng hoặc hạ ở đoạn sau. Viewer và trình biên dịch dùng chung hai đoạn chuyển của khiên.
+Khiên luôn ở tay trái khi sẵn sàng. Kiểm tra nắm tay ở tay cầm, cẳng tay sát đệm và mép dưới cách đầu gối. Khi đi và chạy, nhìn từ phía trước để so độ cao cổ tay với khuỷu tay ngay dưới vai trái. Nhìn từ bên cạnh để kiểm tra khiên vẫn dựng dọc lúc thân chúi về trước. Khi đeo lưng, tay trái được tự do. Lúc chuyển trạng thái, xem khiên đi vòng ngoài vai trái và quai khép quanh tay áo. Thử tua ngược qua cả hai mốc. Xem [quy tắc gắn khiên](h3-stance-carry.md).
 
-- Cảnh biên dịch gồm 2 loại khiên × 9 lựa chọn tay phải × 3 trang phục × 4 động tác nền × 3 chế độ × 145 mốc ở 24 hình/giây. Tay phải để trống hoặc cầm thường một trong tám món gồm đèn pin, bộ đàm, điện thoại, chai nước, chìa khóa, túi, can và cờ lê. Không còn cảnh báo trong bộ này. Tâm tay cách điểm neo dưới 0,000001 m trên rig.
+- Cảnh biên dịch gồm 2 loại khiên × 9 lựa chọn tay phải × 3 trang phục × 4 động tác nền × 3 chế độ × 145 mốc ở 24 hình/giây. Tay phải để trống hoặc cầm thường một trong tám món gồm đèn pin, bộ đàm, điện thoại, chai nước, chìa khóa, túi, can và cờ lê. Không còn cảnh báo trong bộ này. Khi đã nắm, tâm tay cách điểm neo dưới 0,000001 m trên rig. Kiểm tra riêng khoảng cách từ trục cẳng tay tới đệm.
 - Bài bổ sung dùng khiên và bộ đàm với trang phục người sống sót, 2 loại khiên × 6 sắc thái × 4 động tác nền × 361 mốc ở 60 hình/giây. Từng tổ hợp khác cần kiểm tra riêng khi dựng cảnh.
 - Đã thử đổi hai mẫu, chọn bằng bàn phím, phát, tua, tải chậm, lỗi mô hình thứ hai, thử lại và loại phản hồi cũ trên Chrome. Kiểm tra bố cục ở 320, 375, 390, 600, 768, 1024 và 1390 px.
 

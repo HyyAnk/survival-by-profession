@@ -5,7 +5,7 @@ function reviewItem(item, hand, stance, variant, paired) {
   const attach = [],
     segs = [];
   function key(t, state) {
-    if (t && item === "riot_shield") {
+    if (item === "riot_shield") {
       const change = shieldTransition(t, state, "actor");
       attach.push(change.attach);
       segs.push(...change.segs);
@@ -29,7 +29,7 @@ function reviewItem(item, hand, stance, variant, paired) {
     });
   }
   key(0, stance === "cycle" ? "carry" : stance);
-  if (stance === "cycle" && spec.carryClip !== spec.readyClip) {
+  if (stance === "cycle" && (item === "riot_shield" || spec.carryClip !== spec.readyClip)) {
     key(1.5, "ready");
     key(4.3, "carry");
   }
@@ -48,7 +48,7 @@ export function reviewTimeline({ item, hand, stance, variant, right }) {
   return {
     items: parts.map((p) => p.item),
     layers: (raw) =>
-      parts.map((p) => ({
+      parts.filter((p) => p.segs.length).map((p) => ({
         mask: raw ? p.rawMask : p.mask,
         segs: p.segs.map((s) => ({ ...s, clipMask: !raw && !paired })),
       })),

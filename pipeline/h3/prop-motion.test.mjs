@@ -204,3 +204,85 @@ test("P4 • six performances are bounded, deterministic and preserve foot place
   assert.notDeepEqual(evalTrack(make("relaxed", 4), 1.2).pose.q.headRot, baseline.pose.q.headRot);
   assert.throws(() => make("missing"), /Unknown prop mood/);
 });
+
+import { leftShield, rememberShields } from "./compile/shield.mjs";
+import { performanceMemory } from "./compile/performance-state.mjs";
+
+test("shield takes the left arm and keeps the other item's identity and variant", () => {
+  const source = {
+    R: "riot_shield", L: "radio", props: { R: "clear_panel", L: "set" },
+    variants: { R: "clear", L: "walkie" }, stances: { R: "ready", L: "carry" },
+  };
+  const normalized = leftShield(source);
+  assert.deepEqual(normalized, {
+    L: "riot_shield", R: "radio", props: { L: "clear_panel", R: "set" },
+    variants: { L: "clear", R: "walkie" }, stances: { L: "ready", R: "carry" },
+  });
+  assert.equal(source.R, "riot_shield");
+  const { items, motion } = sceneFor(source);
+  assert.equal(items.find(i => i.name === "clear_panel").attach[0].hand, "L");
+  assert.equal(items.find(i => i.name === "set").attach[0].hand, "R");
+  assert.equal(motion.layers.find(l => l.mask === "armL").segs[0].clip, "shield_guard");
+  const legacy = sceneFor({ R: "riot_shield" }, {}, [{ t0: 3, t1: 4 }]);
+  assert.deepEqual(legacy.items[0].attach.map(a => a.hand ?? a.mount), ["back", "L", "back"]);
+  assert.equal(legacy.motion.layers[0].segs.at(-1).clip, null);
+});
+
+test("shield uses the back during a two-hand task, then restores the left arm", () => {
+  const { items } = sceneFor({ L: "riot_shield", stances: { L: "ready" } },
+    { upper: [{ t0: 2, clip: "carry_box" }, { t0: 4, clip: null }] });
+  const [start, busy, resume] = items[0].attach;
+  assert.equal(start.hand, "L");
+  assert.equal(busy.mount, "back");
+  assert.ok(busy.t + busy.blend < 2);
+  assert.ok(resume.t > 4 && resume.hand === "L");
+});
+
+test("ordinary exchanges turn a held shield aside once for either participant", () => {
+  const talk = { actor: "guest", to: "you", t0: 2, t1: 3 };
+  const reply = { actor: "you", to: "guest", t0: 3.1, t1: 4 };
+  function exchange({ speech = [talk, reply], opening = "ready", force, fights = [], L = [] } = {}) {
+    const hands = { L: "riot_shield", stances: { L: force } };
+    const { items } = compileSceneProps({
+      people: [{ id: "you", hands }, { id: "guest", hands: {} }], speech, fights, L, D: 10,
+      tr: new Map([["you", { segs: [] }]]), props: [], subjectOf: (_, people) => people[0],
+      shieldOpening: [{ actor: "you", prop: "you_riot_shield", stance: opening }],
+    });
+    return items;
+  }
+  const poses = options => exchange(options)[0].attach.map(s => s.stance ?? s.mount);
+  assert.deepEqual(poses(), ["ready", "rest"]);
+  assert.deepEqual(poses({ speech: [reply] }), ["ready", "rest"]);
+  assert.deepEqual(poses({ opening: "stowed" }), ["back"]);
+  assert.deepEqual(poses({ force: "ready" }), ["ready"]);
+  assert.deepEqual(poses({ speech: [{ ...talk, manner: "shouts" }] }), ["ready"]);
+  assert.deepEqual(poses({ speech: [{ ...talk, to: "other" }] }), ["ready"]);
+  assert.deepEqual(poses({ fights: [{ t0: 2, t1: 4 }] }), ["ready"]);
+  assert.deepEqual(poses({ fights: [{ t0: 6, t1: 7 }] }), ["ready", "rest", "ready", "rest"]);
+  assert.deepEqual(poses({ L: [{ a: 5, b: 6, text: "raises the shield" }] }), ["ready", "rest", "ready"]);
+  assert.deepEqual(poses({ L: [{ a: 5, b: 6, text: "slings the shield" }] }), ["ready", "rest", "back"]);
+  const [closing] = rememberShields([], exchange());
+  assert.equal(closing.stance, "rest");
+  assert.deepEqual(poses({ opening: closing.stance, speech: [] }), ["rest"]);
+});
+
+test("shield pose survives cuts, replay and flashbacks, then resets with the day", () => {
+  const memory = () => performanceMemory({ episode_id: "H3-E999" });
+  const scene = (n, day = 0, bar = {}) => ({ n, day, bar, lines: [] });
+  const compile = (state, text) => {
+    const { items } = compileSceneProps({
+      shieldOpening: state.opening.shields, people: [{ id: "you", hands: { R: "riot_shield" } }],
+      props: [], tr: new Map([["you", { segs: [] }]]), D: 6, subjectOf: (_, people) => people[0],
+      L: text ? [{ a: 1, b: 3, text }] : [],
+    });
+    return { performance: state.finish([], [], items), keys: items[0].attach.map(a => a.hand ?? a.mount) };
+  };
+  const first = compile(memory().begin(scene(1)), "raises the shield");
+  assert.deepEqual(first.keys, ["back", "L"]);
+  const resumed = memory();
+  resumed.begin(scene(1)).resume({ compiled: first });
+  assert.deepEqual(compile(resumed.begin(scene(2, 0, { memory: true }))).keys, ["back"]);
+  assert.deepEqual(compile(resumed.begin(scene(3)), "lowers the shield").keys, ["L", "back"]);
+  assert.deepEqual(compile(resumed.begin(scene(4)), "unslings the shield").keys, ["back", "L"]);
+  assert.deepEqual(compile(resumed.begin(scene(5, 1))).keys, ["back"]);
+});

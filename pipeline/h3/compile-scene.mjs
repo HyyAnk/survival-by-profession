@@ -52,6 +52,7 @@ import { venues } from "./venue/registry.mjs";
 import { resolveCityAnchor } from "./compile/city-anchor.mjs";
 import { resolveAtlasSite, classifyPlace } from "./compile/templates.mjs";
 import { compileShowForScene } from "./compile/show.mjs";
+import { leftShield } from "./compile/shield.mjs";
 import { compileSceneProps } from "./compile/props.mjs";
 import { compileLoot } from "./compile/loot.mjs";
 import { compileSurvival } from "./compile/survival.mjs";
@@ -1742,6 +1743,8 @@ async function compileStage(scene, memory, selection) {
 
   // --- props lifecycle (createSceneItems() in items.js) ---
   const propOut = compileSceneProps({
+    shieldOpening: memory.opening.shields,
+    speech,
     props, people, L, set, tr, busy, subjectOf, findMark, D, reservations: spatial?.reservations,
     shows: compiledShows,
     hour,
@@ -2104,11 +2107,12 @@ console.log(`[S3] ${ep.episode_id}: ${chosen.length} scene(s) → ${OUT}`);
 const results = [];
 {
   const memory = performanceMemory(ep);
+  const hasShieldLoadout = JSON.stringify(ep.h3?.loadout ?? []).includes("riot_shield");
   for (const s of storyScenes) {
     if (!s.lines.length && !s.cards.length) continue;
     const selection = chosen.includes(s) ? "compile" : (args["stages-only"] || (wantParts && !wantParts.has(s.part))) ? "replay" : "keep";
     const state = memory.begin(s);
-    if (selection === "replay" && !state.active) continue;
+    if (selection === "replay" && !state.active && !props.some(p => p.id === "riot_shield") && !hasShieldLoadout) continue;
     const r = await compileStage(s, state, selection);
     if (r) results.push(r);
   }
@@ -2133,7 +2137,7 @@ function withHands(list, day, stageHands) {
       }
       if (h.holster && (h.R === h.holster || h.L === h.holster)) delete h.holster;
     }
-    p.hands = h;
+    p.hands = leftShield(h);
   }
   return list;
 }

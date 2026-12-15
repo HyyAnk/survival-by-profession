@@ -471,6 +471,8 @@ NaN pelvis of the shot prisoner and NaN arms of every officer whose IK held him 
 
 ## Motion core (2026-12-09, opt-in — actors without a `motion` block run the old `eval*` actions, pixel-identical)
 
+**Shield contact.** The [shield timeline](h3-stance-carry.md) normalises legacy right-hand loadouts before hand planning. Resolved speech participants let the compiler turn a held shield beside the left shoulder during ordinary dialogue. The same-day performance snapshot stores the closing pose (`ready`, `rest` or `stowed`) by actor and prop. The renderer fits the left fist and forearm to the two model anchors after the body pose. The back mount releases the arm layer.
+
 One clip format, one sampler, one crossfade, body layers and analytic correctors replace "one hand-written `eval*` function per
 scene + one hand-coded blend per action pair". Everything is a pure function of `(track, t)`: a track is compiled once from the
 scene JSON (tables at 120 Hz) and never changes, so HyperFrames can seek any frame in any order. No simulation, no `Math.random`.

@@ -25,7 +25,7 @@ export function propPerformance(seg, mood) {
     )
   )
     return null;
-  const fallback = /carry|^hold_/.test(name) && name !== "shield_carry_to_guard" ? "relaxed" : "alert";
+  const fallback = /carry|^hold_|^shield_rest$/.test(name) && name !== "shield_carry_to_guard" ? "relaxed" : "alert";
   const key = mood ?? fallback;
   if (!Object.hasOwn(styles, key)) throw new RangeError("Unknown prop mood " + key);
   const heavy = /carry_box|longgun|pole_|_bag_|fuel_can|shield_|melee_/.test(name);
@@ -41,7 +41,7 @@ export function propPerformance(seg, mood) {
 const turn = (q, x, y, z) => q.multiply(new Quaternion().setFromEuler(new Euler(x, y, z)));
 
 // Correct the fresh sample before masking and fading it into the arm layer.
-// Both one-shots must meet the corrected carry pose at their carry endpoint.
+// Shield contact is fitted after posing, using the live chest and backpack.
 export function stagePropArm(pose, acting, u, base) {
   const name = acting?.name;
   if (!name) return pose;
@@ -61,17 +61,6 @@ export function stagePropArm(pose, acting, u, base) {
   if (name === "melee_ready" && seated) {
     pose.q.shR.premultiply(new Quaternion().setFromEuler(new Euler(-0.23 * seated, 0, 0)));
   }
-  let w;
-  if (name === "shield_carry_horiz") w = 1;
-  else if (name === "shield_guard") w = 0;
-  else if (name === "shield_carry_to_guard") w = 1 - MathUtils.smoothstep(u, 0, 1);
-  else if (name === "shield_guard_to_carry") w = MathUtils.smoothstep(u, 0, 1);
-  else return pose;
-  turn(pose.q.shL, -0.13 * w, 0, 0.36 * w);
-  turn(pose.q.wristL, 0, 0.56 * w, 0.57 * w);
-  // Keep the lower edge clear of the advancing knee and the seated thigh.
-  const arc = 4 * w * (1 - w);
-  pose.q.shL.premultiply(new Quaternion().setFromEuler(new Euler(-0.22 - 0.21 * seated - 0.2 * arc, 0, 0.13 + 0.05 * arc)));
   return pose;
 }
 

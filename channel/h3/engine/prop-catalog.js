@@ -11,18 +11,35 @@ export const HANDHELD = {
   wrench: ["Cờ lê", [-0.12, -0.23, 0.22, 0.19], [-0.4, -1.18, 0.16, 0.3]],
 };
 
-// Narrated changes and the Viewer share the same clock and the same anchor.
-export function shieldTransition(t0, stance, actor) {
-  const spec = itemStanceSpec("riot_shield");
-  const carry = stance === "carry";
-  const at = (offset) => Math.round((t0 + offset) * 1000) / 1000;
-  return {
-    attach: { t: at(0.13), mode: "hand", actor, hand: "L", stance, grip: spec.gripCarry, twoHand: false, blend: 0.25 },
-    segs: [
-      { t0: at(0), clip: carry ? spec.toCarryClip : spec.toReadyClip, fade: 0.12 },
-      { t0: at(0.45), clip: carry ? spec.carryClip : spec.readyClip, fade: 0.18 },
-    ],
-  };
+// The legacy "carry" key was a low hand hold. Read it as the back mount.
+// Explicit placements on a surface or in the world remain untouched.
+export function shieldAttachment(state) {
+  const stow = state.mode === "stow" || state.mode === "holster";
+  if (!stow && state.mode !== "hand" && (state.mode || !state.actor)) return state;
+  if (stow || state.stance === "carry" || state.stance === "stowed") {
+    const { hand, grip, stance, twoHand, ...rest } = state;
+    return { ...rest, mode: "stow", mount: "back" };
+  }
+  const stance = state.stance === "rest" ? "rest" : "ready";
+  return { ...state, mode: "hand", hand: "L", grip: "grip_l", stance, twoHand: false };
+}
+
+// Hand and mount change together in Film and the review viewer.
+export const SHIELD_SECONDS = 1.15;
+export const SHIELD_TURN_SECONDS = 0.7;
+export function shieldTransition(t0, stance, actor, duration = SHIELD_SECONDS, previous) {
+  const held = stance === "ready" || stance === "engage" || stance === "rest";
+  const turn = held && (previous === "ready" || previous === "rest");
+  const t = Math.round(t0 * 1000) / 1000;
+  const blend = t === 0 ? 0 : turn ? Math.min(duration, SHIELD_TURN_SECONDS) : duration;
+  const attach = held
+    ? shieldAttachment({ t, mode: "hand", actor, stance, blend })
+    : { t, mode: "stow", actor, mount: "back", blend };
+  const segs = [];
+  if (blend && !turn) segs.push({ t0: t, clip: held ? "shield_carry_to_guard" : "shield_guard_to_carry", fade: 0.14 });
+  const clip = stance === "rest" ? "shield_rest" : "shield_guard";
+  if (held || blend) segs.push({ t0: turn ? t : t + blend, clip: held ? clip : null, fade: turn ? blend : blend ? 0.15 : 0 });
+  return { attach, segs };
 }
 
 /** Stance clip & grip descriptor for weapon/tool items in H3 (carry / ready / draw-stow). */
@@ -45,11 +62,10 @@ export function itemStanceSpec(itemId, variant = null, otherBusy = false, hand =
   if (itemId === "riot_shield") {
     return {
       mask: "armL",
-      carryClip: "shield_carry_horiz",
+      carryClip: "shield_guard",
       readyClip: "shield_guard",
       toReadyClip: "shield_carry_to_guard",
       toCarryClip: "shield_guard_to_carry",
-      gripCarry: "grip_l",
       twoHandCarry: false,
       twoHandReady: false,
     };

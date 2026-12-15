@@ -11,7 +11,11 @@ import * as THREE from "../vendor/three.module.js";
 import { buildItem } from "../../atlas/kit/item-three.js";
 import { builtModels } from "./city.js";
 import { createScreenSurface } from "./screens3d.js";
+import { fitShieldCuff, shieldLoops } from "./item-finishes.js";
+import { shieldAttachment } from "./prop-catalog.js";
+import { fitHeldShield, placeShield, shieldDepth } from "./prop-shield.js";
 import { fitCrateHands } from "./prop-crate.js";
+import { FIST } from "./item-hands.js";
 import { solveArmIK } from "./rig.js";
 
 const HERO_LAYER = 7;
@@ -66,6 +70,7 @@ export function makeItem(kit, id, { params = {}, pose = {}, lod = 0, toonGrad = 
   }
   return {
     group: it.g,
+    ...(id === "riot_shield" && lod < 2 ? { fitCuff: fitShieldCuff(it.g, anchors.arm_l.pos) } : {}),
     setJoint: it.setJoint,
     part: it.part,
     innerNode,
@@ -79,7 +84,7 @@ export function makeItem(kit, id, { params = {}, pose = {}, lod = 0, toonGrad = 
   };
 }
 
-export const FIST = { R: [0.012, -0.071, 0], L: [-0.012, -0.071, 0] };
+export { FIST };
 
 const _awPos = new THREE.Vector3();
 const _awQuat = new THREE.Quaternion();
@@ -166,6 +171,7 @@ export function isAutoTwoHandItem(item, aim = false) {
  *                           joints: optional { [jointName]: value | [[t, val, ease?], ...] } animated at time t }
  */
 export function holdItem(fig, item, opts = {}) {
+  if (item.meta?.id === "riot_shield") opts = { ...opts, hand: "L", grip: "grip_l", twoHand: false };
   const { hand = "R", grip = null, roll = 0, shape = "grip", hang = null, aim = false, aimPitch = 12 } = opts;
   const doHang = hang == null ? (item.meta?.hang === true || /bag|bucket|lantern|jerrycan|case/i.test(item.meta?.id || "")) : hang;
   const handNode = hand === "L" ? fig.handL : fig.handR;
@@ -209,6 +215,7 @@ export function holdItem(fig, item, opts = {}) {
       else fig.setHands({ [hand]: shape });
     } catch { /* shape not in this rig */ }
   }
+  if (item.meta?.id === "riot_shield") fitHeldShield(fig, holder);
   return holder;
 }
 
@@ -247,6 +254,8 @@ function solveHang(holder) {
 /** Re-solve the hanging items of a figure after its pose changed (call once per frame, after applyPoseState). */
 export function updateHeld(fig, t = null) {
   for (const h of fig.heldItems || []) {
+    const { item } = h.userData;
+    if (h.visible && item.meta?.id === "riot_shield") fitHeldShield(fig, h);
     if (t != null && h.userData.opts?.joints && h.userData.item) evalItemJoints(h.userData.item, h.userData.opts.joints, t);
     if (h.userData.hang) solveHang(h);
   }
@@ -436,6 +445,7 @@ function normalizeAttachStates(spec) {
         actor: spec.actor,
         hand: spec.hand,
         grip: spec.grip,
+        stance: spec.stance,
         mount: spec.mount,
         parent: spec.parent,
         pos: spec.pos,
@@ -453,7 +463,10 @@ function normalizeAttachStates(spec) {
         supportShape: spec.supportShape,
         supportRoll: spec.supportRoll,
       }];
-  return raw.map((s, idx) => ({ ...s, t: Number(s.t ?? 0), _i: idx }))
+  return raw.map((s, idx) => {
+    const state = spec.id === "riot_shield" ? shieldAttachment(s) : s;
+    return { ...state, t: Number(s.t ?? 0), _i: idx };
+  })
     .sort((a, b) => a.t - b.t || a._i - b._i);
 }
 
@@ -521,7 +534,7 @@ export function resolveBodyMount(fig, item, mount = "holster", { forceBack = fal
     return {
       mount: m,
       bone: "upperChest",
-      pos: [upright ? 0 : -0.02, 0.08, -(0.125 + clothBack + packPush)],
+      pos: [upright ? 0 : -0.02, id === "riot_shield" ? -0.055 : 0.08, -(id === "riot_shield" ? shieldDepth(mm) : 0.125 + clothBack + packPush)],
       dir: upright ? [0, 1, 0] : [-0.45, 0.89, 0],
       up: [0, 0, -1],
       quat: qTilt.multiply(qUp),
@@ -733,6 +746,9 @@ export function createSceneItems({ sceneSpec, figures, prefabsById, heroActorId 
       states: normalizeAttachStates(spec),
       active: null,
     };
+    if (spec.id === "riot_shield") {
+      entry.loops = shieldLoops(item.group, item.anchor("mount_back").pos);
+    }
     entries.push(entry);
     if (entry.name) byName.set(entry.name, entry);
     // Take over native rig gear if scene.items explicitly manages pistol or riot_shield for an actor
@@ -750,6 +766,22 @@ export function createSceneItems({ sceneSpec, figures, prefabsById, heroActorId 
           if (fig.shieldGroup) fig.shieldGroup.visible = false;
         }
       }
+    }
+  }
+
+  // An archived scene can pair a right-hand shield with a left-hand prop.
+  // Resolve that pair once, before the hand scheduler reads these states.
+  const switched = new Set();
+  for (const {spec} of entries) {
+    if (spec.id !== "riot_shield") continue;
+    for (const s of spec.attach ?? [spec]) if (s.actor && s.hand === "R") switched.add(s.actor);
+  }
+  for (const {spec, states} of entries) {
+    if (spec.id === "riot_shield") continue;
+    for (const s of states) {
+      if (s.mode !== "hand" || s.hand !== "L" || !switched.has(s.actor)) continue;
+      s.hand = "R";
+      if (s.grip === "grip_l") s.grip = "grip_r";
     }
   }
 
@@ -788,6 +820,10 @@ export function createSceneItems({ sceneSpec, figures, prefabsById, heroActorId 
       }
 
       wrapper.visible = true;
+      if (spec.id === "riot_shield" && placeShield(entry, figures.get(cur.actor), cur, prev, t)) {
+        if (heroActorId) setHeroLayerFlag(wrapper, cur.actor === heroActorId);
+        continue;
+      }
       let blendK = 1;
       if (prev && cur.blend > 0 && t < cur.t + cur.blend) {
         const prevPose = resolveStateWorldPose(entry, prev, figures, prefabsById);

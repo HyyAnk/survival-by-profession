@@ -6,6 +6,7 @@
 //   - Transitions: back_draw / back_stow (armR), belt_draw / belt_stow (armR), belt_draw_l / belt_stow_l (armL)
 // All arm positions are solved in chest space (+x left, +y up, +z forward; shoulders ±0.15, 0.22, 0; head 0, 0.5, 0 r=0.215).
 import * as THREE from "../../vendor/three.module.js";
+import { SHIELD_SECONDS } from "../prop-catalog.js";
 import { solveArm, dimsForRig } from "../motion-ik.js";
 import { HUMAN_STAND as STAND } from "./human.js";
 import { LEG } from "./combat.js";
@@ -34,52 +35,44 @@ const POLE_R = [-0.65, -0.8, -0.35];
 // ===================================================================================================================
 // 1. Riot Shield (armL layer so walk/idle/right-hand baton/pistol work simultaneously)
 // ===================================================================================================================
-const SHIELD_CARRY_L = { ...armTo("L", [0.24, -0.24, 0.10], [0.85, -0.45, -0.4]), wristL: [0.05, 0, 0.12] };
-const SHIELD_GUARD_L = { ...armTo("L", [0.18, 0.14, 0.28], [0.55, -0.8, -0.35]), wristL: [0.8, 0.6, 0.0] };
+const SHIELD_GUARD_L = { ...armTo("L", [0.17, 0.13, 0.26], POLE_L), wristL: [0, 0, 0.16] };
+const SHIELD_REST_L = { ...armTo("L", [0.23, -0.29, 0.06], POLE_L), wristL: [0, 0, 0.1] };
 
+// Kept for saved takes. New stowed shields release the arm layer entirely.
 const shieldCarryHoriz = {
-  name: "shield_carry_horiz", label: "Khiên: kẹp ngang hông (di chuyển bình thường)", kind: "pose", dur: 3.4, mask: "armL",
-  hands: { L: "grip" },
-  base: { ...STAND, ...SHIELD_CARRY_L },
-  keys: [
-    { u: 0, pose: { ...SHIELD_CARRY_L } },
-    { u: 0.5, pose: { ...armTo("L", [0.245, -0.232, 0.11], [0.85, -0.45, -0.4]), wristL: [0.05, 0, 0.12] } },
-  ],
+  name: "shield_carry_horiz", label: "Khiên: đeo lưng (cảnh cũ)", kind: "pose", dur: 3.4, mask: "armL",
+  hands: { L: "open" }, base: { ...STAND, ...SHIELD_REST_L }, keys: [{ u: 0, pose: SHIELD_REST_L }],
 };
-
 const shieldGuard = {
-  name: "shield_guard", label: "Khiên: dựng đứng che thân (sẵn sàng)", kind: "pose", dur: 3.2, mask: "armL",
-  hands: { L: "grip" },
-  base: { ...STAND, ...SHIELD_GUARD_L },
-  keys: [
-    { u: 0, pose: { ...SHIELD_GUARD_L } },
-    { u: 0.5, pose: { ...armTo("L", [0.18, 0.15, 0.285], [0.55, -0.8, -0.35]), wristL: [0.8, 0.6, 0.0] } },
-  ],
+  name: "shield_guard", label: "Khiên: dựng sát vai trái", kind: "pose", dur: 3.2, mask: "armL",
+  hands: { L: "grip" }, base: { ...STAND, ...SHIELD_GUARD_L }, keys: [{ u: 0, pose: SHIELD_GUARD_L }],
+};
+const sideArm = armTo("L", [0.26, -0.07, 0.24], [0.3, -1, -0.1]);
+const shieldRest = {
+  name: "shield_rest", label: "Khiên: nghỉ bên vai trái", kind: "pose", dur: 3.2, mask: "armL",
+  hands: { L: "grip" }, base: { ...STAND, ...sideArm }, keys: [{ u: 0, pose: sideArm }],
 };
 
-const shieldCarryToGuard = {
-  name: "shield_carry_to_guard", label: "Khiên: nâng từ ngang lên thủ", kind: "oneshot", dur: 0.45, mask: "armL",
-  then: "shield_guard", hands: { L: "grip" },
-  events: [{ u: 0.5, name: "shield_raise" }],
-  base: { ...STAND, ...SHIELD_CARRY_L },
-  keys: [
-    { u: 0, pose: { ...SHIELD_CARRY_L } },
-    { u: 0.45, ease: "inOut", pose: { ...armTo("L", [0.22, -0.02, 0.24], [0.7, -0.6, -0.35]), wristL: [0.42, 0.3, 0.06] } },
-    { u: 1, ease: "out", pose: { ...SHIELD_GUARD_L } },
-  ],
-};
-
-const shieldGuardToCarry = {
-  name: "shield_guard_to_carry", label: "Khiên: hạ từ thủ xuống kẹp ngang", kind: "oneshot", dur: 0.45, mask: "armL",
-  then: "shield_carry_horiz", hands: { L: "grip" },
-  events: [{ u: 0.5, name: "shield_lower" }],
-  base: { ...STAND, ...SHIELD_GUARD_L },
-  keys: [
-    { u: 0, pose: { ...SHIELD_GUARD_L } },
-    { u: 0.5, ease: "inOut", pose: { ...armTo("L", [0.22, -0.02, 0.24], [0.7, -0.6, -0.35]), wristL: [0.42, 0.3, 0.06] } },
-    { u: 1, ease: "out", pose: { ...SHIELD_CARRY_L } },
-  ],
-};
+// The item pass fits these arm guides to the moving grip and actual backpack.
+function shieldChange(draw) {
+  const start = draw ? SHIELD_REST_L : SHIELD_GUARD_L;
+  return {
+    name: draw ? "shield_carry_to_guard" : "shield_guard_to_carry",
+    label: draw ? "Khiên: lấy từ lưng" : "Khiên: đưa ra sau lưng",
+    kind: "oneshot", dur: SHIELD_SECONDS, mask: "armL",
+    ...(draw ? { then: "shield_guard" } : {}),
+    hands: draw ? [[0, { L: "open" }], [0.2, { L: "grip" }]] : [[0, { L: "grip" }], [0.8, { L: "open" }]],
+    events: [{ u: 0.5, name: draw ? "shield_raise" : "shield_lower" }],
+    base: { ...STAND, ...start },
+    keys: [
+      { u: 0, pose: start },
+      { u: 0.5, ease: "inOut", pose: { ...armTo("L", [0.42, 0.2, 0], POLE_L), wristL: [0, 0, 0.16] } },
+      { u: 1, ease: "out", pose: draw ? SHIELD_GUARD_L : SHIELD_REST_L },
+    ],
+  };
+}
+const shieldCarryToGuard = shieldChange(true);
+const shieldGuardToCarry = shieldChange(false);
 
 const SHIELD_BRACE_POSE = {
   ...STAND,
@@ -321,7 +314,7 @@ const beltStowL = {
 };
 
 export const CARRY_CLIPS = [
-  shieldCarryHoriz, shieldGuard, shieldCarryToGuard, shieldGuardToCarry, shieldBrace, shieldBash,
+  shieldCarryHoriz, shieldGuard, shieldRest, shieldCarryToGuard, shieldGuardToCarry, shieldBrace, shieldBash,
   pistolCarryLow, pistolHolster, longgunCarryOnehand, longgunSlingChest,
   meleeCarryLow, meleeCarryShoulder, knifeCarryLow, poleCarryHoriz, meleeReady1h,
   backDraw, backStow, beltDraw, beltStow, beltDrawL, beltStowL,

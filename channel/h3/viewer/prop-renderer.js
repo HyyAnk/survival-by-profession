@@ -96,7 +96,7 @@ export function reviewRenderer(canvas) {
       const x = Math.round((i * width) / list.length),
         w = Math.round(((i + 1) * width) / list.length) - x;
       const target = close
-        ? info.points[0].palm.clone()
+        ? (info.points[0]?.palm ?? info.center).clone()
         : new THREE.Vector3(shield ? 0.1 : 0, seated ? 0.82 : 1, seated ? -0.15 : 0.13);
       const other = close && shield && info.points[1]?.palm;
       const span = other ? target.distanceTo(other) + 0.32 : 0.84;

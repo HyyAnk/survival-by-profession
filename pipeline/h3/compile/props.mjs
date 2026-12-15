@@ -6,7 +6,8 @@ import path from "node:path";
 import { ROOT } from "../../lib/common.mjs";
 import { words, defaultStowMount } from "./layout.mjs";
 import { collectHardStowWindows, propWindows } from "./prop-windows.mjs";
-import { itemStanceSpec, shieldTransition } from "../../../channel/h3/engine/prop-catalog.js";
+import { leftShield, planShield } from "./shield.mjs";
+import { itemStanceSpec, shieldAttachment } from "../../../channel/h3/engine/prop-catalog.js";
 
 export { itemStanceSpec };
 
@@ -24,7 +25,7 @@ function hasBuiltModel(id) {
 
 // Weapons handled natively by rig3 `createGear` / `fight.mjs` (`c.pistol`, `c.melee`).
 // Note: `riot_shield` is now managed through `scene.items[]` (`createSceneItems` hides native `fig.shieldGroup`)
-// Both hand poses share one anchor to avoid sliding across the forearm during the blend.
+// The hand and back mounts use separate anchors.
 function isNativeRigWeapon(p, itemId, variant = null) {
   if (itemId === "pistol") return true;
   if (p?.fightMelee && itemId === p.fightMelee.item) return true;
@@ -153,7 +154,8 @@ function findNamedPerson(text, people, excludeId = null) {
 /**
  * Compile `scene.items[]` for `createSceneItems()` and report which `(actor, hand, id)` entries are owned by timeline items.
  */
-export function compileSceneProps({ props, people, L, reservations = new Map(), set, tr, busy, subjectOf, findMark, D, shows = [], hour = 12, isBlackout = false, fights = [], vehCompiled = null }) {
+export function compileSceneProps({ shieldOpening, speech = [], props, people, L, reservations = new Map(), set, tr, busy, subjectOf, findMark, D, shows = [], hour = 12, isBlackout = false, fights = [], vehCompiled = null }) {
+  people = people.map(p => p.hands?.R === "riot_shield" ? { ...p, hands: leftShield(p.hands) } : p);
   const registry = [];
   const handledCastKeys = new Set(); // `${actorId}|${hand}|${itemId}`
   const markPropKey = (actorId, hand, itemId) => handledCastKeys.add(`${actorId}|${hand}|${itemId}`);
@@ -309,6 +311,15 @@ export function compileSceneProps({ props, people, L, reservations = new Map(), 
     const actor = subj && !subj.zombie ? subj : people.find((p) => p.id === "you");
     if (!actor) continue;
 
+    if (targetProp.id === "riot_shield" && (RE_STOW.test(txt) || RE_DRAW.test(txt))) {
+      const shield = registry.find(r => r.id === "riot_shield" && r.initActor === actor.id && !r.directed);
+      if (shield) {
+        const stance = RE_STOW.test(txt) ? "stowed" : "ready";
+        (shield.shieldCues ??= []).push({ t: l.a + 0.15, stance });
+        continue;
+      }
+    }
+
     // A) Light toggle (flashlight / lantern / weapon light)
     if ((targetProp.id === "flashlight" || targetProp.id === "camp_cook" || targetProp.id === "carbine") && (RE_LIGHT_ON.test(txt) || RE_LIGHT_OFF.test(txt))) {
       targetProp.usedInTimeline = true;
@@ -334,7 +345,7 @@ export function compileSceneProps({ props, people, L, reservations = new Map(), 
       const recip = findNamedPerson(txt, people, actor.id) || (actor.id !== "you" ? people.find((p) => p.id === "you") : null);
       if (recip) {
         const tEv = r3(l.a + 0.35);
-        const h = freeHandOf(recip.id, tEv, "R");
+        const h = targetProp.id === "riot_shield" ? "L" : freeHandOf(recip.id, tEv, "R");
         targetProp.attach.push({
           t: tEv,
           mode: "hand",
@@ -362,7 +373,7 @@ export function compileSceneProps({ props, people, L, reservations = new Map(), 
       const mentioned = registry.filter((r) => matchPropInText(txt, [r]));
       const list = mentioned.length ? mentioned : [targetProp];
       list.forEach((pr, idx) => {
-        const handSlot = idx === 0 ? h : freeHandOf(actor.id, tEv, h === "R" ? "L" : "R");
+        const handSlot = pr.id === "riot_shield" ? "L" : idx === 0 ? h : freeHandOf(actor.id, tEv, h === "R" ? "L" : "R");
         const alreadyHeld = pr.attach.some((s) => s.mode === "hand" && s.actor === actor.id && s.t <= tEv);
         if (!alreadyHeld) {
           // If it wasn't on stage at t=0 and was brought in from outside/stairs, start hidden until arrival
@@ -430,14 +441,7 @@ export function compileSceneProps({ props, people, L, reservations = new Map(), 
     }
 
     // F) Stow / Draw / Raise / Lower
-    if (targetProp.id === "riot_shield" && (RE_STOW.test(txt) || RE_DRAW.test(txt)) && /\b(raises?|lowers?)\b/i.test(txt)) {
-      const lower = /\blowers?\b/i.test(txt);
-      const change = shieldTransition(l.a + 0.15, lower ? "carry" : "ready", actor.id);
-      targetProp.attach.push(change.attach);
-      for (const seg of change.segs) pushLayerSeg(tr.get(actor.id), "armL", { ...seg, clipMask: !actor.hands?.R });
-      targetProp.manualStance ??= lower ? "ready" : "carry";
-      targetProp.usedInTimeline = true;
-    } else if (RE_STOW.test(txt)) {
+    if (RE_STOW.test(txt)) {
       const tStow = r3(l.a + 0.15);
       const mount = defaultStowMount(targetProp.id, targetProp.variant);
       const lastHand = [...targetProp.attach].reverse().find((s) => s.actor === actor.id && s.mode === "hand")?.hand || "R";
@@ -473,7 +477,7 @@ export function compileSceneProps({ props, people, L, reservations = new Map(), 
   }
 
   // 4b) Stance & Carry Resolver (patrol carry / ready / auto-stow for climb, drive, or busy hands)
-  resolveActorStances({ people, fights, tr, vehCompiled, registry, D });
+  resolveActorStances({ people, fights, tr, vehCompiled, registry, D, shieldOpening, speech });
 
   // 5) Default flashlight light if scene is night/blackout and actor holds flashlight
   const isNight = hour >= 20 || hour < 5 || isBlackout;
@@ -505,25 +509,30 @@ export function compileSceneProps({ props, people, L, reservations = new Map(), 
       ...(Object.keys(r.joints).length ? { joints: r.joints } : {}),
       ...(r.lightWindows.length ? { light: { color: "#fff1d0", intensity: 14, distance: 16, cone: isNight, on: r.lightWindows } } : {}),
       ...(r.screen ? { screen: r.screen } : {}),
-      attach,
+      attach: r.id === "riot_shield" ? attach.map(shieldAttachment) : attach,
     });
   }
 
   return { items, handledCastKeys, reservations };
 }
 
-function resolveActorStances({ people, fights, tr, vehCompiled, registry, D }) {
+function resolveActorStances({ people, fights, tr, vehCompiled, registry, D, shieldOpening, speech }) {
   for (const p of people) {
     if (p.zombie) continue;
     const h = p.hands || {};
     const tActor = tr?.get?.(p.id);
     if (!tActor) continue;
     const hardWins = collectHardStowWindows(p, tActor, vehCompiled, D);
+    for (const entry of registry) {
+      if (entry.id !== "riot_shield" || entry.initActor !== p.id || entry.directed) continue;
+      planShield(entry, p, shieldOpening, hardWins, fights, speech, D,
+        seg => pushLayerSeg(tActor, "armL", { ...seg, clipMask: !h.R }));
+    }
     const noteMatch = String(p.note || "").match(/\b(stowed|carry|ready|guard|engage)\b/i);
     const noteStance = noteMatch ? (noteMatch[1].toLowerCase() === "guard" ? "ready" : noteMatch[1].toLowerCase()) : null;
 
     for (const [hand, itemId] of [["L", h.L], ["R", h.R]]) {
-      if (!itemId) continue;
+      if (!itemId || itemId === "riot_shield") continue;
       const otherBusy = !!(hand === "R" ? h.L : h.R);
       const entry = registry.find((r) => r.initActor === p.id && r.initHand === hand && r.id === itemId);
       if (entry?.directed) continue;
@@ -556,7 +565,7 @@ function resolveActorStances({ people, fights, tr, vehCompiled, registry, D }) {
       }
 
       const explicit = h.stances?.[hand] || noteStance;
-      const baseStance = explicit || entry?.manualStance || (fights.length && fights[0].t0 <= 1.0 ? "ready" : "carry");
+      const baseStance = explicit || (fights.length && fights[0].t0 <= 1.0 ? "ready" : "carry");
       const mask = otherBusy ? "arm" + hand : spec.mask || "arm" + hand;
       const pose = (seg) => pushLayerSeg(tActor, mask, { ...seg, clipMask: !otherBusy });
       const st0 = entry?.attach?.find((a) => a.t === 0 && a.mode === "hand");
@@ -583,7 +592,7 @@ function resolveActorStances({ people, fights, tr, vehCompiled, registry, D }) {
           if (!raised && spec.gripCarry) st0.grip = spec.gripCarry;
           if (!raised && st0.aim) st0.aim = false;
         }
-        if (entry?.manualStance || !(fights.length && fights[0].t0 <= 0.6)) {
+        if (!(fights.length && fights[0].t0 <= 0.6)) {
           pose({ t0: 0, clip: resumeClip, fade: st0 ? 0 : 0.15 });
         }
       }
@@ -621,7 +630,7 @@ function resolveActorStances({ people, fights, tr, vehCompiled, registry, D }) {
       }
 
       // Fight windows: raise / draw to ready before first blow, then hand off armR to fight.mjs, and restore carry afterward
-      if (!entry?.manualStance) {
+      if (fights.length) {
         for (let fi = 0; fi < fights.length; fi++) {
           const f = fights[fi];
           const tPre = r3(Math.max(0, f.t0 - 0.65));
