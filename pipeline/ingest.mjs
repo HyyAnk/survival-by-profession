@@ -84,7 +84,13 @@ if (lay.used) {
   parsed.h3 = { places: lay.places, stage: lay.stage, props: lay.props, loadout: lay.loadout, fortify: lay.fortify };
   if (lay.needs.length) (parsed.atlas ||= { places: [], needs: [] }).needs.push(...lay.needs);
 }
-writeJson(path.join(dir, "episode.json"), { episode_id: epId, folder, ...parsed });
+const episode = { episode_id: epId, folder, ...parsed };
+writeJson(path.join(dir, "episode.json"), episode);
+if (episode.method === "H3") {
+  const { writeDesign } = await import("./h3/venue/fit/design-io.mjs");
+  const design = writeDesign(episode, dir);
+  log(`  production-design.md · ${design.locations} locations · ${design.status} · ${design.missingAssets} missing models`);
+}
 
 log(`Ingested ${epId} → episodes/${folder}`);
 if (parsed.one_video) log(`  story ${parsed.story.story_id} · ONE VIDEO · days ${parsed.story.days} · ${parsed.parts.length} parts${parsed.special ? " · SPECIAL episode" : ""} (Act 1 Trapped 1–${Math.floor(parsed.parts.length / 2)}, Act 2 Breakout ${Math.floor(parsed.parts.length / 2) + 1}–${parsed.parts.length}) · scorecard = segment ${parsed.roles.scorecard}`);

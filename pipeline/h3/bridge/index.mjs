@@ -9,6 +9,7 @@ import {hash,openPacket,seal} from "./packet.mjs";
 import {prioritize,requirements} from "./requests.mjs";
 import {sceneMap} from "./scenes.mjs";
 import {fit} from "./venues.mjs";
+import {planSets} from "../venue/fit/design-io.mjs";
 
 export {capabilities};
 export {brief,feedback,draftNeeds} from "./feedback.mjs";
@@ -54,6 +55,7 @@ export async function analyze(md,{source,plan,notes,previous,venue,mode="preview
   const registry = capabilities();
   const input = venueSource(ep,scenes,layout);
   const venues = await fit(input,venue);
+  venues.design = planSets({...input,front},{comparison:venues.comparison});
   const continuity = track(front,scenes,layout,previous ? openPacket(previous) : null);
   const travel = [...check.warnings,...check.advice].filter(w=>/the clock goes backwards|km by road/.test(w))
     .map(what=>({kind:"route",what,priority:"story"}));

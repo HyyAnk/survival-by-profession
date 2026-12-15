@@ -13,8 +13,8 @@
 // z_shamble …) — the clips end in the dead stance and go on into z_idle by themselves.
 import * as THREE from "../vendor/three.module.js";
 import { trackEvents } from "./motion-track.js";
-import { RIG3_VARIANTS } from "./rig3.js";
-import { rigAssetMeshes } from "./assets.js";
+import { RIG3_VARIANTS, makeClawFingered } from "./rig3.js";
+import { CLAW_SHAPE_ASSETS, rigAssetMeshes } from "./assets.js";
 
 const V = RIG3_VARIANTS.d;
 const DEAD_FLESH = new THREE.Color(0x9cab8e); // (the dead's head colour under its blotch texture)
@@ -26,9 +26,50 @@ const smooth = (x) => {
   return k * k * (3 - 2 * k);
 };
 
-/** createTurns(scene, figures, tracks) -> { apply(t) } | null */
+// Keep the actor's living shapes intact for a seek back. The motion sampler
+// may request a claw pose that the living shape table resolves to a fist.
+function turnHand(fig, side) {
+  const joint = fig["hand" + side], living = joint?.children[0];
+  if (!living) return null;
+  let skin;
+  living.traverse(o => { if (o.isMesh) skin ??= o.material; });
+  const group = new THREE.Group();
+  group.name = "turn:claws";
+  group.visible = false;
+  if (side === "R") group.scale.x = -1;
+  const shapes = { claw: rigAssetMeshes("claw", () => skin) ?? makeClawFingered(skin, 1) };
+  for (const [shape, name] of Object.entries(CLAW_SHAPE_ASSETS)) {
+    const part = rigAssetMeshes(name, () => skin);
+    if (part) shapes[shape] = part;
+  }
+  for (const [name, node] of Object.entries(shapes)) {
+    node.name = "turn:" + name;
+    node.visible = false;
+    group.add(node);
+  }
+  joint.add(group);
+  let shown;
+  return gone => {
+    living.visible = !gone;
+    group.visible = gone;
+    if (!gone) {
+      if (shown) shown.visible = false;
+      return;
+    }
+    const want = fig.requestedHands;
+    const pose = typeof want === "string" ? want : want?.[side];
+    const reach = pose === "spread" || pose === "flat" || pose === "reach";
+    const limp = pose === "limp" || (!pose && fig.exprNow === "dead_closed");
+    const next = (reach ? shapes.reach : limp ? shapes.limp : null) ?? shapes.claw;
+    if (shown && shown !== next) shown.visible = false;
+    next.visible = true;
+    shown = next;
+  };
+}
+
+/** createTurns(scene, figures, tracks) -> { apply(t), applyHands(t), isDead(id,t) } | null */
 export function createTurns(scene, figures, tracks) {
-  const list = [];
+  const list = new Map();
   for (const [id, track] of tracks) {
     const fig = figures.get(id);
     if (!fig || fig.isZombie) continue;
@@ -73,36 +114,27 @@ diffuseColor.rgb = mix(diffuseColor.rgb, turnTo, uTurnK);`
       if (!o.isMesh || o === fig.shadow) return;
       o.material = Array.isArray(o.material) ? o.material.map(hook) : hook(o.material);
     });
-    // claws on both hands (shown from turn_dead; the living hand shapes hidden then) — the claw takes the hand's own
-    // (turning) skin material
-    const claws = [];
-    for (const [side, joint] of [["L", fig.handL], ["R", fig.handR]]) {
-      const living = joint && joint.children[0];
-      if (!living) continue;
-      let skinM = null;
-      living.traverse((o) => (o.isMesh && !skinM ? (skinM = o.material) : null));
-      const g = rigAssetMeshes("claw", () => skinM);
-      if (!g) continue;
-      if (side === "R") g.scale.x = -1;
-      g.visible = false;
-      joint.add(g);
-      claws.push({ living, claw: g });
-    }
-    list.push({ fig, pale: pale.t, dead: dead.t, U, claws, neckBase: fig.neck && fig.neck.parent, neck0: fig.neck?.parent?.rotation.x ?? 0, emissive0: fig.faceMat ? fig.faceMat.emissive.getHex() : 0 });
+    const claws = ["L", "R"].map(side => turnHand(fig,side)).filter(Boolean);
+    list.set(id, { fig, pale: pale.t, dead: dead.t, U, claws, neckBase: fig.neck && fig.neck.parent, neck0: fig.neck?.parent?.rotation.x ?? 0, emissive0: fig.faceMat ? fig.faceMat.emissive.getHex() : 0 });
   }
-  if (!list.length) return null;
+  if (!list.size) return null;
+  // Item grips need the current living group even on a seek from after the turn.
+  function applyHands(t) {
+    for (const T of list.values()) for (const update of T.claws) update(t >= T.dead);
+  }
   return {
+    applyHands,
+    isDead(id,t) {
+      return list.has(id) && t >= list.get(id).dead;
+    },
     apply(t) {
-      for (const T of list) {
+      applyHands(t);
+      for (const T of list.values()) {
         // the colour drains from turn_pale to turn_dead (most of it in the last part: the change takes hold)
         // (a quick pallor first, then the rest)
         const k = smooth((t - T.pale) / Math.max(0.2, T.dead - T.pale));
         T.U.uTurnK.value = Math.max(0.25 * smooth((t - T.pale) / 0.6), k);
         const gone = t >= T.dead;
-        for (const c of T.claws) {
-          c.living.visible = !gone;
-          c.claw.visible = gone;
-        }
         if (T.neckBase) T.neckBase.rotation.x = T.neck0 + (NECK_DEAD - T.neck0) * smooth((t - T.dead) / 0.5);
         const fm = T.fig.faceMat;
         if (!fm) continue;

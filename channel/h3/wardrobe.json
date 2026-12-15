@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "about": "H3 wardrobe table (rig D): what each job's protagonist and the stock side characters wear, as far as today's blocks can draw it. A figure = at most three items, one solid colour each: head (hair or headwear) · one main garment · one signature item (look rule 5.9: no text, logos, pockets, zips, laces, stripes). `look` = the words of the locked script (the source of truth; `source` = its episode folder, never shown on screen). `cast` = the rig-D cast entry built from existing blocks only. `fit`: exact | close (right block, a detail missing) | stand_in (another block in its place). `missing` = ids from `blocks.missing`; `props` = hand props, outside the wardrobe. The protagonist never has a beard. Sheet + gap list: python pipeline/h3/wardrobe_sheet.py",
   "blocks": {
     "have": {
@@ -27,6 +27,7 @@
       "dress": "dress: short sleeves, a neck band, a skirt to mid-calf (sculpted, torn version for the dead)",
       "beanie": "beanie pulled over the ears; `bobble: \"#hex\"` = a bobble on top",
       "peakedCap": "peaked uniform cap: band, flat crown, short dark peak",
+      "chefHat": "chef's toque: fitted band and pleated crown, worn over the actor's own hair",
       "beard": "short jaw beard in the given colour, drawn on the face (side characters only — never the protagonist)",
       "lanyard": "lanyard in the given colour with a plain badge (`badge: \"#hex\"`, default off-white) (sculpted, skinned)",
       "towel": "side towel tucked at the left hip (sculpted, skinned)",

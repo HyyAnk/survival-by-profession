@@ -60,7 +60,7 @@ const actorPosAt = (id, tt) => {
 };
 
 const t0 = performance.now();
-const sim = CS.compileCrowds({ sceneSpec: scene, world, actorPosFn: actorPosAt, rootOf: actorPosAt, cast });
+const sim = CS.compileCrowds({ sceneSpec: scene, world, actorPosFn: actorPosAt, rootOf: actorPosAt, cast, tracks });
 const bakeMs = performance.now() - t0;
 const N = sim.count, D = sim.duration, F = Math.floor(D * FPS);
 const dt = 1 / FPS;

@@ -253,6 +253,7 @@ export async function fxCheck({ world, cast, scene }) {
     const { rootAt } = await imp("motion-track.js");
     crowdSim = compileCrowds({
       sceneSpec: scene,
+      tracks,
       world,
       cast,
       actorPosFn: (id, tt) => (tracks.get(id) ? rootAt(tracks.get(id), tt) : null),

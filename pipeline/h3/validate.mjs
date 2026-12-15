@@ -3,12 +3,20 @@ import { VISEMES } from "../../channel/h3/engine/visemes.js";
 import { restraintErrors } from "../../channel/h3/engine/restraint-state.js";
 import { prepareVenue } from "../../channel/h3/engine/venue-actions.js";
 import fs from "node:fs";
+import { reviewRefs } from "./film-props/catalog.mjs";
+import { rehearsalErrors } from "./film-props/rehearsal/contract.mjs";
+import { actingErrors } from "./compile/film-acting/contract.mjs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ROOT, readJson } from "../lib/common.mjs";
 import { checkFilmLook } from "../../channel/h3/engine/film-look.js";
 import { checkFlow } from "../../channel/h3/engine/crowd-flow.js";
 import { eyeTrack } from "../../channel/h3/engine/eye-cues.js";
+import { checkScratchOptions } from "../../channel/h3/engine/zombie-scratch.js";
+import { TOPS } from "../../channel/h3/engine/wardrobe.js";
+import { accessoryErrors, coverageNotes } from "./compile/wardrobe-qa.mjs";
+import { hatCoverage } from "./compile/film-view.mjs";
+import { yellowGarments } from "./compile/hero-wardrobe.mjs";
 
 const EPISODE_CODE_RE = /\b(?:H\d+-[A-Z]{2,4}-?)?E\d{3}\b/i;
 const VALID_LOOKS = new Set(["memory", "recap"]);
@@ -138,6 +146,18 @@ export async function validateH3Episode(epDirInput) {
     errors.push("cast.actors must be an array or object");
   }
 
+  errors.push(...accessoryErrors(scene,castMap));
+  // A single-stage build cannot reproduce comparisons with earlier takes.
+  const accessoryQA = scene.compiled?.filmQA?.accessories;
+  for (const conflict of accessoryQA?.continuityErrors ?? [])
+    errors.push(conflict+" · Recompile the affected scenes together");
+  for (const issue of accessoryQA?.review ?? [])
+    if (issue.code !== "HAT_COVERAGE") warnings.push(issue.what);
+  if (scene.compiled && castMap.has("you")) {
+    const yellow = yellowGarments(castMap.get("you"));
+    if (yellow.length) errors.push(`[HERO_WARDROBE] Solid yellow ${yellow.join(", ")} on you. Recompile with the occupational base colour and reserve yellow for details.`);
+  }
+
   // 4) Scene duration & camera coverage
   const duration = Number(scene.duration);
   if (!Number.isFinite(duration) || duration <= 0) {
@@ -195,6 +215,8 @@ export async function validateH3Episode(epDirInput) {
   // 5) Scene actors, IK, lookAt, shots
   for (const id of Object.keys(scene.actors || {})) {
     if (!castMap.has(id)) errors.push(`scene.actors.${id} is not defined in cast.json`);
+    try { checkScratchOptions(scene.actors[id]?.motion ?? {}); }
+    catch (error) { errors.push(`scene.actors.${id}.${error.message}`); }
     const eyes = scene.actors[id]?.eyes;
     if (eyes === undefined) continue;
     try {
@@ -284,6 +306,24 @@ export async function validateH3Episode(epDirInput) {
       }
       scene.crowds.forEach((cr, i) => {
         const tag = `[CROWD_SCHEMA] scene.crowds[${i}]`;
+        if (cr?.wardrobeDyes != null) {
+          const count = cr.members?.length ?? cr.count ?? 12;
+          if (typeof cr.wardrobeDyes !== "object" || Array.isArray(cr.wardrobeDyes) ||
+              Object.entries(cr.wardrobeDyes).some(([key, dyes]) => !/^(0|[1-9]\d*)$/.test(key) ||
+                Number(key) >= count || !dyes || typeof dyes !== "object" || Array.isArray(dyes) ||
+                Object.entries(dyes).some(([field, dye]) => !["shirt", "trousers"].includes(field) ||
+                  typeof dye !== "string" || !/^#[0-9a-f]{6}$/i.test(dye)))) {
+            errors.push(tag + " invalid wardrobeDyes member index or clothing colour");
+          }
+        }
+        if (cr?.wardrobeCuts != null) {
+          const count = cr.members?.length ?? cr.count ?? 12;
+          if (typeof cr.wardrobeCuts !== "object" || Array.isArray(cr.wardrobeCuts) ||
+              Object.entries(cr.wardrobeCuts).some(([key, cut]) => !/^(0|[1-9]\d*)$/.test(key) ||
+                Number(key) >= count || !(cut === "shirtlong" || TOPS.includes(cut)))) {
+            errors.push(tag + " invalid wardrobeCuts member index or garment cut");
+          }
+        }
         if (cr?.behavior != null) {
           const issue = checkFlow(cr, prefabsById, castMap);
           if (issue) errors.push(tag + " " + issue);
@@ -337,6 +377,11 @@ export async function validateH3Episode(epDirInput) {
   }
 
   // 5c) Scene Items (scene.items[], channel/h3/engine/items.js)
+  for (const problem of rehearsalErrors(scene)) errors.push("[REHEARSAL] " + problem);
+  for (const problem of actingErrors(scene)) errors.push("[ACTING] " + problem);
+  let localProps = new Map();
+  try { localProps = reviewRefs(scene); }
+  catch (error) { errors.push("[FILM_PROPS] " + error.message); }
   if (scene.items != null) {
     if (!Array.isArray(scene.items)) errors.push("scene.items must be an array");
     else {
@@ -348,7 +393,7 @@ export async function validateH3Episode(epDirInput) {
         else {
           const kitId = it.kit?.id || it.id;
           const modPath = path.join(ROOT, "channel", "atlas", "kit", "models", `${kitId}.mjs`);
-          if (!fs.existsSync(modPath)) errors.push(`${tag} unknown City Kit item "${kitId}" (no models/${kitId}.mjs)`);
+          if (!localProps.has(kitId) && !fs.existsSync(modPath)) errors.push(`${tag} unknown City Kit item "${kitId}" (no models/${kitId}.mjs)`);
         }
         if (it?.at && typeof it.at === "object") {
           if (it.at.actor && !castMap.has(it.at.actor)) errors.push(`${tag}.at unknown actor "${it.at.actor}"`);
@@ -648,6 +693,15 @@ export async function validateH3Episode(epDirInput) {
     const cam = await camGate({ world, cast, scene });
     errors.push(...cam.errors);
     warnings.push(...cam.warnings);
+    if (!errors.length && scene.compiled?.accessoryPlan && scene.hatMotions?.some(h => !h.resting)) {
+      const actors = {...cast,actors:Object.fromEntries(castMap)};
+      const sim = scene.crowds?.length ? (await import("./compile/crowd-audit.mjs")).simulateCrowds(scene,actors,world) : null;
+      warnings.push(...coverageNotes(hatCoverage(scene,actors,world,sim)).map(r => r.what));
+    }
+    if (!errors.length && (scene.compiled?.filmQA?.wardrobe || scene.crowds?.length)) {
+      const { wardrobeErrors } = await import("./compile/wardrobe-mix.mjs");
+      errors.push(...wardrobeErrors(scene, { ...cast, actors: Object.fromEntries(castMap) }, world));
+    }
   }
 
   // 10) Vehicle gate (pipeline/h3/vehicle-check.mjs): no road vehicle body through a person, one of the dead, a prop, a

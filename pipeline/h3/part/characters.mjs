@@ -1,9 +1,20 @@
 import { sceneClothes } from "../../../channel/h3/engine/wardrobe-state.js";
+import { REMOVABLE } from "../../../channel/h3/engine/wardrobe-accessories.js";
 import { replaceWindow, beat } from "../compile/attention.mjs";
 
-const appearance = ["height","skin","hair","hairColor","overalls","vest","shirt","trousers","tie","glasses","helmet","cap","backpack",
-  "hardhat","peakedCap","beanie","lanyard","scarf","towel","stole","apron"];
+const appearance = ["height","skin","hair","hairColor","overalls","vest","shirt","trousers", ...REMOVABLE];
 const visibleLook = cfg => Object.fromEntries(appearance.filter(k => k in cfg).map(k => [k,cfg[k]]));
+
+function enterWardrobe(cfg, prior, change, progression, id) {
+  const keys = progression?.losses.filter(d => d.actor === id).map(d => d.key);
+  if (!keys?.length) return enter(cfg, prior, change);
+  if (progression.isolated) {
+    const look = {...prior?.look};
+    for (const key of keys) delete look[key];
+    return enter(cfg, prior && {...prior,look}, change);
+  }
+  return enter(cfg, prior, {...change, lost:[...(change?.lost ?? []), ...keys]});
+}
 
 function enter(cfg, prior, change) {
   const look = visibleLook(cfg);
@@ -77,7 +88,10 @@ export function carryCharacters(stages, roster, entries, cues = []) {
   for (const { scene,cast,changes = {},transfers } of stages) {
     const { lines,from,scene:number } = scene.compiled;
     const present = roster.filter(id => cast.actors[id] && scene.actors[id]);
-    for (const id of present) people[id] = enter(cast.actors[id],people[id],changes[id]);
+    const progression = scene.compiled.wardrobeProgression;
+    const savedLook = progression?.isolated ? structuredClone(people) : null;
+    for (const id of present)
+      people[id] = enterWardrobe(cast.actors[id],people[id],changes[id],progression,id);
     const before = structuredClone(people), events = [];
     const local = cues.filter(e => lines.includes(e.line)).map(e => {
       const line = byLine.get(e.line);
@@ -104,6 +118,11 @@ export function carryCharacters(stages, roster, entries, cues = []) {
     const result = inventory(scene,items,transfers,saved);
     reports.push({ number,present,before,events,after:structuredClone(people),
       carriedIn:items,carriedOut:result.items,transfers:result.changes });
+    if (savedLook) for (const {actor,key} of progression.losses) {
+      if (!people[actor]) continue;
+      if (savedLook[actor] && key in savedLook[actor].look) people[actor].look[key] = savedLook[actor].look[key];
+      else delete people[actor].look[key];
+    }
     items = result.items;
   }
   if (pending.size) throw new Error("Missing continuity cue " + [...pending][0].line);

@@ -143,6 +143,7 @@ function bindWorldTerrain(segs, world, startPos) {
           const top = rp.top ?? (base + (rp.height ?? 3.6));
           const extra = typeof s.rope === "object" && s.rope !== null ? s.rope : {};
           s.ladder = { at: [at[0], at[2]], base, top, gap: 0.28, rope: true, ...extra };
+          s.ladder.handRail = { radius: rp.radius ?? 0.022 };
           delete s.ladder.prefab;
         }
       }
@@ -159,6 +160,7 @@ function bindWorldTerrain(segs, world, startPos) {
           const top = ld.top ?? (base + (ld.height ?? 3.2));
           const extra = typeof s.ladder === "object" && s.ladder !== null ? s.ladder : {};
           s.ladder = { at: [at[0], at[2]], base, top, gap: ld.gap ?? 0.30, ...extra };
+          s.ladder.handRail = { width: ld.width ?? 0.48, loop: ld.topLoop !== false };
           delete s.ladder.prefab;
         }
       }
@@ -358,6 +360,12 @@ export function terrainTrack(track, api, opts = {}) {
         const tgt = snapGrip(track, s, g, p, hand, tm);
         if (!tgt) continue;
         extra.push({ t0: ta, t1: tb, limb: g.limb, target: tgt, fade: g.fade ?? 0.07, fadeOut: g.fadeOut ?? 0.09, surface: hand ? 0 : -D.ankleH * D.scale, lean: g.lean ?? 0.25, hand: hand ? g.hand ?? "grip" : undefined });
+        // Keep the original IK target for the motion core. The grouped hand
+        // pass needs the actual supporting surface and must ignore authored reaches.
+        if (hand) extra.at(-1).terrainGrip = {
+          on: g.on, frame: s.lad ?? s.wall, rail: s.ladder?.handRail,
+          top: g.on === "ledge" && c.rope ? s.toY : undefined
+        };
       }
     }
   }

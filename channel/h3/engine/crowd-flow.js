@@ -1,3 +1,5 @@
+import { passageStart } from "./motion-doors.js";
+
 // Living extras follow the scene clock. State is baked with the solver, never accumulated while seeking.
 export function checkFlow(cr, doors, actors) {
   if (cr.behavior == null) return;
@@ -45,8 +47,8 @@ function doorway(list, d) {
       row = Math.floor(rank / lanes);
     const lane = lanes === 2 ? (rank % 2 ? 1 : -1) * 0.36 : 0;
     const distance = (s.x - d.cx) * nx + (s.z - d.cz) * nz;
-    const open = (d.brokenAt != null && t >= d.brokenAt) || (d.openAt != null && t >= d.openAt);
-    const elapsed = c.action === "pass" && open ? t - Math.max(c.t, d.openAt ?? d.brokenAt) : 0;
+    const opened = passageStart(d,t);
+    const elapsed = c.action === "pass" && opened != null ? t - Math.max(c.t, opened) : 0;
     // Leave the door swing clear. Each row advances only as the row ahead is released.
     const released = Math.max(0, Math.floor((elapsed + 0.54) / 0.72));
     if (row >= released) {

@@ -46,6 +46,7 @@ export function cinematicView(scene, cast, world) {
         hy,
         hz,
         head: [hx, hy, hz],
+        chest: j.chestP.clone().lerp(j.neckP, 0.5).toArray(),
         L: j.haLP.toArray(),
         R: j.haRP.toArray(),
         radius: tr.dims.headR * tr.dims.scale,
@@ -53,7 +54,8 @@ export function cinematicView(scene, cast, world) {
     }
     return cache.get(key);
   }
-  const camera = (shot, t) => cameraAt(shot, t, pose, scene.camera.fov);
+  const vehicles = new Map((scene.vehicles ?? []).map(v => [v.id, v]));
+  const camera = (shot, t) => cameraAt(shot, t, pose, scene.camera.fov, vehicles);
   // A conservative sightline. Don't move a wall or another performer just to get a closer shot.
   function clear(cam, point, ids, t) {
     if (boxes.some((b) => segmentHitsBox(cam.pos, point, b))) return false;

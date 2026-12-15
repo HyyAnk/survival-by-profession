@@ -2,12 +2,14 @@ import { current, modelIds } from "../atlas/current/catalogue.mjs";
 import { createGiStager } from "./gi/stage.mjs";
 import { stageCity } from "./stage-city.mjs";
 import fs from "node:fs";
+import { reviewRefs, stageProps } from "./film-props/catalog.mjs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { ROOT, HF_RENDER, ensureDir, readJson } from "../lib/common.mjs";
 import { validateH3Episode } from "./validate.mjs";
 import { buildH3Overlays } from "./overlays.mjs";
+import { reviewWardrobe } from "./wardrobe-review/index.mjs";
 
 function copyRecursive(src, dst) {
   if (!fs.existsSync(src)) return;
@@ -229,6 +231,7 @@ export async function stageModels(stageDirs, assetsDir) {
 /** World Atlas city + City Kit items (docs/world-loader.md, opt-in): each layout under <assets>/city/ (shared), the kit
  *  (code models, palette, catalogs) at video/atlas/kit/ — where the engine's "../../atlas/kit/" points from assets/h3/. */
 export function stageAtlas(stageDirs, assetsDir, videoDir) {
+  const refs = new Map();
   const kitDst = path.join(videoDir, "atlas", "kit");
   fs.rmSync(path.join(videoDir, "atlas"), { recursive: true, force: true });
   // Shared engine modules import earcut even in stages without a city or kit.
@@ -239,6 +242,7 @@ export function stageAtlas(stageDirs, assetsDir, videoDir) {
     const world = readJson(path.join(dir, "world.json"));
     const sceneFile = path.join(dir, "scene.json");
     const sceneJson = fs.existsSync(sceneFile) ? readJson(sceneFile) : null;
+    reviewRefs(sceneJson, refs);
     const usesItems = castEntries(readCast(dir)).some(([, a]) => a.items?.length)
       || (world.prefabs || []).some((p) => p?.type === "kit_item")
       || (sceneJson?.items || []).length > 0
@@ -251,6 +255,7 @@ export function stageAtlas(stageDirs, assetsDir, videoDir) {
     ensureDir(kitDst);
     for (const f of ["kit.mjs", "item-three.js", "palette.json", "wanted.json", "items.json"]) fs.copyFileSync(path.join(kitSrc, f), path.join(kitDst, f));
     copyRecursive(path.join(kitSrc, "models"), path.join(kitDst, "models"));
+    stageProps(kitDst, refs);
     copyRecursive(path.join(ROOT, "channel", "atlas", "ground"), path.join(videoDir, "atlas", "ground"));
     fs.writeFileSync(path.join(kitDst, "models", "index.json"), JSON.stringify(modelIds(kitDst)));
   }
@@ -396,6 +401,7 @@ export async function buildH3Episode(epDirInput, { skipCheck = false, soundStage
     "utf8"
   );
 
+  reviewWardrobe(videoDir, { skipCheck, windows: ov.windows });
   if (!skipCheck) {
     console.log(`[H3 BUILD] Running ${HF_RENDER} check...`);
     const r = spawnSync("npx", ["--yes", HF_RENDER, "check", "--json"], {

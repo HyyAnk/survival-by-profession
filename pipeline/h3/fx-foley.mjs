@@ -31,6 +31,7 @@ import { ROOT, CHANNEL_DIR, ensureDir, readJson, writeJson, parseArgs } from "..
 import { MIX, mixClass, masteredSfx, placeCue } from "../lib/sfxmix.mjs";
 import { readWav } from "../lib/pauses.mjs";
 import { impactFoley, contactFilter } from "./impact-foley.mjs";
+import { scratchFoley } from "./scratch-foley.mjs";
 import { BLADE } from "../h2/weapon-kinds.mjs";
 import { spatialFilter, stepGroup, fallGroup, kit, hash01, foleyFor as h2FoleyFor } from "../h2/foley-lib.mjs";
 
@@ -82,6 +83,7 @@ function pickSound(groupOrIds, seed, last = {}, libById = loadLibrary()) {
 
 // H3-specific planned SFX suppression extensions over H2 foley-lib.mjs
 const H3_PLAN_CLASS = [
+  ["scratch", /claw-scrape-metal|dead-fingers-scrape|nails-scrape-wood-door|claw-door-wood|door-scratch|scratch-door/, /(?!)/],
   ["collapse", /collapse|roof-collapse|stack-crash|wall-break|facade-fold|beam-fall/, /(?!)/],
   ["car_crash", /car-crash|car-skid-thud|tyre-wall-hit|car-hit-body|vehicle-crash|car-impact/, /(?!)/],
   ["car_land", /car-land|car-flip|cabin-crash/, /(?!)/],
@@ -110,6 +112,7 @@ const H3_PLAN_CLASS = [
   ["engine", /engine-start|suv-engine-roar|truck-engine-start|van-engine-rev|car-engine-tired/, /(?!)/],
 ];
 const H3_WIN = {
+  scratch: [-.15, 1.1],
   collapse: [-0.5, 1.5],
   car_crash: [-0.4, 0.8],
   car_land: [-0.3, 0.6],
@@ -498,6 +501,7 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
     const { compileCrowds } = await imp("crowd-sim.js");
     crowdSim = compileCrowds({
       sceneSpec: scene,
+      tracks,
       world,
       cast,
       actorPosFn: actorPosAt,
@@ -558,6 +562,7 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
     }
     if (extra) Object.assign(cue, extra);
     cues.push(cue);
+    return cue;
   };
 
   const spatialForPoint = (p, t, { heightScale = false, halfDist = false } = {}) => {
@@ -857,6 +862,7 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
     const cfg = castMap.get(id) || {};
     const actorSpec = scene.actors?.[id] || {};
     if (actorSpec.foley === false || cfg.foley === false) continue;
+    if (tr.scratches?.length) scratchFoley(tr,scene,world,spatialForPoint,addCue);
     const isZombie = !!cfg.zombie;
     const evs = trackEvents(tr);
 
@@ -1503,7 +1509,8 @@ function mixBatch(list, out, dur) {
   const inp = list.flatMap((p) => ["-i", p.f]);
   const fl = list
     .map((p, i) => {
-      const sp = [contactFilter(p), spatialFilter(p.space === "corridor" ? {...p,room:false} : p)].filter(Boolean).join(",");
+      const trim = p.sampleOffset ? `atrim=start=${p.sampleOffset},asetpts=PTS-STARTPTS,afade=t=in:d=0.008` : "";
+      const sp = [trim,contactFilter(p), spatialFilter(p.space === "corridor" ? {...p,room:false} : p)].filter(Boolean).join(",");
       const ms = Math.max(0, Math.round(p.at * 1000));
       return `[${i}:a]aformat=sample_fmts=fltp:channel_layouts=stereo${sp ? `,${sp}` : ""},adelay=${ms}|${ms},volume=${(p.vol ?? 1).toFixed(3)}[a${i}]`;
     })
@@ -1552,11 +1559,11 @@ export async function buildH3Foley({ epDir, world, cast, scene, duration, outFil
     for (const c of analysis.cues) {
       const item = libById.get(c.name);
       if (!item || !audioFileExists(item)) continue;
-      const pl = placeCue({ cls: mixClass(item), t: c.at, dur: item.duration, voice: voiceIntervals });
-      const maxDur = Math.max(0.15, Math.min(pl.dur, D - c.at + 0.05));
+      const pl = placeCue({ cls: mixClass(item), t: c.at, dur: c.sampleOffset ? c.seconds : item.duration, voice: voiceIntervals });
+      const maxDur = Math.max(0.15, Math.min(pl.dur, D - c.at + 0.05)) + (c.sampleOffset || 0);
       const rel = masteredSfx({ channelDir: CHANNEL_DIR, projectDir: cacheDir, item, target: pl.target, dur: maxDur });
       parts.push({ f: path.join(cacheDir, rel), at: c.at, vol: c.vol, pan: c.pan || 0, dist: c.dist || 0,
-        room: !!c.room, space: c.space, seconds: c.seconds });
+        room: !!c.room, space: c.space, seconds: c.seconds, sampleOffset:c.sampleOffset });
     }
     if (!parts.length) return null;
 

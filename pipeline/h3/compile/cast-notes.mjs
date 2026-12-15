@@ -65,6 +65,7 @@ export function backgroundCast(groups, scene, lines) {
     return {
       id,
       kind,
+      ...(kind === "living" && { wardrobe: "civilian" }),
       count,
       seed: scene * 101 + i,
       rig: "d",

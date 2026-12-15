@@ -252,6 +252,9 @@ export function compileSceneProps({ shieldOpening, speech = [], props, people, L
   // 2) Register Đ4 props[] that are not yet carried at t=0 (may sit on a desk or be brought in mid-scene)
   for (const pr of props) {
     if (!pr?.id || !hasBuiltModel(pr.id)) continue;
+    // Film sets own all parked coaches. Never infer a second bus from a narration verb.
+    if (pr.id === "bus" && (set?.world?.filmSet || vehCompiled?.vehicles?.some(v =>
+        v.model?.id === pr.id && (!pr.variant || v.model.variant === pr.variant)))) continue;
     if (/^(pistol|furniture|appliances|workstation|locker_safe|utility_panel|barrier|fence_gate|door)$/.test(pr.id)) continue;
     const already = registry.some((r) => (pr.prop && r.prop === pr.prop) || r.id === pr.id);
     if (!already) {

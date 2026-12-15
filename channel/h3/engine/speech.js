@@ -63,15 +63,17 @@ export function mouthLevel(w, t) {
 export function compileSpeech(sceneSpec, actorIds = null) {
   const list = (Array.isArray(sceneSpec?.speech) ? sceneSpec.speech : []).filter((w) => w && w.actor && w.t1 > w.t0);
   const mouths = new Map(), raw = new Map();
+  // Directed turns use their own lead and reaction delay. Keep the original lip and voice tracks.
+  const directed = sceneSpec?.filmActing?.cues ?? [];
   const has = (id) => !actorIds || actorIds.has(id);
   list.forEach((w, i) => {
     if (!has(w.actor)) return;
     const win = { ...w, seedBase: w.seed ?? i * 3.7 };
     (mouths.get(w.actor) || mouths.set(w.actor, []).get(w.actor)).push(win);
     if (w.to && w.to !== w.actor && has(w.to)) {
-      if (w.turn !== false) (raw.get(w.actor) || raw.set(w.actor, []).get(w.actor)).push({ t0: w.t0, t1: w.t1, target: w.to, weight: 1, chest: true });
+      if (w.turn !== false && !directed.some(c=>c.role==="speak" && c.line===w.line)) (raw.get(w.actor) || raw.set(w.actor, []).get(w.actor)).push({ t0: w.t0, t1: w.t1, target: w.to, weight: 1, chest: true });
       // the listener only turns its head: its chest carries the gun / shield it may be holding
-      if (w.listen !== false) (raw.get(w.to) || raw.set(w.to, []).get(w.to)).push({ t0: w.t0, t1: w.t1, target: w.actor, weight: LISTEN_W, chest: false });
+      if (w.listen !== false && !directed.some(c=>c.role==="hear" && c.line===w.line)) (raw.get(w.to) || raw.set(w.to, []).get(w.to)).push({ t0: w.t0, t1: w.t1, target: w.actor, weight: LISTEN_W, chest: false });
     }
   });
   for (const ws of mouths.values()) ws.sort((a, b) => a.t0 - b.t0);

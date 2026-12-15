@@ -46,7 +46,12 @@ export function demoEvidence(root) {
     if (!video.startsWith(folder+path.sep) || !fs.statSync(path.join(video,"index.html")).size ||
         verifyDemoEngine(path.join(root,"channel/h3/engine"),path.join(video,"assets/h3"))!==d.engine)
       return {source,reason:"Demo engine mismatch or missing build"};
-    const report = json(path.join(folder,"source/compile_report.json"));
+    // compileFresh writes beside demo.json. Scenes built through
+    // compilePartDemo keep their source report under source/.
+    const reports = [folder,path.join(folder,"source")]
+      .map(base=>path.join(base,"compile_report.json")).filter(file=>fs.existsSync(file));
+    if (reports.length!==1) return {source,reason:"Missing or ambiguous compilation report"};
+    const report = json(reports[0]);
     const stages = report.stages.filter(s=>s.scene===d.scene);
     const [s] = stages;
     if (!/^H3-E\d{3}$/.test(d.episode) || !positive(d.scene) || report.episode!==d.episode ||

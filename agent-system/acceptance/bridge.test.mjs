@@ -36,6 +36,8 @@ test("S5 extracts intent, source lines and missing features without rewriting th
   const notes={draftHash:hash(md),scenes:[{n:1,features:[{id:"paper_folding",priority:"story"},{id:"sky",priority:"optional"}]}]};
   const plan={parts:[{part:1,scenes:[{day:1,action:"Chờ phà."}],rhythm:"Chậm"}]};
   const {data}=await analyze(md,{notes,plan});
+  assert.equal(data.venues.design.totals.scenes,10);
+  assert(data.venues.design.needs.some(n=>n.what==="Missing basket"));
   assert.equal(data.scenes.length,10);
   const first=data.scenes[0];
   assert.equal(first.direction.intent,"Chờ phà.");
@@ -152,6 +154,9 @@ test("S5 local ledger → repeatable export → isolated ingest → real compile
   fs.writeFileSync(src,locked);
   run(root,"pipeline/ingest.mjs",ingest);
   const ep=json(path.join(dir,"episode.json"));
+  const design=json(path.join(dir,"production-design.json"));
+  assert.equal(design.phase,"script");
+  assert.equal(design.totals.scenes,10);
   assert.equal(ep.bridge.sha256,out.sha256);
   const entries=ep.lines.filter(l=>l.scene===1 && l.text.includes("You walk")).map(l=>({id:l.id,start:0,end:4}));
   assert.equal(entries.length,1);
@@ -160,6 +165,10 @@ test("S5 local ledger → repeatable export → isolated ingest → real compile
   run(root,compile,[dir,"--scenes","1","--stages-only","--sets-local"],2);
   run(root,compile,[dir,"--scenes","1","--stages-only","--sets-local","--estimated-ok"]);
   const report=json(path.join(dir,"h3/compile_report.json"));
+  assert.equal(report.productionDesign.source,design.source);
+  assert.equal(report.productionDesign.checked,1);
+  const sets=json(path.join(dir,"h3/production-design.json"));
+  assert.equal(sets.locations.flatMap(p=>p.visits).filter(v=>v.evidence==="uncompiled").length,9);
   assert.equal(report.bridge.sha256,out.sha256);
   const back=JSON.parse(run(root,"tools/bridge.mjs",["gaps",adapter,"--report",path.join(dir,"h3/compile_report.json")]).stdout);
   assert.equal(back.packageHash,out.sha256);

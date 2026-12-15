@@ -1,6 +1,26 @@
 # H3 venue selection from the script
 
-Use this workflow before committing a new location to a story. `node pipeline/h3/venue-fit.mjs --help` lists the commands. They are opt-in and independent of production routing and owner approvals.
+Use this workflow before committing a new location to a story. `node pipeline/h3/venue-fit.mjs --help` lists the commands. H3 prepares a design brief automatically. Selecting, rehearsing, building and approving a set remain separate operations.
+
+## Đợt 16 · Kế hoạch phim trường
+
+S5 tạo `venues.design` khi đọc kịch bản. Mỗi lần nhập H3 sinh `production-design.md` và `production-design.json` cạnh `episode.json` trước khi có bản thu. S3 ghi cặp báo cáo riêng trong thư mục biên dịch và đưa tóm tắt vào `compile_report.json → productionDesign`. Có thể chạy riêng hai bước ở gốc kho video.
+
+```powershell
+node pipeline/h3/venue-fit.mjs design episodes/H3-E047_riot_police_officer_zombie/episode.json
+node pipeline/h3/venue-fit.mjs design episodes/H3-E047_riot_police_officer_zombie/episode.json --compiled
+```
+
+Lệnh đầu đọc kịch bản đã nhập, các yêu cầu chỉ đạo, danh mục Atlas đang dùng, module phim trường, mặt bằng lưu tại địa điểm và thư viện model. Lệnh sau đọc thêm `h3/compile_report.json` và từng `world.json`. CLI trả tóm tắt JSON qua stdout. Mã 0 nghĩa là lập báo cáo thành công. Mã 2 báo lỗi đầu vào hoặc ghi tệp. Khi nguồn tập thay đổi, biên dịch lại trước khi đối chiếu. Báo cáo cũ chưa có dấu kiểm nguồn chỉ được đối chiếu khi gói S5 trùng và dòng mở cảnh khớp. Chạy lệnh riêng giữ nguyên báo cáo compiler và phim đã xuất.
+
+1. Đọc `sites` để gom công việc theo công trình và dòng thời gian. Kiểm tra các phòng cùng nơi, hướng đi và những lần quay lại. Hai cảnh liên tiếp chưa chứng minh hai phòng liền kề. Địa điểm chưa có mã giữ nguyên mô tả `new`, thành phố và vị trí tương đối. Không tạo mã Atlas giả.
+2. Đọc `locations[].visits` để đối chiếu yêu cầu, dòng nguồn, cửa, điểm diễn, trạng thái theo ngày và hướng dẫn diễn tập. `queue` chia việc thành xây mới, cải tạo kiến trúc, bổ sung vật dụng, khảo sát hoặc đề xuất dùng lại. `assets` tách model chưa có khỏi model cần kiểm tra vị trí. `needs` giữ yêu cầu toàn tập, kể cả yêu cầu chưa gắn chắc chắn với một địa điểm.
+3. Khai báo điều kiện đo được trong `building_map.requirements` hoặc `scenes[].requirements` của ghi chú S5. Bộ nhận diện Anh và Việt chỉ hỗ trợ một số dấu hiệu. `absent` cho biết danh sách thành phần cục bộ thiếu loại cần tìm. Cần xem lại hình học tùy biến và ngoại cảnh Atlas. `present` chỉ xác nhận tìm được thành phần. `verify` yêu cầu kiểm tra vị trí, `measure` yêu cầu đo lại số lượng. Các cảnh giữ lại, chưa dựng hay sai dòng mở cảnh không bổ sung vào số đã đối chiếu.
+4. `blocked` báo thiếu điều kiện, `review` cần xác minh và `candidate` là phương án để diễn tập. Với dữ liệu mới, pilot báo `production-design` khi cần xem lại. Không tự duyệt hoặc cấm dựng thử. Chuyển nhu cầu kiến trúc sang Đợt 17, model sang Đợt 18 và các phép thử không gian sang Đợt 19. Không sửa kịch bản, bind, nhận công trình hoặc ghi Atlas từ công đoạn này.
+
+Kiểm thử bằng `node --test pipeline/h3/venue/fit/*.test.mjs pipeline/h3/production-pilot.test.mjs agent-system/acceptance/bridge.test.mjs`.
+
+## Venue Fit commands
 
 | Phase | Input and decision | Output |
 |---|---|---|

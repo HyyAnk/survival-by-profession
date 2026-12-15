@@ -7,7 +7,7 @@ import { crowdGesture } from "./crowd-reaction.js";
 import { createSilhouettes } from "./crowd-silhouette.js";
 import { uploadInstances } from "./crowd-batches.js";
 import { createStrideSampler } from "./crowd-stride.js";
-import { plantCrowdFeet } from "./zombie-footing.js";
+import { pivotCrowdFeet, plantCrowdFeet } from "./zombie-footing.js";
 import { actZombie } from "./zombie-acting.js";
 import { makeZombieCrowdFaceTexture, patchHeadAtlas } from "./crowd-face-atlas.js";
 import { ZOMBIE_SKINS } from "./zombie-looks.js";
@@ -521,7 +521,7 @@ function crowdExpression(ev, member, cinematic) {
 // Blend from the preceding state. Falls and deaths already have their own transition.
 const POSE_BLEND = 0.3;
 const lerpArr = (a, b, w) => (Array.isArray(a) ? a.map((v, k) => v + (b[k] - v) * w) : a + (b - a) * w);
-export function crowdPose(ev, m, t, cinematic = false) {
+function blendedPose(ev, m, t, cinematic) {
   const pose = evalCrowdPose(ev, m, t, cinematic);
   const age = ev.stateAge;
   if (age == null || age >= POSE_BLEND || ev.prevState == null || ev.prevState === ev.state) return pose;
@@ -530,6 +530,13 @@ export function crowdPose(ev, m, t, cinematic = false) {
   const from = evalCrowdPose({ ...ev, state: ev.prevState }, m, t, cinematic);
   const w = smooth(age / POSE_BLEND);
   for (const k of Object.keys(pose)) pose[k] = lerpArr(from[k], pose[k], w);
+  return pose;
+}
+
+export function crowdPose(ev, m, t, cinematic = false) {
+  const pose = blendedPose(ev, m, t, cinematic);
+  if (cinematic && !m.living && ev.attention?.feet && (ev.state === CS_IDLE || ev.state === CS_SHAMBLE))
+    return pivotCrowdFeet(pose, ev.attention.feet);
   return pose;
 }
 
@@ -676,7 +683,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
   const support = createStrideSampler(evalCrowdPose);
   function rigPose(ev, member, t, tier = 0) {
     const pose = crowdPose(ev, member, t, cinematic);
-    if (tier && cinematic && !member.living && (ev.stateAge == null || ev.stateAge >= POSE_BLEND) &&
+    if (tier && cinematic && !member.living && !ev.attention?.feet && (ev.stateAge == null || ev.stateAge >= POSE_BLEND) &&
         (ev.state === CS_CHASE || ev.state === CS_SHAMBLE)) return crowdGesture(support(pose, ev), ev.reaction);
     if ([CS_IDLE, CS_SHAMBLE, CS_CHASE, CS_WALK, CS_PANIC_RUN, CS_FLEE, CS_COWER].includes(ev.state)) plantCrowdFeet(pose);
     return crowdGesture(pose, ev.reaction);

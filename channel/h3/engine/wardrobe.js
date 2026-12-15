@@ -1,3 +1,5 @@
+import { HEADWEAR } from "./wardrobe-accessories.js";
+
 // Each outfit is a set of ordinary rig D fields shared by the compiler, asset planner and renderer.
 export const OUTFITS = {
   doctor: { coat:"#e7e9de", trousers:"#42596a", shoes:"#39393b", lanyard:"#285674", trim:"coat" },
@@ -26,6 +28,27 @@ export const OUTFITS = {
 
 export const TOPS = ["overalls","hoodie","jacket","suit","coat","robe","dress","shirt"];
 
+// Compare the actual garment mesh. Dye, hair, trim and the role name do not count.
+export function garmentCut(look) {
+  const top = TOPS.find(key => look[key]) ?? "shirt";
+  return top === "shirt" && look.sleeves === "long" ? "shirtlong" : top;
+}
+
+export function withGarmentCut(look, cut) {
+  if (!cut || garmentCut(look) === cut) return look;
+  if (cut !== "shirtlong" && !TOPS.includes(cut)) throw new RangeError("Unknown garment cut: " + cut);
+  const result = { ...look };
+  const colour = look[TOPS.find(key => look[key])] ?? "#485564";
+  for (const key of TOPS) delete result[key];
+  result[cut === "shirtlong" ? "shirt" : cut] = colour;
+  if (cut === "shirtlong" || cut === "shirt") result.sleeves = cut === "shirtlong" ? "long" : "short";
+  else delete result.sleeves;
+  if (!result.trousers && !["dress", "robe", "overalls"].includes(cut)) result.trousers = "#394557";
+  // Resolved fields already hold the uniform's colours, insignia and accessories.
+  if (result.outfit && !OUTFITS[result.outfit][cut === "shirtlong" ? "shirt" : cut]) delete result.outfit;
+  return result;
+}
+
 export function outfitLook(cfg) {
   if (cfg.outfit == null) return cfg;
   if (!Object.hasOwn(OUTFITS, cfg.outfit)) throw new RangeError("Unknown outfit: " + cfg.outfit);
@@ -36,7 +59,6 @@ export function outfitLook(cfg) {
     for (const key of ["sleeves","tie","apron","trim"]) delete defaults[key];
     if (custom === "overalls" || custom === "dress") delete defaults.trousers;
   }
-  const hats = ["helmet","hardhat","cap","peakedCap","beanie"];
-  if (hats.some(key => cfg[key])) for (const key of hats) delete defaults[key];
+  if (HEADWEAR.some(key => cfg[key])) for (const key of HEADWEAR) delete defaults[key];
   return { clothingDamage:0, ...defaults, ...cfg };
 }

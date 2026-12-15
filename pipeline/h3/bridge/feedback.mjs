@@ -30,7 +30,8 @@ function changes(before,current) {
     else {
       if (a.revision && a.revision!==b.revision) reasons.push("source-or-guidance");
       if (a.engine!==b.engine || a.compiler?.symbol!==b.compiler?.symbol) reasons.push("integration");
-      if (a.build!==b.build || a.build && before.proof?.engine!==current.proof.engine) reasons.push("demo");
+      const engine = proof=>id==="wardrobe" ? proof?.wardrobe?.engine : proof?.engine;
+      if (a.build!==b.build || a.build && engine(before.proof)!==engine(current.proof)) reasons.push("demo");
     }
     if (reasons.length) entries.push({id,from:level(a),to:level(b),reasons});
   }

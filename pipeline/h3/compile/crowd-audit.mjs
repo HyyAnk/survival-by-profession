@@ -10,7 +10,7 @@ export function simulateCrowds(scene, cast, world) {
     if (!track || t < a.showAt || t >= (a.hideAt ?? Infinity)) return null;
     return rootAt(track, t);
   };
-  return compileCrowds({ sceneSpec: structuredClone(scene), cast, world, actorPosFn });
+  return compileCrowds({ sceneSpec: structuredClone(scene), cast, world, actorPosFn, tracks });
 }
 
 // Measure actual crossings through this opening, not people merely ending up beyond its wall.

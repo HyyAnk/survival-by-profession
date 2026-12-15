@@ -1,7 +1,8 @@
-import { outfitLook, TOPS } from "./wardrobe.js";
+import { outfitLook, OUTFITS, TOPS, withGarmentCut } from "./wardrobe.js";
 
 // Relative casting weights, sampled once at the point of origin. Never re-evaluate on movement.
 const profiles = {
+  civilian: {everyday:35,casual:24,commuter:23,polo:18},
   hospital: {patient:30,nurse:25,doctor:15,medic:10,cleaner:3,security:2,everyday:10,commuter:5},
   ward: {patient:55,nurse:22,doctor:10,medic:3,cleaner:3,everyday:7},
   nurses: {nurse:55,doctor:20,medic:15,patient:5,cleaner:5},
@@ -31,13 +32,17 @@ export function wardrobeProfile(category, room = "") {
   }
 }
 
+function identityHash(id) {
+  let h=2166136261;
+  for (const c of id) h=Math.imul(h ^ c.charCodeAt(0),16777619);
+  return h >>> 0;
+}
+
 export function outfitAt(profile, id, index=0) {
   if (!profile) return null;
   if (!Object.hasOwn(profiles,profile)) throw new RangeError("Unknown wardrobe profile: "+profile);
-  let h=2166136261;
-  for (const c of id) h=Math.imul(h ^ c.charCodeAt(0),16777619);
   // A coprime step distributes every complete hundred exactly, even for small groups.
-  let roll=((h>>>0) % 100 + 37 * index) % 100;
+  let roll=(identityHash(id) % 100 + 37 * index) % 100;
   for (const [outfit,weight] of Object.entries(profiles[profile])) {
     roll-=weight;
     if (roll<0) return outfit;
@@ -47,36 +52,71 @@ export function outfitAt(profile, id, index=0) {
 
 export function crowdOutfits(crowds) {
   const names=new Set();
+  const cuts = new Set();
   for(const crowd of crowds??[]) {
+    for (const cut of Object.values(crowd.wardrobeCuts ?? {})) cuts.add(cut);
     if (crowd.outfit) names.add(crowd.outfit);
     if (crowd.wardrobe && Object.hasOwn(profiles,crowd.wardrobe))
       for(const name of Object.keys(profiles[crowd.wardrobe])) names.add(name);
     for(const member of crowd.members??[]) if(member.outfit) names.add(member.outfit);
   }
-  return [...names].map(outfit=>[outfit,{outfit}]);
+  return [...names].map(outfit=>[outfit,{outfit}]).concat(
+    [...cuts].map(cut => ["cut/" + cut, withGarmentCut({shirt:"#485564"}, cut)]),
+  );
 }
 
 // Different dye lots keep adjacent civilians distinct without creating another rig.
-const colours = {
+const civilianColours = {
   everyday:["#996052","#637f90","#8d805c","#69586d","#63847a"],
   casual:["#697758","#475a72","#83504c"],
   commuter:["#575479","#726259","#485f6a"],
+};
+const poloColours = ["#758575","#856877","#797f91","#837363"];
+const colours = {
+  ...civilianColours,
   nurse:["#428b91","#5683aa","#716998"],
   patient:["#b1cfd1","#bec9d8","#c7d7c8"],
   office:["#9bb3ca","#d4d3d0","#ada4be"],
   pajamas:["#8493ac","#9c858b","#60828a"],
 };
 
+// Different cycles for cut, hair colour and fabric keep neighbours distinct across a row.
+const haircuts = ["side_part","bob","buzz","ponytail","curly_top","pixie",
+  "slick_back","top_bun","receding","lob","swept_crop","braid"];
+const hairColours = ["#302522","#554033","#252325","#78543e","#837c70","#392a23","#a18965"];
+
+export function extraHair(group, index) {
+  const hair = haircuts[(identityHash(group) + 5 * index) % haircuts.length];
+  const hairColor = hairColours[(identityHash("hair/" + group) + 3 * index) % hairColours.length];
+  return { hair, hairColor };
+}
+
+export function extraClothes(outfit, group, index) {
+  const dyes = outfit === "polo" ? poloColours : civilianColours[outfit];
+  if (!dyes) return {};
+  const top = TOPS.find(key => OUTFITS[outfit][key]);
+  // A cut tends to recur every 2–3 people. Change dye on a different cadence.
+  const dye = dyes[(identityHash("dye/" + group) + Math.floor(index / 2)) % dyes.length];
+  return { [top]: dye };
+}
+
 export function dressMember(member, crowd, override) {
+  const cut = crowd.wardrobeCuts?.[member.localIdx];
+  if (cut) member.wardrobeCut = cut;
+  const dyes = crowd.wardrobeDyes?.[member.localIdx];
   const outfit=override.outfit ?? crowd.outfit ?? outfitAt(crowd.wardrobe, crowd.id ?? "crowd", member.localIdx);
-  if (!outfit) return member;
+  if (!outfit) {
+    if (dyes?.shirt && !override.shirt && !crowd.palette?.shirts) member.shirt = dyes.shirt;
+    if (dyes?.trousers && !override.trousers && !crowd.palette?.trousers) member.trousers = dyes.trousers;
+    return member;
+  }
   const cfg=outfitLook({outfit});
   const top=TOPS.find(key=>cfg[key]);
-  const palette=colours[outfit];
+  const palette=member.living && outfit === "polo" ? poloColours : colours[outfit];
   const dye=palette?.[Math.floor(member.seed * palette.length)] ?? cfg[top];
-  const shirt=override.shirt ?? (crowd.palette?.shirts ? member.shirt : dye);
+  const shirt=override.shirt ?? (crowd.palette?.shirts ? member.shirt : dyes?.shirt ?? dye);
   const matching=outfit==="nurse" || outfit==="pajamas" || cfg.overalls;
-  const trousers=override.trousers ?? (crowd.palette?.trousers ? member.trousers : matching ? shirt : cfg.trousers ?? shirt);
+  const trousers=override.trousers ?? (crowd.palette?.trousers ? member.trousers : dyes?.trousers ?? (matching ? shirt : cfg.trousers ?? shirt));
   member.outfit=outfit;
   member.clothingDamage=override.clothingDamage ?? crowd.clothingDamage ?? 0;
   member.shirt=shirt;

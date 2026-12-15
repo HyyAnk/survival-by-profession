@@ -58,12 +58,14 @@ function wear(hem, seed) {
 
 export function tailor(material, cfg, part, clothes, hem) {
   const style = part === "trousers" ? (cfg.trim === "turnout" ? "boots" : null) : cfg.trim;
-  const detail=Object.hasOwn(trims,style) ? trims[style] : "";
+  const stripe = cfg.yellowStripe === true && part !== "trousers" && style !== "turnout";
+  const detail = (Object.hasOwn(trims,style) ? trims[style] : "") +
+    (stripe ? "if (x < 0.25 && abs(y-1.195)<0.016) diffuseColor.rgb=vec3(0.86,0.72,0.052);" : "");
   if (!detail && !clothes.enabled) return material;
   const code=clothes.enabled ? wear(hem ?? 0.18, Number.isInteger(cfg.zTear) ? Math.abs(cfg.zTear % 6) : 0) : "";
   const key = material.customProgramCacheKey();
   const previous = material.onBeforeCompile;
-  material.customProgramCacheKey = () => key + "|trim:" + style + (code ? "|wear:" + part + ":" + (cfg.zTear ?? 0) : "");
+  material.customProgramCacheKey = () => key + "|trim:" + style + (stripe ? "|yellowStripe" : "") + (code ? "|wear:" + part + ":" + (cfg.zTear ?? 0) : "");
   material.onBeforeCompile = function(shader, renderer) {
     previous.call(this, shader, renderer);
     if (code) shader.uniforms.uClothingDamage = clothes.damage;

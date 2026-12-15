@@ -1,6 +1,12 @@
 import { memberLook, separateLooks } from "./crowd-wardrobe.js";
 import { dressMember } from "./wardrobe-context.js";
-import { bearingAt, zombieManner } from "./zombie-acting.js";
+import { noticeZombie, zombieManner } from "./zombie-acting.js";
+import { AGENT_RADIUS, extractObstacles, segmentHitsSolid } from "./motion-obstacles.js";
+import { heardAt, soundEvents } from "./zombie-hearing.js";
+import { attentionAt, listen } from "./crowd-hearing.js";
+import { soundWaypoint } from "./zombie-route.js";
+import { passageStart } from "./motion-doors.js";
+import { reactionHeading } from "./zombie-reaction.js";
 import { constrainWalls, touchesWall, wallSide } from "./crowd-walls.js";
 import { prepareFlow } from "./crowd-flow.js";
 import { crowdReactions } from "./crowd-reaction.js";
@@ -26,7 +32,7 @@ import { vehicleAt, vehicleBox, TWO_WHEEL, addVehicleBumps } from "./motion-vehi
  */
 
 export const CROWD_SIM_HZ = 10;
-export const AGENT_RADIUS = 0.23;
+export { AGENT_RADIUS, extractObstacles } from "./motion-obstacles.js";
 // how far a body reaches past its centre toward a wall it faces: the dead lean in with the head and both arms
 // forward, the living a little (owner 2026-12-11: "các zombie tuyệt đối không được xuyên thấu qua các vùng tường
 // kín") — a wall keeps a body this much further off its FACE; at a wall's end (a door jamb) the plain radius stays,
@@ -223,140 +229,6 @@ function speedForPace(pace, height = 1, living = false) {
   return paceSpeed("z_chase") * k * height;
 }
 
-/** Extract solid AABBs, doorway openings, and interactive door descriptors from world.prefabs + city colliders. */
-export function extractObstacles(world) {
-  const solids = [];
-  const doors = new Map();
-  const openings = [];
-
-  for (const sp of world.prefabs || []) {
-    if (!sp) continue;
-    if (sp.type === "wall_box" && sp.collider !== false && Array.isArray(sp.pos) && Array.isArray(sp.size)) {
-      if (Array.isArray(sp.openings) && sp.openings.length) {
-        const alongX = sp.size[0] >= sp.size[2];
-        const L = alongX ? sp.size[0] : sp.size[2];
-        const H = sp.size[1];
-        const D = alongX ? sp.size[2] : sp.size[0];
-        const ops = [...sp.openings].sort((a, b) => a.x - b.x);
-        const addPart = (c, len, y0, h) => {
-          if (len <= 0.02 || h <= 0.02 || y0 > 1.7) return;
-          const cx = alongX ? sp.pos[0] + c : sp.pos[0];
-          const cz = alongX ? sp.pos[2] : sp.pos[2] - c;
-          const sx = alongX ? len : D;
-          const sz = alongX ? D : len;
-          solids.push({ id: sp.id, wall: true, minX: cx - sx * 0.5, maxX: cx + sx * 0.5, minZ: cz - sz * 0.5, maxZ: cz + sz * 0.5 });
-        };
-        let left = -L * 0.5;
-        for (const o of ops) {
-          addPart((left + (o.x - o.w * 0.5)) * 0.5, o.x - o.w * 0.5 - left, 0, H);
-          if (o.y > 0.25) addPart(o.x, o.w, 0, o.y);
-          else {
-            const ox = alongX ? sp.pos[0] + o.x : sp.pos[0];
-            const oz = alongX ? sp.pos[2] : sp.pos[2] - o.x;
-            openings.push({ x: ox, z: oz, w: o.w ?? 1.2, alongX });
-          }
-          left = o.x + o.w * 0.5;
-        }
-        addPart((left + L * 0.5) * 0.5, L * 0.5 - left, 0, H);
-      } else if (sp.pos[1] - sp.size[1] * 0.5 < 1.8) {
-        solids.push({
-          id: sp.id,
-          wall: true,
-          minX: sp.pos[0] - sp.size[0] * 0.5,
-          maxX: sp.pos[0] + sp.size[0] * 0.5,
-          minZ: sp.pos[2] - sp.size[2] * 0.5,
-          maxZ: sp.pos[2] + sp.size[2] * 0.5,
-        });
-      }
-    } else if ((sp.type === "booking_desk" || sp.type === "holding_bench" || sp.type === "trash_bin" || sp.type === "chair") && sp.id) {
-      const w = sp.width ?? (sp.type === "trash_bin" ? 0.4 : 0.46);
-      const d = sp.depth ?? (sp.type === "trash_bin" ? 0.4 : 0.44);
-      solids.push({
-        id: sp.id,
-        minX: sp.pos[0] - w * 0.5,
-        maxX: sp.pos[0] + w * 0.5,
-        minZ: sp.pos[2] - d * 0.5,
-        maxZ: sp.pos[2] + d * 0.5,
-      });
-    } else if (sp.type === "dressing" && Array.isArray(sp.colliders) && sp.colliders.length) {
-      // a hero-set dressing's solid parts (a shelf unit: prefabs-dressing.js `colliders: [{ p, s }]`, world metres) —
-      // the crowd keeps out of them like the actors do (H3-E903 s04: civilians walked through the dock shelf)
-      sp.colliders.forEach((c, k) => {
-        if (!Array.isArray(c?.p) || !Array.isArray(c?.s) || (c.p[1] ?? 0) - (c.s[1] ?? 0) / 2 > 1.7) return;
-        solids.push({ id: `${sp.id}:c${k}`, minX: c.p[0] - c.s[0] / 2, maxX: c.p[0] + c.s[0] / 2, minZ: c.p[2] - c.s[2] / 2, maxZ: c.p[2] + c.s[2] / 2 });
-      });
-    } else if (sp.type === "kit_item" && sp.collider === "solid" && Array.isArray(sp.pos)) {
-      const sx = Array.isArray(sp.size) ? sp.size[0] : 0.7;
-      const sz = Array.isArray(sp.size) ? sp.size[2] : 0.7;
-      solids.push({
-        id: sp.id || sp.item || "kit_item",
-        minX: sp.pos[0] - sx * 0.5,
-        maxX: sp.pos[0] + sx * 0.5,
-        minZ: sp.pos[2] - sz * 0.5,
-        maxZ: sp.pos[2] + sz * 0.5,
-      });
-    } else if (sp.type === "gym_double_doors") {
-      const id = sp.id || "gym_doors";
-      const [gx, , gz] = sp.pos;
-      const rot = sp.rotY ?? 0;
-      const hw = (sp.width ?? 2.4) * 0.5;
-      const hd = 0.22;
-      openings.push({ x: gx, z: gz, w: hw * 2, alongX: Math.abs(Math.sin(rot)) < 0.5 });
-      doors.set(id, {
-        id,
-        type: "gym_double_doors",
-        cx: gx,
-        cz: gz,
-        rotY: rot,
-        nx: Math.sin(rot),
-        nz: Math.cos(rot),
-        halfW: hw,
-        halfD: hd,
-        openAt: sp.state === "open" ? 0 : (sp.openAt ?? sp.openAnim?.openStart ?? null),
-        breakThreshold: sp.crowdBreak?.threshold ?? null,
-        breakHold: sp.crowdBreak?.hold ?? 3.0,
-        brokenAt: sp.state === "broken" ? 0 : (sp.breakAt ?? null),
-      });
-    } else if (sp.type === "hinged_door" || (sp.type === "cell_door" && sp.hinged)) {
-      const id = sp.id || sp.type;
-      const w = sp.width ?? 1.1;
-      const oriented = Boolean(sp.pos || sp.rotY != null || sp.wall);
-      const WALL_ROTY = { back: 0, front: Math.PI, left: Math.PI * 0.5, right: -Math.PI * 0.5 };
-      const rot = oriented ? (sp.rotY ?? WALL_ROTY[sp.wall] ?? (sp.dir === -1 ? Math.PI : 0)) : 0;
-      const alignX = sp.alignX ?? (sp.type === "cell_door" ? -1 : sp.hinge === "right" ? -1 : 1);
-      let cx, cz;
-      if (oriented && sp.pos) {
-        cx = sp.pos[0];
-        cz = sp.pos[2];
-      } else {
-        const px = sp.pivot ? sp.pivot[0] : sp.pos[0] + 0.52;
-        const pz = sp.pivot ? sp.pivot[2] : sp.pos[2];
-        cx = px + alignX * w * 0.5 * Math.cos(rot);
-        cz = pz - alignX * w * 0.5 * Math.sin(rot);
-      }
-      const openAt = sp.state === "open" ? 0 : (sp.openAnim?.openStart ?? sp.swing?.openAt ?? sp.openAt ?? null);
-      openings.push({ x: cx, z: cz, w, alongX: Math.abs(Math.sin(rot)) < 0.5 });
-      doors.set(id, {
-        id,
-        type: sp.type,
-        cx,
-        cz,
-        rotY: rot,
-        nx: Math.sin(rot),
-        nz: Math.cos(rot),
-        halfW: w * 0.52,
-        halfD: 0.14,
-        openAt,
-        breakThreshold: sp.crowdBreak?.threshold ?? null,
-        breakHold: sp.crowdBreak?.hold ?? 3.0,
-        brokenAt: sp.state === "broken" ? 0 : (sp.breakAt ?? null),
-      });
-    }
-  }
-
-  return { solids, doors, openings };
-}
-
 function pointInPoly(pts, x, z) {
   let c = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
@@ -410,6 +282,7 @@ function generateMembers(crowd, idxOffset, solids, rnd) {
     const sidePref = rnd() < 0.5 ? 1 : -1;
     // each body its own pace (the same draw as before, a wider spread): the living 0.88–1.10, the dead 0.80–1.12
     const spreadU = rnd();
+    const speedScale = isLiving ? 0.88 + spreadU * 0.22 : 0.8 + spreadU * 0.32;
     return dressMember({
       idx: idxOffset + i,
       localIdx: i,
@@ -418,7 +291,8 @@ function generateMembers(crowd, idxOffset, solids, rnd) {
       seed,
       sidePref,
       height,
-      speed: baseSpeed * (isLiving ? 0.88 + spreadU * 0.22 : 0.8 + spreadU * 0.32),
+      speed: baseSpeed * speedScale,
+      chaseSpeed: isLiving ? null : speedForPace("z_chase", height) * speedScale,
       // how quick this body reacts (0 = at once, 1 = slow) and how hard it runs in a panic (jog 200 % .. near sprint 252 %)
       react: seedHash(seed, 1),
       manner: isLiving ? null : zombieManner(seedHash(seed, 4)),
@@ -551,28 +425,6 @@ function resolveTarget(crowd, t, actorPosFn, doors) {
   }
   if (!tgt || tgt === "living" || tgt.crowd) return { pt: null, pace, dynamic: tgt };
   return { pt: resolvePointRef(tgt, t, actorPosFn, doors), pace, dynamic: null };
-}
-
-/** Check if segment (ax,az)->(bx,bz) crosses an axis-aligned solid AABB. */
-function segmentHitsSolid(ax, az, bx, bz, solids, pad = AGENT_RADIUS) {
-  const dx = bx - ax, dz = bz - az;
-  for (const s of solids) {
-    const minX = s.minX - pad, maxX = s.maxX + pad, minZ = s.minZ - pad, maxZ = s.maxZ + pad;
-    let t0 = 0, t1 = 1;
-    for (const [p0, dp, lo, hi] of [[ax, dx, minX, maxX], [az, dz, minZ, maxZ]]) {
-      if (Math.abs(dp) < 1e-8) {
-        if (p0 < lo || p0 > hi) { t0 = 2; break; }
-      } else {
-        let u0 = (lo - p0) / dp, u1 = (hi - p0) / dp;
-        if (u0 > u1) { const tmp = u0; u0 = u1; u1 = tmp; }
-        t0 = Math.max(t0, u0);
-        t1 = Math.min(t1, u1);
-        if (t0 > t1) break;
-      }
-    }
-    if (t0 <= t1 && t1 > 0.02 && t0 < 0.98) return true;
-  }
-  return false;
 }
 
 /** Funnel steering around walls toward the nearest doorway/opening on the path to `pt`. */
@@ -855,7 +707,7 @@ function stepMoundField(mf, mi, dt, t, members, st) {
 /**
  * Compile and bake all `scene.crowds[]` deterministically.
  */
-export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = null, cast = null }) {
+export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = null, cast = null, tracks = null }) {
   const specs = sceneSpec?.crowds;
   if (!Array.isArray(specs) || !specs.length) return null;
 
@@ -1036,6 +888,9 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     hz: 0,
     stirAt: null,
     stirCue: null,
+    sound: null,
+    pendingSound: null,
+    previousCues: null,
     gaitFast: false,
     stateT0: 0,
     prevState: CS_IDLE,
@@ -1059,6 +914,9 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
   };
   let t0Tick = 0;
   const wallSolids = solids.filter((b) => b.wall);
+  const hearingSpace = { walls: wallSolids, doors, solids, openings };
+  const sounds = soundEvents(sceneSpec, world, XF.fx, actorPosFn ?? rootOf, tracks);
+  let nextSound = 0;
   const furnishings = solids.filter((b) => !b.wall);
   // steering snapshot (see step 2) + its grid
   const SCELL = 1.3;
@@ -1162,18 +1020,9 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
   for (let f = 0; f < frames; f++) {
     const t = f * dt;
     t0Tick = t;
-    // loud things this tick (shots, blasts): the dead within 25 m notice them at once (crowd-sim stir)
-    const cuesNow = [];
-    for (const sh of shotEvents) {
-      if (t >= sh.t && t < sh.t + dt && actorPosFn) {
-        const sp = actorPosFn(sh.actor, t);
-        if (sp) cuesNow.push([sp.x, sp.z]);
-      }
-    }
-    for (const ex of explosions) {
-      const te = ex.t ?? 0;
-      if (t >= te && t < te + dt) cuesNow.push([ex.at[0], ex.at.length >= 3 ? ex.at[2] : ex.at[1]]);
-    }
+    const firstSound = nextSound;
+    while (nextSound < sounds.length && sounds[nextSound].t <= t + 1e-8) nextSound++;
+    const cuesNow = sounds.slice(firstSound, nextSound);
 
     // 0) Evaluate scripted kills, explosions, collapses at this time
     for (const ex of explosions) {
@@ -1743,7 +1592,11 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         resolvedPt = bestPt;
       }
 
-      const rawPt = resolvedPt || (mf ? [mf.ax, mf.az] : null);
+      const targetActor = m.crowdSpec.target?.actor;
+      const sound = !guidance && !mf && listen(m, s, t, cuesNow, hearingSpace, resolvedPt,
+        resTgt.dynamic || (targetActor && !zombieActorIds.has(targetActor)));
+      if (sound) pace = "z_chase";
+      const rawPt = sound || resolvedPt || (mf ? [mf.ax, mf.az] : null);
       const restK = m.living ? (s.panicked ? KIN.livingRun : KIN.livingWalk) : KIN.dead;
       if (!rawPt) {
         s.state = CS_IDLE;
@@ -1758,7 +1611,8 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         continue;
       }
 
-      const pt = m.living || openings.length ? steerThroughOpening(s.x, s.z, rawPt, solids, openings) : rawPt;
+      const bend = sound && soundWaypoint(s,hearingSpace,t);
+      const pt = bend || (m.living || openings.length ? steerThroughOpening(s.x, s.z, rawPt, solids, openings) : rawPt);
       const dx = pt[0] - s.x, dz = pt[1] - s.z;
       const dist = Math.hypot(dx, dz) || 1e-4;
       const vx = dx / dist, vz = dz / dist;
@@ -1778,20 +1632,22 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         K = fast ? KIN.livingRun : KIN.livingWalk;
       } else {
         const chasePace = pace === "z_chase" || pace === "chase" || pace === "z_run" || pace === "run";
-        stepSpeed = pace !== m.pace ? speedForPace(pace, m.height, false) * (m.speed / Math.max(1e-3, speedForPace(m.pace, m.height, false))) : m.speed;
+        stepSpeed = sound ? m.chaseSpeed : pace !== m.pace
+          ? speedForPace(pace, m.height, false) * (m.speed / Math.max(1e-3, speedForPace(m.pace, m.height, false))) : m.speed;
         K = KIN.dead;
         if (chasePace && m.crowdSpec.stir !== false) {
           // the dead do not all charge at once (owner 2026-12-11): until one notices (the target within noticeR, a shot /
-          // blast within 25 m, a stirred one within 3 m) it shambles toward the sound; when it notices it still drifts
-          // for its reaction time (0.2–1.5 s: further / out of sight = later), then lurches into the chase
+          // blast within 25 m, a stirred one within 3 m) it shambles along the route.
+          // Check the stride and pivot before accelerating. Timed routes keep their clock.
           if (s.stirAt == null) {
-            let cue = distRaw <= noticeOf(m.crowdSpec) ? rawPt : null;
-            if (!cue) for (const c of cuesNow) if (Math.hypot(c[0] - s.x, c[1] - s.z) <= 25) { cue = c; break; }
+            let cue = (sound && s.sound) || (distRaw <= noticeOf(m.crowdSpec) ? rawPt : null);
+            if (!cue && m.crowdSpec.hearing !== false) cue = heardAt(cuesNow, s.x, s.z, hearingSpace)?.point;
             if (!cue) cue = nearStirred(i, t);
             if (cue) {
               const los = !wallSolids.length || !segmentHitsSolid(s.x, s.z, rawPt[0], rawPt[1], wallSolids, 0.05);
-              s.stirAt = t + clamp(0.2 + 0.85 * clamp(distRaw / 16, 0, 1) + (los ? 0 : 0.35) + (m.react - 0.5) * 0.5, 0.2, 1.5);
-              s.stirCue = { start: t, end: s.stirAt, yaw: Math.atan2(cue[0] - s.x, cue[1] - s.z) };
+              const delay = clamp(0.2 + 0.85 * clamp(distRaw / 16, 0, 1) + (los ? 0 : 0.35) + (m.react - 0.5) * 0.5, 0.2, 1.5);
+              s.stirCue = noticeZombie(m, s, t, delay, cue, Math.atan2(vx, vz));
+              s.stirAt = s.stirCue.end;
             }
           }
           if (s.stirAt == null || t < s.stirAt) {
@@ -1801,6 +1657,12 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
             if (!noticed && !m.explicitSpeed && !m.promoteActor && !m.crowdSpec.targets && !m.crowdSpec.flow) {
               if (m.manner === 2 && t - m.t0 < 1.2 + m.react * 1.8) stepSpeed = 0;
               if (m.manner === 4) stepSpeed *= 0.78;
+            }
+            if (noticed && !s.stirCue.fixed) {
+              integrate(s, 0, 0, KIN.dead, 0, 0);
+              s.yaw = wrapAngle(reactionHeading(s.stirCue, t));
+              s.state = CS_IDLE;
+              continue;
             }
             K = KIN.deadSlow;
             s.state = CS_SHAMBLE;
@@ -1828,7 +1690,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     }
     // 3) Iterative separation + solid/door constraint solver (6 passes prevents doorway pile-ups / overlaps)
     const minDist = AGENT_RADIUS * 2.0;
-    const isDoorOpen = (door) => (door.openAt != null && t >= door.openAt) || (door.brokenAt != null && t >= door.brokenAt);
+    const isDoorOpen = (door) => passageStart(door,t) != null;
     const doorHits = new Uint8Array(N);
     const doorPressedBy = doorIds.map(() => new Uint8Array(N));
     const nearCount = new Uint8Array(N);
@@ -2033,7 +1895,8 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         s.vz = 0;
       } else {
         let vx = (s.x - s.prevX) / dt, vz = (s.z - s.prevZ) / dt;
-        const vmax = Math.max(m.speed, m.living ? speedForPace("panic", m.height, true) : m.speed) * 1.15;
+        const vmax = Math.max(m.speed, m.living ? speedForPace("panic", m.height, true) :
+          s.sound ? speedForPace("z_chase", m.height, false) : m.speed) * 1.15;
         const vl = Math.hypot(vx, vz);
         if (vl > vmax) { vx *= vmax / vl; vz *= vmax / vl; }
         s.vx = vx;
@@ -2117,7 +1980,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         const x0 = o.x, z0 = o.z;
         for (const box of furnishings) pushOutOfBox(o, box.minX, box.maxX, box.minZ, box.maxZ, AGENT_RADIUS);
         for (const door of doorList) {
-          const open = (door.openAt != null && tt >= door.openAt) || (door.brokenAt != null && tt >= door.brokenAt);
+          const open = passageStart(door,tt) != null;
           if (!open) collideWithDoor(o, door, AGENT_RADIUS + 0.03);
         }
         return Math.hypot(o.x - x0, o.z - z0);
@@ -2318,7 +2181,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       alive: killAge < 0,
       reaction: killAge < 0 && fallAge < 0 ? reactions.sample(i,t) : null,
       marked: killAge >= 0 && !!s.marked,
-      attention: bearingAt(s.stirCue, t, yaw),
+      attention: attentionAt(s, t, yaw),
       visible,
     };
   }

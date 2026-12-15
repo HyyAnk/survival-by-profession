@@ -1,6 +1,8 @@
 import { cinematicView } from "./cinematic-view.mjs";
 import { project } from "../projection.mjs";
 import { axisSide } from "../../../channel/h3/engine/camera-kit.js";
+import { prefabBox, resolveCut, segmentHitsBox } from "../../../channel/h3/engine/cutaway.js";
+import { LIFT } from "../../../channel/h3/engine/hat-cue.js";
 
 const overlap = (s, a, b) => s.t0 < b && s.t1 > a;
 const round = (n) => +n.toFixed(3);
@@ -133,4 +135,58 @@ export function filmView(scene, cast, world, sim) {
     return !side(a) || side(a) === side(b);
   }
   return { measure, preservesAxis };
+}
+
+// Check the head at detachment and at hand release on the final camera, even
+// when the edit cuts mid-action. This is a framing estimate, not a grip test.
+export function hatCoverage(scene,cast,world,sim) {
+  const hats = scene.hatMotions?.filter(h => !h.resting);
+  if (!hats?.length) return [];
+  const view = filmView(scene,cast,world,sim);
+  return hats.flatMap(h => {
+    const times = h.mode === "remove" ? [h.at,h.at+LIFT] : [h.at];
+    return times.map(t => {
+      const shot = scene.camera.shots.findIndex(s => s.t0 <= t && t < s.t1);
+      const cue = {actor:h.actor,key:h.key,at:round(t),line:h.line,shot};
+      if (shot < 0) return {...cue,visible:0,samples:0,ok:false};
+      const s = scene.camera.shots[shot];
+      const {visible,samples,ok} = view.measure(s,{...cue,t0:Math.max(s.t0,t-.1),t1:Math.min(s.t1,t+.1)});
+      return {...cue,visible,samples,ok};
+    });
+  });
+}
+
+// Test the garment itself. A head above a partition is not evidence of a second outfit.
+export function wardrobeProjection(scene, cast, world, sim) {
+  const view = cinematicView(scene, cast, world);
+  const ids = Object.keys(scene.actors);
+  const walls = (world.prefabs ?? []).map((p, i) => ({ p, i }))
+    .filter(({ p }) => ["wall_box", "floor_plane", "ceiling_plane"].includes(p.type) && !p.openings?.length)
+    .map(({ p, i }) => ({ box: prefabBox(p), i })).filter(w => w.box);
+  return shot => {
+    const samples = [0, .25, .5, .75, .999].map(u => view.camera(shot, shot.t0 + u * (shot.t1 - shot.t0))?.pos).filter(Boolean);
+    const { hidden } = resolveCut(world, shot, samples);
+    const solid = walls.filter(w => !hidden.has(w.i));
+    return t => {
+      const cam = view.camera(shot, t);
+      if (!cam) return null;
+      const figures = [];
+      function add(id, point, radius) {
+        const chest = body(cam, point, radius, id);
+        if (!chest || Math.abs(chest.x) > 1 || Math.abs(chest.y) > 1) return;
+        if (!solid.some(w => segmentHitsBox(cam.pos, point, w.box))) figures.push(chest);
+      }
+      for (const id of ids) {
+        const p = view.pose(id, t);
+        if (p) add(id, p.chest, p.radius * .83);
+      }
+      for (const m of sim?.members ?? []) {
+        if (t < m.t0) continue;
+        const q = sim.evalMember(m.idx, t);
+        if (q.visible && q.alive && q.fallAge < 0) add(m.idx, [q.x, q.y + 1.17 * m.height, q.z], .18 * m.height);
+      }
+      figures.sort((a, b) => a.z - b.z);
+      return figures.filter(h => visible(h, figures));
+    };
+  };
 }

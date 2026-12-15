@@ -337,7 +337,7 @@ export async function checkVehicleStage({ scene: scene0, cast: cast0, world: wor
   if (scene.crowds?.length) {
     const { compileCrowds } = await imp("crowd-sim.js");
     const pos = (id, tt) => (tracks.get(id) ? rootAt(tracks.get(id), tt) : null);
-    crowd = compileCrowds({ sceneSpec: scene, world, cast, actorPosFn: pos, rootOf: pos });
+    crowd = compileCrowds({ sceneSpec: scene, world, cast, actorPosFn: pos, rootOf: pos, tracks });
   }
   const crowdHitAt = new Map(); // `${veh}|${idx}` -> t
   for (const h of crowd?.vehicleHits || []) crowdHitAt.set(`${h.vehicle}|${h.idx}`, h.t);

@@ -91,15 +91,18 @@ export function preloadRigAssets(names = RIG_ASSET_NAMES) {
  */
 export function rigAssetsFor(castEntries, sceneSpec = null) {
   const names = new Set(RIG_BASE_ASSETS);
-  const want = (h) => {
+  const zombies = new Set();
+  const want = (h, zombie = false) => {
     for (const shape of typeof h === "string" ? [h] : h ? [h.L, h.R] : []) {
+      if (zombie && (shape === "flat" || shape === "spread")) names.add(CLAW_SHAPE_ASSETS.reach);
       const asset = HAND_SHAPE_ASSETS[shape] || CLAW_SHAPE_ASSETS[shape];
       if (asset) names.add(asset);
     }
   };
-  for (const [, actor] of [...castEntries,...crowdOutfits(sceneSpec?.crowds)]) {
+  for (const [id, actor] of [...castEntries,...crowdOutfits(sceneSpec?.crowds)]) {
     const cfg = outfitLook(actor);
-    want(cfg.hands);
+    if (cfg.zombie) zombies.add(id);
+    want(cfg.hands, cfg.zombie);
     if (!cfg.zombie && !cfg.hands) {
       want("open");
       want("cup");
@@ -116,10 +119,18 @@ export function rigAssetsFor(castEntries, sceneSpec = null) {
       for (const asset of (long && LONG_SLEEVE_ASSETS[key]) || assets) names.add(asset);
     }
   }
-  for (const spec of Object.values((sceneSpec && sceneSpec.actors) || {})) {
-    for (const seg of spec.tracks || []) want(seg.hands);
+  for (const [id,spec] of Object.entries(sceneSpec?.actors || {})) {
+    const zombie = zombies.has(id);
+    for (const seg of spec.tracks || []) want(seg.hands, zombie);
     // a motion actor: its clips name hand shapes as they go (point, cup, flat …), so every shape is loaded
-    if (spec.motion) for (const asset of Object.values(HAND_SHAPE_ASSETS)) names.add(asset);
+    const motion = spec.motion;
+    if (!motion) continue;
+    for (const asset of Object.values(HAND_SHAPE_ASSETS)) names.add(asset);
+    // A turning actor is still living in cast.json. Both the build and runtime
+    // must include the zombie variants before the motion track is compiled.
+    const turns = segs => segs?.some(s => /^turn_(fast|slow|wake)$/.test(s.clip));
+    if (zombie || turns(motion.segs) || turns(motion.upper) || motion.layers?.some(layer => turns(layer.segs)))
+      for (const asset of Object.values(CLAW_SHAPE_ASSETS)) names.add(asset);
   }
   return [...names];
 }

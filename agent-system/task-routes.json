@@ -9,7 +9,7 @@
     "venue-fit": {
       "roles": ["DIRECTOR"],
       "read": ["h3-venue-script-fit#Design workflow", "h3-venue-requirements"],
-      "boundary": "Đánh giá bằng báo cáo chỉ đọc. Không bind, không claim công trình, không đổi địa điểm."
+      "boundary": "Chỉ đọc khi đánh giá. Khi lập kế hoạch, chỉ ghi báo cáo cục bộ. Không bind, không claim công trình, không đổi địa điểm."
     },
     "demo": {
       "roles": ["DIRECTOR", "PRODUCTION"],
@@ -198,6 +198,19 @@
       "output": "Bản khóa và bằng chứng bàn giao hoặc phần còn thiếu",
       "verify": "Kiểm tra final và draft_vNN.fights.json theo 09–10 trước khi khóa. Mọi [FIGHT] có kết quả tiêu diệt ngắn, rà thời lượng toàn phim. Chạy production trên bản khóa. Xác nhận bàn giao bằng chứng thực tế. Không tự nhập tập."
     },
+    "production.design": {
+      "component": "venue.fit",
+      "mode": "build",
+      "roles": ["DIRECTOR", "PRODUCTION"],
+      "title": "Lập kế hoạch phim trường",
+      "match": ["kế hoạch phim trường", "lập kế hoạch bối cảnh", "production design", "phân tích phim trường", "lập danh sách phim trường"],
+      "read": ["h3-venue-script-fit"],
+      "optional": ["h3-venue-compare", "h3-venue-rehearsal"],
+      "input": "episode.json của H3 và báo cáo biên dịch nếu muốn đối chiếu",
+      "scope": "Chỉ tạo production-design.md và .json bên trong tập",
+      "output": "Kế hoạch theo địa điểm, cảnh, nhu cầu kiến trúc và đạo cụ",
+      "verify": "Đối chiếu nguồn, tổng số cảnh, địa điểm chưa gắn Atlas, cảnh giữ lại và model còn thiếu."
+    },
     "story.feasibility": {
       "component": "venue.fit",
       "mode": "inspect",
@@ -217,7 +230,7 @@
       "match": ["dựng thử", "xem thử cảnh", "xem trước cảnh", "xem thử part", "preview", "demo", "render thử", "tạo bản xem thử", "build thử", "dựng demo", "xem trước part", "làm demo", "dựng thử part"],
       "read": [],
       "optional": ["h3-e902-phase7#Dùng cho tập mới"],
-      "input": "Demo tập cần mã tập, cảnh hoặc Part, episode.json, timeline.json và voice/narration.wav. Riêng thử nhịp kể ngày 30 H3-E047 dùng pilot/day30_v01.json cùng Outline v01 tại S.",
+      "input": "Demo tập cần mã tập, cảnh hoặc Part, episode.json, timeline.json và voice/narration.wav. Thử nhịp kể ngày 30 H3-E047 dùng pilot/day30_v01.json cùng Outline v01 tại S. WP5 dùng lời thử tích hợp và Kokoro tại V.",
       "scope": "V/episodes/_h3_demo_* độc lập",
       "output": "Demo hoặc báo cáo build-only theo yêu cầu",
       "verify": "Đọc demo.json, kiểm tra đúng số cảnh, bản thu và engine. Chỉ báo có MP4 nếu đã render và xem."
@@ -244,7 +257,7 @@
       "optional": ["stories", "script-agent-places-needs-prompt", "bridge-contract"],
       "input": "Bản khóa đúng mã và nguồn Drive",
       "scope": "V/episodes/<tập>/ và lịch sử địa điểm Atlas",
-      "output": "Bản nguồn cục bộ và episode.json",
+      "output": "Bản nguồn cục bộ, episode.json và kế hoạch phim trường H3",
       "verify": "Đọc mã thoát và cảnh báo, không tự dùng --force."
     },
     "production.voice": {

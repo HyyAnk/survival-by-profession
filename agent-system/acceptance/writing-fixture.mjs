@@ -60,6 +60,10 @@ export function sandbox(t) {
     fs.rmSync(root, {recursive: true, force: true});
   });
   for (const file of ["pipeline/ingest.mjs", "pipeline/atlas/lib.mjs", "pipeline/atlas/current/catalogue.mjs",
+    "channel/atlas/venue_sets.json", "pipeline/h3/venue/catalog.mjs", "pipeline/h3/venue/lot-geometry.mjs",
+    "pipeline/h3/venue/film-sets.mjs",
+    ...["design","design-io","design-evidence","design-report","requirements","contract","narrative",
+      "compare","measure","plan-facts"].map(s=>"pipeline/h3/venue/fit/"+s+".mjs"),
     "channel/h3/engine/atlas-area.js", "channel/h3/engine/face-performance.js", "channel/h3/engine/visemes.js",
     ...["common", "production-method", "script", "score-v7", "h3-writing",
       "script-check", "script-source", "atlas-sites", "layout", "continuity"].map(s => "pipeline/lib/" + s + ".mjs")])

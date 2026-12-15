@@ -79,6 +79,16 @@ function film() {
   };
 }
 
+test("set concerns reach the screening without changing legacy reports", () => {
+  const f = film();
+  assert.equal(pilotCoverage(f).productionDesign, undefined);
+  f.compilation.productionDesign = { status: "blocked", checked: 1, missingAssets: 2 };
+  const result = pilotCoverage(f);
+  assert.equal(pilotStatus(result), "review");
+  assert.ok(result.review.includes("production-design"));
+  assert.equal(result.productionDesign.missingAssets, 2);
+});
+
 test("fight timing clips takes to the action and separates dialogue, narration and room for effects", () => {
   const f = film();
   const stage = f.stages[0].data;

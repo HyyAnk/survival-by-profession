@@ -58,7 +58,7 @@ Các nhiệm vụ `edit` có vai trò `ENGINEER` tự nhận [A8.1](../ARCHITECT
 | Gốc hoặc lĩnh vực | Ví dụ nhiệm vụ |
 |---|---|
 | [Script Room](../domains/script-room.md) | `story.review`, `story.revise`, `story.write` |
-| [Venue Fit](../domains/venue-fit.md) | `story.feasibility` |
+| [Venue Fit](../domains/venue-fit.md) | `story.feasibility`, `production.design` |
 | [Demo](../domains/demo.md) | `production.preview` |
 | [Sản xuất H3](../domains/h3-production.md) | `production.ingest`, `production.build`, `render.patch` |
 | [Engine H3](../domains/h3-engine.md) | `animation.motion`, `camera.fix` |

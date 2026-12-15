@@ -95,6 +95,18 @@ test("S5 credits a silent response to the correct listener and rejects invalid d
   );
 });
 
+test("S3 highlights you by default and preserves per-scene choices on recompile", (t) => {
+  const { read, save, compile } = compileSample(t, { name: "hero", md, notes });
+  const [a, b] = read("compile_report.json").stages.map(({ id }) => "stages/" + id + "/world.json");
+  const custom = { actor: "you", line: { width: 2 }, glow: false, auto: false };
+  for (const file of [a, b]) assert.deepEqual(read(file).hero, { actor: "you" });
+  save("h3/" + a, { ...read(a), hero: false });
+  save("h3/" + b, { ...read(b), hero: custom });
+  compile();
+  assert.equal(read(a).hero, false);
+  assert.deepEqual(read(b).hero, custom);
+});
+
 test("voice to S3 keeps June's performance and radio across the cut and a partial rebuild", (t) => {
   const real = process.env.H3_PERFORMANCE_AUDIO === "1";
   const { dir, ep, save, read, compile } = compileSample(t, { name: "performance", md, notes, real });

@@ -181,6 +181,7 @@
     "h3-venue-list": {"repo":"video","path":"docs/h3-venue-list.md","component":"venue.sets","status":"reference","note":"Sinh bằng venue-board.mjs --md từ channel/atlas/venue_sets.json."},
     "h3-venue-pilot": {"repo":"video","path":"docs/h3-venue-pilot.md","component":"venue.sets","status":"example"},
     "h3-venue-pilot2": {"repo":"video","path":"docs/h3-venue-pilot2.md","component":"venue.fit","status":"example"},
+    "h3-film-props": {"repo":"video","path":"docs/h3-film-props.md","component":"h3.scene-compiler","status":"active"},
     "h3-venue-rehearsal": {"repo":"video","path":"docs/h3-venue-rehearsal.md","component":"venue.fit","status":"active"},
     "h3-venue-requirements": {"repo":"video","path":"docs/h3-venue-requirements.md","component":"venue.fit","status":"active"},
     "h3-venue-script-fit": {"repo":"video","path":"docs/h3-venue-script-fit.md","component":"venue.fit","status":"active","sections":{"Decision to make":"proposal","Design workflow":"active","Two acceptance examples":"example"}},

@@ -172,6 +172,8 @@ test("background movement follows narration without overfilling the spawn area",
     ],
   };
   const [group] = backgroundCast([spec], 50, [{ id: "a", a: 11.25 }]);
+  assert.equal(group.wardrobe, "civilian");
+  assert.equal(backgroundCast([{ ...spec, kind: "zombie", route: [{ to: [1,2], pace: "z_wander" }] }], 50, [])[0].wardrobe, undefined);
   assert.equal(group.targets[1].t, 11.25);
   assert.equal(group.count, 8);
   assert.throws(() => backgroundCast([{ ...spec, count: 30 }], 50, []), /Invalid background group/);

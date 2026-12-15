@@ -1,6 +1,9 @@
 import { prepareVenue, venueWorld } from "./venue-actions.js";
 import { venueRuntime } from "./venue-runtime.js";
 import { movingChairs } from "./desk-contact.js";
+import { handPerformance, usesHumanHands } from "./hand-performance.js";
+import { stageHats } from "./hat-motion.js";
+import { hatErrors } from "./hat-cue.js";
 import * as THREE from "../vendor/three.module.js";
 import { loadTextureMap, makeToonGradient, makeScorchShieldTexture } from "./materials.js";
 import { createH3Renderer, createOutlineComposer } from "./renderer.js";
@@ -403,15 +406,17 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
 
   // Build actors from cast.json (supports either map or array)
   // rig v3 variant D wears sculpted accessories (GLB): load them before the first figure is built
-  if (castEntries.length || sceneSpec.crowds?.length) await preloadRigAssets(rigAssetsFor(castEntries, sceneSpec));   // every figure is D
+  if (castEntries.length || sceneSpec.crowds?.length || sceneSpec.hatMotions?.length) await preloadRigAssets(rigAssetsFor(castEntries, sceneSpec));   // every figure is D
   const figures = new Map();
+  const groupedHands = usesHumanHands(sceneSpec);
   const lives = new Map();
   const applyVenue = (sceneSpec.venueActions || world.components?.some(c => c.open || c.on))
     ? venueRuntime({ world, scene, events: sceneSpec.venueTimeline || [], figures, prefabsById, colliders })
     : null;
   for (const [id, cfg] of castEntries) {
     // every figure is rig3 D (owner 2026-12-10: rig v2 and the look-test variants A / B / C were removed; `rig` is ignored)
-    const figShared = { actorId: id, toonGrad, inkMat, scorchShieldTex, cinematic: !!film };
+    const figShared = { actorId: id, toonGrad, inkMat, scorchShieldTex, cinematic: !!film,
+      groupedHands };
     const fig = createFigure3({ ...cfg, rig: "d" }, figShared);
     scene.add(fig.root);
     figures.set(id, fig);
@@ -459,7 +464,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
         const item = itemsApi.makeItem(itemKit, it.id, { params: it.params || {}, pose: it.pose || {}, toonGrad });
         itemsApi.holdItem(fig, item, {
           hand: it.hand || "R", grip: it.grip || null, roll: it.roll || 0,
-          hang: it.hang ?? null, aim: !!it.aim, aimPitch: it.aimPitch ?? 12, shape: it.shape ?? "grip",
+          hang: it.hang ?? null, aim: !!it.aim, aimPitch: it.aimPitch ?? 12, shape: it.shape,
           twoHand: it.twoHand, supportGrip: it.supportGrip, supportShape: it.supportShape,
           supportRoll: it.supportRoll ?? 0, respectPalm: it.respectPalm, joints: it.joints,
         });
@@ -480,6 +485,13 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       });
     }
   }
+  const filmActing = sceneSpec.filmActing
+    ? (await import("./film-acting.js")).filmActingPass(sceneSpec.filmActing, figures) : null;
+  const fingers = sceneSpec.filmActing?.hold?.fingers
+    ? (await import("./finger-contact.js")).fingerContactPass(sceneSpec.filmActing.hold, figures, sceneItems) : null;
+  const rehearsal = sceneSpec.rehearsal?.length
+    ? (await import("./prop-rehearsal.js")).rehearsalPass(sceneSpec.rehearsal, figures, sceneItems,
+      {stagger: !!filmActing, grouped: sceneSpec.filmActing?.hands === "grouped"}) : null;
   // the clip library (hand-keyed moves, baked gaits, motion capture) is loaded only when a scene asks for a clip:
   // a scene without one loads exactly what it loaded before the motion core existed
   const usesClips = Object.values(sceneSpec.actors || {}).some((a) => a.motion || (a.tracks || []).some((seg) => seg.action === "clip"));
@@ -585,6 +597,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   const shocks = createShocks(scene, figures, motionTracks);
   // turning on screen (turn.js -> clip events turn_pale / turn_dead): null when nobody turns
   const turns = createTurns(scene, figures, motionTracks);
+  const performHands = groupedHands ? await handPerformance({
+    scene: sceneSpec, figures, turns, sceneItems, wave7Items, itemsApi, motionTracks, castById, world, prefabsById,
+  }) : null;
   // things two people carry (props-pair.js, opt-in: scene.pairProps), placed each frame from the bearers' hands — none = nothing built
   const pairProps = createPairProps(THREE, scene, sceneSpec.pairProps, motionTracks);
   // Crowd Engine (crowd-sim.js + crowd.js, opt-in: scene.crowds): LOD0 pooled rig3 + LOD1 instanced zombies, door push, mass burn
@@ -601,7 +616,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       const seg = (sp.tracks || []).find((s) => tt >= s.t0 && tt < s.t1) || sp.tracks?.[0];
       return seg?.pos ? { x: seg.pos[0], z: seg.pos[1] } : null;
     };
-    crowdSim = compileCrowds({ sceneSpec, world, actorPosFn: actorPosAt, rootOf: actorPosAt, cast });
+    crowdSim = compileCrowds({ sceneSpec, world, actorPosFn: actorPosAt, rootOf: actorPosAt, cast, tracks:motionTracks });
     if (crowdSim) crowdRenderer = await createCrowdRenderer({ scene, crowdSim, cast, toonGrad, inkMat, scorchShieldTex, cinematic: !!film });
   }
   // scene.fx (fx-scene.js, opt-in, docs/h3-fx-roadmap.md): fire, smoke, explosions + aftermath, burning bodies — absent = nothing built
@@ -1116,6 +1131,10 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       });
     }
 
+    filmActing?.(t);
+    turns?.applyHands(t);
+    performHands?.(t);
+    fingers?.pose(t);
     // Fifth pass: City Kit prop lifecycle, item joints, hanging/aim alignment, and two-hand IK onto grip_l/grip_r
     if (itemsApi) {
       const ikSuppressed = new Map();
@@ -1124,6 +1143,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
         if (!ikSuppressed.has(ik.actor)) ikSuppressed.set(ik.actor, new Set());
         ikSuppressed.get(ik.actor).add(ik.side);
       }
+      rehearsal?.pose(t);
       for (const fig of figures.values()) itemsApi.updateHeld(fig, t);
       if (sceneItems) sceneItems.update(t);
       if (wave7Items) wave7Items.update(t);
@@ -1174,9 +1194,22 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       }
       if (sceneItems) sceneItems.applyTwoHandAndHands(t, occupiedHands, ikSuppressed);
       if (wave7Items) wave7Items.applyTwoHandAndHands(t, occupiedHands, ikSuppressed);
+      rehearsal?.finish(t);
+      fingers?.finish(t);
     }
     applyVenue?.(t);
+    performHands?.finish(t);
   }
+
+  const hatProblems = hatErrors(sceneSpec,castById);
+  if (hatProblems.length) throw Error(hatProblems.join(", "));
+  const hats = sceneSpec.hatMotions?.length ? stageHats({
+    spec:sceneSpec, scene, figures, cinematic:!!film, evaluate:evaluateAllActors,
+    floorAt(cue) {
+      const mode = groundModeOf(sceneSpec.actors?.[cue.actor] ?? {});
+      return cue.floor ?? (mode ? groundYAt(mode,...cue.land) : 0);
+    },
+  }) : null;
 
   // Bake each gunshot's exact muzzle world position at ev.t so shells/smoke work on arbitrary seeking!
   for (const ev of shotEvents) {
@@ -1394,6 +1427,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     }
 
     evaluateAllActors(t);
+    hats?.(t);
     severs?.apply(t);
     cuts?.apply(t);
     drowns?.apply(t);
@@ -1426,6 +1460,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     fxScene?.apply(t);
 
     if (lives.size) finishPortraits(figures, camera);
+    performHands?.present(t,camera);
     if (!contactLights) { contactLights = []; scene.traverse((o) => { if (o.isLight) contactLights.push(o); }); }
     // A wet scene can render its reflection or precipitation map inside sky.update.
     // Otherwise select shadow casters after the sky has positioned this frame's sun.
@@ -1470,12 +1505,15 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     composer.render();
     heroFx?.render();
     lookCtrl.apply(realT, activeCam);
-    inspectFrame?.({ t, scene, camera, figures, shotEvents, motionTracks, crowdSim, sceneSpec });
+    performHands?.audit.inspect(t);
+    inspectFrame?.({ t, scene, camera, figures, shotEvents, motionTracks, crowdSim, sceneSpec,
+      handReport: performHands?.audit.report, resetHandReport: performHands?.audit.reset });
   }
 
   return {
     duration: sceneSpec.duration ?? 72.25,
     cityTrees,   // trees left out of the camera's way (gates / reports)
+    handReport: performHands?.audit.report,
     renderAt,
     dispose() {
       surfaces?.dispose();

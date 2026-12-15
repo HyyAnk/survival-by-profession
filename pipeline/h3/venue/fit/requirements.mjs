@@ -11,7 +11,7 @@ function label(value, field) {
   if (typeof value!=="string" || !value.trim()) throw new TypeError("Expected text at "+field);
   return value.trim();
 }
-function readScenes(ep) {
+export function readScenes(ep) {
   if (ep.scenes !== undefined) return list(ep.scenes,"scenes");
   const scenes = [], skip = new Set([ep.roles?.scorecard,ep.roles?.coda].filter(n=>n!=null));
   for (const line of list(ep.lines,"lines")) {
@@ -24,7 +24,7 @@ function readScenes(ep) {
   }
   return scenes;
 }
-function resolveEntry(entries,scene) {
+export function resolveEntry(entries,scene) {
   const text=scene.bar?.text ?? "";
   const place=scene.place || barPlace(text) || text.trim();
   const same=s=>s?.trim().toLowerCase()===place.toLowerCase();

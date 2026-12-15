@@ -41,13 +41,13 @@ export function completeZombieLook(id, authored, female = false) {
   const index = female ? [1, 4, 8, 10][pick("hair", 4)] : [0, 2, 3, 5, 6, 7, 9, 11][pick("hair", 8)];
   const { hair, hairColor, ...garment } = zombieLook(index, ZOMBIE_SHIRTS[pick("color", 16)]);
   const hasTop = ["shirt","hoodie","jacket","coat","overalls","suit","robe","dress"].some(k => authored[k]);
-  const hasHead = ["hair","helmet","hardhat","peakedCap","beanie","cap"].some(k => k in authored);
+  const hasHair = "hair" in authored;
   return {
     ...(!authored.overalls && { trousers: ["#2d3548", "#302e32", "#3a3530"][pick("legs", 3)] }),
     shoes: "#3d3129",
     ...(!hasTop && garment),
-    ...(!hasHead && { hair }),
-    ...((!hasHead || authored.hair) && { hairColor }),
+    ...(!hasHair && { hair }),
+    ...((!hasHair || authored.hair) && { hairColor }),
     zTone: pick("tone", 4), zTear: pick("tear", 6), zCrack: pick("crack", 6),
     height: HEIGHTS[pick("height", HEIGHTS.length)],
     ...authored,

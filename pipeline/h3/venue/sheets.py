@@ -52,12 +52,13 @@ def capture(browser, url, directory, seconds=(1, 3, 5, 7)):
         page.close()
 
 
-def contact_sheet(root, rooms, index):
-    sheet = Image.new("RGB", (1600, len(rooms) * 257), "#141b24")
+def contact_sheet(root, rooms, index, counts=None):
+    columns = max(counts[r] for r in rooms) if counts else 4
+    sheet = Image.new("RGB", (columns * 400, len(rooms) * 257), "#141b24")
     draw = ImageDraw.Draw(sheet)
     for row, room in enumerate(rooms):
         draw.text((10, row * 257 + 8), room, fill="#eef4ff")
-        for col in range(4):
+        for col in range(counts[room] if counts else 4):
             with Image.open(root / "stages" / room / f"view-{col+1}.jpg") as image:
                 sheet.paste(image.resize((400, 225), Image.Resampling.LANCZOS), (col * 400, row * 257 + 28))
     sheet.save(root / f"sheet-{index:02d}.jpg", quality=92)
@@ -75,6 +76,8 @@ def local_server(root):
 
 
 def main(root, rooms):
+    counts = rooms if isinstance(rooms, dict) else None
+    rooms = list(rooms)
     server = local_server(root)
     retries = 0
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -86,21 +89,22 @@ def main(root, rooms):
                 for index, room in enumerate(rooms, 1):
                     logging.info("[STEP:capture] %d/%d %s", index, len(rooms), room)
                     url = f"http://127.0.0.1:{server.server_port}/stages/{room}/video/index.html"
+                    seconds = range(1, 2 * (counts[room] if counts else 4), 2)
                     # Large city scenes can exhaust a long-lived browser's WebGL contexts.
                     if index > 1 and (index - 1) % 12 == 0:
                         browser.close()
                         browser = playwright.chromium.launch(headless=True, **options)
                     try:
-                        capture(browser, url, root / "stages" / room)
+                        capture(browser, url, root / "stages" / room, seconds)
                     except BrowserError as exc:
                         retries += 1
                         logging.warning("[STEP:retry] %s restarting browser once after %s", room, exc)
                         browser.close()
                         browser = playwright.chromium.launch(headless=True, **options)
-                        capture(browser, url, root / "stages" / room)
+                        capture(browser, url, root / "stages" / room, seconds)
                     if index % 4 == 0 or index == len(rooms):
                         start = ((index - 1) // 4) * 4
-                        contact_sheet(root, rooms[start:index], start // 4 + 1)
+                        contact_sheet(root, rooms[start:index], start // 4 + 1, counts)
             finally:
                 browser.close()
     finally:

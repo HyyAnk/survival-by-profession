@@ -2,6 +2,7 @@
 // What a line asks for and the table does not have goes to the compile report's gaps (like Đ6 `needs`), never guessed silently.
 
 import { outfitFromWords } from "./wardrobe-words.mjs";
+import { dressHero, uniformFor, withoutYellowDetail } from "./hero-wardrobe.mjs";
 import { postureStates, postureVerbs } from "./postures.mjs";
 import { waterVerbs } from "./motion-context.mjs";
 import { TOPS, OUTFITS, outfitLook } from "../../../channel/h3/engine/wardrobe.js";
@@ -15,17 +16,36 @@ const COLOURS = {
 const HAIR_COL = { dark: "#231e1b", black: "#141414", brown: "#4a3426", grey: "#9b9a94", gray: "#9b9a94", white: "#d6d4ce", blonde: "#c9b27a", "grey-blonde": "#c2bda8", red: "#7a3a22", auburn: "#7a3a22", silver: "#b6b8bc" };
 
 const colourIn = (s, def) => {
+  if (/\bdark[ -]blue\b/i.test(s)) return COLOURS.navy;
   for (const [k, v] of Object.entries(COLOURS)) if (new RegExp(`\\b${k}\\b`, "i").test(s)) return v;
   return def;
 };
+
+export function scriptedClothingColour(look) {
+  return String(look ?? "").split(/[,;]|\band\b/i).some(part =>
+    /shirt|blouse|hood|jacket|coat|suit|dress|overalls|uniform|scrubs|gown|polo|pajamas|trousers|jeans|pants|vest|apron|cardigan|jumpsuit|tee\b|\btop\b/i.test(part)
+    && colourIn(part, null));
+}
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
 
 /** `look` text → rig D cast keys + the words it could not place. Never a beard on the protagonist (owner 2026-10-21). */
-export function castFromLook(id, look, { female = false, protagonist = false, zombie = false, outfit = null } = {}) {
+export function castFromLook(id, look, { female = false, protagonist = false, zombie = false, outfit = null, heroJob } = {}) {
   const out = {}, missed = [];
-  const parts = String(look || "").split(/\s*[,;]\s*|\s+and\s+/i).map((s) => s.trim()).filter(Boolean);
+  if (protagonist) outfit ??= uniformFor(heroJob, look);
+  const parts = String(look || "").split(/\s*[,;]\s*|\s+and\s+|\s+(?:with|carrying|holding|wearing)\s+(?=(?:an?\s+)?\w+\s+(?:stopwatch|watch|timer|radio|lanyard|badge|whistle)\b)/i).map((s) => s.trim()).filter(Boolean);
   for (const p of parts) {
-    const s = p.toLowerCase();
+    const s = protagonist ? withoutYellowDetail(p.toLowerCase()) : p.toLowerCase();
+    if (!s) continue;
+    // Match the piece before the occupation. A helmet alone does not imply a turnout coat.
+    if (/\b(chef(?:['’]s)? (?:hat|cap|toque)|toque(?: blanche)?)\b/.test(s)) {
+      out.chefHat = colourIn(s, "#f4f1e7"); continue;
+    }
+    if (/\b(?:peaked cap|(?:police(?: officer)?|pilot|airline pilot|security guard)(?:['’]s)? (?:cap|hat))\b/.test(s)) {
+      out.peakedCap = colourIn(s, "#1c2230"); continue;
+    }
+    if (/\b(?:fire ?fighter|fireman|fire)(?:['’]s)? (?:helmet|hard ?hat|hat)\b/.test(s)) {
+      out.hardhat = colourIn(s, "#ac3624"); continue;
+    }
     const profession = outfitFromWords(s);
     if (profession) {
       outfit = profession;
@@ -53,11 +73,14 @@ export function castFromLook(id, look, { female = false, protagonist = false, zo
     if (/dress/.test(s)) { out.dress = colourIn(s, "#5a3d6e"); continue; }
     if (/apron/.test(s)) { out.apron = colourIn(s, "#d8d2c4"); continue; }
     if (/tie\b/.test(s)) { out.tie = colourIn(s, "#1c1e22"); continue; }
-    if (/shirt|blouse|t-shirt|tee|top|uniform|scrubs/.test(s)) { out.shirt = colourIn(s, "#c9c6bd"); continue; }
+    if (/\b(?:(?:t-|sweat|under|over)?shirts?|blouses?|tees?|tops?|uniforms?|scrubs)\b/.test(s)) {
+      const key = outfit && /\buniforms?\b/.test(s) ? TOPS.find(k => OUTFITS[outfit]?.[k]) : "shirt";
+      if (key) out[key] = colourIn(s, OUTFITS[outfit]?.[key] ?? "#c9c6bd");
+      continue;
+    }
     if (/trousers|jeans|pants|slacks/.test(s)) { out.trousers = colourIn(s, /jeans/.test(s) ? "#3d5675" : "#2a2d33"); continue; }
     if (/helmet/.test(s)) { out.helmet = colourIn(s, "#1d2329"); continue; }
     if (/hard ?hat/.test(s)) { out.hardhat = colourIn(s, "#d9a83a"); continue; }
-    if (/peaked cap|police cap/.test(s)) { out.peakedCap = colourIn(s, "#1c2230"); continue; }
     if (/beanie|woolly hat/.test(s)) { out.beanie = colourIn(s, "#3a4a5a"); continue; }
     if (/\bcap\b/.test(s)) { out.cap = colourIn(s, "#2f4f7a"); continue; }
     if (/glasses|spectacles/.test(s)) { out.glasses = true; continue; }
@@ -67,9 +90,10 @@ export function castFromLook(id, look, { female = false, protagonist = false, zo
     missed.push(p);
   }
   if (outfit) Object.assign(out, outfitLook({outfit,...out}));
+  if (protagonist) dressHero(out, heroJob, look);
   if (zombie) return { keys: completeZombieLook(id, out, female), missed };
   if (!outfit && !out.shirt && !out.overalls && !out.hoodie && !out.suit && !out.dress) out.shirt = "#3d4652";
-  if (!("hair" in out) && !out.helmet && !out.hardhat && !out.peakedCap && !out.beanie && !out.cap) {
+  if (!("hair" in out)) {
     // women get hair even when the look omits it (owner 2026-10-17); everyone else a short crop
     out.hair = female ? ["bob", "ponytail", "curly_bun", "braid"][Math.floor(hash(id) * 4)] : "crop";
   }

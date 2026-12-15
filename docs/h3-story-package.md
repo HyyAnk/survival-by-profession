@@ -4,9 +4,25 @@ Hợp đồng chạy hiện tại giữa Script Room (S) và video (V). [Tài li
 
 ## Nguồn và bằng chứng
 
+Tra `node tools/bridge.mjs brief WP5` tại S. `proof.wardrobe` chỉ áp dụng cho [bản thử bốn nghề](h3-demo.md#wp5--bốn-mũ-nghề-nghiệp). Mức `demo` cần bản WP5 mới nhất có MP4 và số đo khớp, cùng dấu kiểm nguồn, engine, báo cáo và ba cảnh đã đóng gói. Khi thiếu bằng chứng hoặc chỉ chạy `--build-only`, mức cao nhất là `compiler`. Bằng chứng cảnh đơn vẫn dùng đường dẫn riêng. Không dùng kết quả WP5 để tự đóng yêu cầu của một cảnh trong truyện.
+
+Tại S, tra `node tools/bridge.mjs brief WP4` để xem `wardrobe`. [WP1](h3-character-v3.md#wp1--phụ-kiện-nghề-nghiệp) phân loại phụ kiện và giữ tóc. [WP2](h3-character-v3.md#wp2--diễn-tiến-trang-phục) chọn điểm chuyển giữa các cảnh. [WP3](h3-character-v3.md#wp3--tháo-và-rơi-mũ) có thể dựng lời kể như `You take off your police cap.` hoặc `Rhona's pilot cap falls off.` Nêu rõ người đội và món cần giữ. [WP4](h3-character-v3.md#wp4--kiểm-tra-phụ-kiện) báo khi cần xem lại thời gian đội mũ, lý do bỏ đồ bảo hộ và góc máy. Người dựng xử lý cảnh báo trong báo cáo dựng, giữ nguyên bản khóa. Gói S5 giữ nguyên.
+
+Tra `node tools/bridge.mjs brief "bàn tay"` tại S để xem khả năng `hands`. Cảnh S3 mới dùng tay người Rig D và đổi sang tay zombie khi biến đổi. Khi bấm nút, mặc định dùng ngón trỏ. Nếu ngón cái có ý nghĩa với câu chuyện thì nêu rõ trong hành động. Các chi tiết như đan ngón, đặt tay lên vai và giữ cổ tay cần [dàn cảnh và xem lại điểm chạm](h3-venue-rehearsal.md#tay-người-và-tiếp-xúc-trong-bản-thử-h3). Mức `compiler` xác nhận bước chọn mẫu tay. Người dựng vẫn phải kiểm tra từng động tác. Giữ `clasp` và `pressFinger` ở phía bản dựng, không thêm trường vào truyện hay gói S5.
+
+Đợt 20 dùng mã câu, người nói, người nghe và cách nói đã có để [thử diễn xuất](h3-venue-rehearsal.md#đợt-20--diễn-xuất-nhân-vật). Hướng nhìn, phản ứng và tiếp xúc tay thuộc bản dựng nội bộ. Cảnh ghế đá dùng riêng cho E047. Gói S5 giữ nguyên.
+
+Đợt 19 dùng lại mã câu và mốc thời gian đã giao để [diễn tập không gian](h3-venue-rehearsal.md). `scene.rehearsal` thuộc máy dựng, không thêm trường bắt buộc vào gói S5. Bằng chứng hình ảnh chỉ có hiệu lực cho đúng phiên bản cảnh đã chụp.
+
+Đợt 18 dùng `props[].id`, `item`, `look` và mã câu thoại của bản đã khóa để [dựng thử đạo cụ](h3-film-props.md). Mã tài sản trong gói S5 giữ nguyên. `localReview` chỉ là bằng chứng trong báo cáo thiết kế tại máy dựng. Chỉ tính mẫu có sẵn trong thư viện khi danh mục Atlas và module cùng khớp.
+
+Đợt 16 thêm [kế hoạch phim trường](h3-venue-script-fit.md) tại `data.venues.design` của gói S5. Các gói phiên bản 2 trước đây vẫn đọc được. Khi nhập, giữ yêu cầu riêng của cảnh và dòng thời gian trong `bridge.scenes` nếu có, rồi đối chiếu lại danh mục tại máy dựng. Kiểm tra `locations[].visits[].requirements`, nguồn và các mục chưa đo. Kế hoạch không cấp quyền thay đổi địa điểm.
+
 S gọi `pipeline/h3/bridge/index.mjs` tại V. Chỉ đọc trong lúc đánh giá. Cùng parser H3, bộ kiểm tra kịch bản, Atlas, layout và từ điển chuyển động với pipeline. Mỗi Situation Bar tạo một cảnh có nguồn dòng, Part, ngày, người có mặt, địa điểm, thoại, lời kể, gợi ý hành động và cảm xúc. Bỏ recap, scorecard và coda khỏi luồng trạng thái mới. Hồi ức và cảnh ngoài trục thời gian được tách riêng. Ý đồ ưu tiên ghi chú agent, rồi hành động trong kế hoạch S4 đúng Part, thứ tự và ngày, rồi chỉ dẫn sân khấu. Nếu thiếu, yêu cầu rà lại.
 
 Danh mục nêu đường dẫn hiện thực, điểm gọi compiler và bằng chứng bản dựng riêng biệt. Chỉ ghi nhận các phép đo cụ thể từ demo gần nhất khi có HTML, engine trùng dấu kiểm, báo cáo biên dịch đúng tập, cảnh và thời lượng. Đối chiếu số shot và lỗi camera, thoại và số khẩu hình. `null` nghĩa là chưa chứng minh. Không suy ra đã render, đã duyệt hình ảnh hay mọi cảnh cùng loại đều chạy được. Tên trong City Kit, Atlas và từ điển compiler chỉ là gợi ý tra cứu.
+
+Demo cảnh đơn ghi `compile_report.json` cạnh `demo.json`. Cảnh dựng qua quy trình Part đặt báo cáo trong `source/`. Nếu thiếu báo cáo hoặc có cả hai bản trong cùng thư mục demo, cầu nối không xác nhận số liệu. Dựng lại cảnh trong thư mục mới bằng [lệnh demo](h3-demo.md).
 
 ## A8.4 · Đồng bộ năng lực và phản hồi cảnh
 
@@ -101,6 +117,20 @@ Dùng `performance` cho `actor`, `reaction` cho `react` hoặc người ở `spa
 Khi chạy `--scenes` hoặc `--parts`, S3 đối chiếu chuỗi nguồn và kết quả cảnh trước. Nếu có `incompleteFrom`, dựng lại từ cảnh được báo, kiểm tra riêng cảnh đã làm tay. Không xóa cảnh làm tay để bỏ cảnh báo. Chạy `node --test pipeline/h3/performance-state.test.mjs agent-system/acceptance/performance.test.mjs` ở V. Đặt `$env:H3_PERFORMANCE_AUDIO='1'` để giữ mẫu hai cảnh có tiếng ở `episodes/_h3_demo_performance-*`.
 
 ## Đợt 12 · Đám đông và lối đi
+
+Với [Z13](h3-zombie-v3.md#z13--phản-ứng-trước-khi-đuổi), chừa một nhịp để zombie ngẩng đầu, xoay người rồi mới lao tới. [Z14](h3-zombie-v3.md#z14--đổi-đích-theo-tiếng-động) cho zombie rảnh đổi hướng tới nơi vừa phát tiếng. Có thể kể cảnh nhân vật gây tiếng ở một nơi rồi lặng lẽ rời đi. Ghi rõ nơi phát tiếng và thời điểm trong chỉ đạo cảnh. Khi dựng, hiệu ứng cần có tọa độ hoặc vai phát tiếng. Từ khóa `sound` trong nhịp truyện chưa tự đặt nguồn. Đám đông nhìn thấy mục tiêu người sống vẫn ưu tiên đuổi người đó.
+
+[Z15](h3-zombie-v3.md#z15--tìm-kiếm-khi-mất-dấu-âm-thanh) cho zombie dừng nghe và nhìn quanh nơi vừa phát tiếng. Chừa khoảng bốn giây sau khi nó đến nếu cần thấy trọn nhịp. Một tiếng từ hướng khác có thể cắt ngang.
+
+[Z16](h3-zombie-v3.md#z16--đường-vòng-tới-nguồn-âm) cho zombie vòng qua bàn hoặc chạy qua cửa đang mở tới nơi phát tiếng ở phòng bên trên cùng tầng. Ghi rõ nơi gây tiếng và trạng thái cửa khi zombie nghe thấy. Với hành lang dài hoặc cầu thang, cần chỉ đạo đường đi riêng.
+
+[Z17](h3-zombie-v3.md#z17--chờ-cửa-mở) cho zombie dừng nghe trước cửa đóng. Nếu cửa mở trong lúc nó còn chú ý, nó có thể đi tiếp tới chỗ vừa phát tiếng. Chừa khoảng ba đến bốn giây kể từ lúc nó dừng và ghi rõ ai hoặc điều gì làm cửa mở. Zombie không tự mở khóa.
+
+[Z18](h3-zombie-v3.md#z18--cào-cửa-khi-chờ) cho một zombie vai riêng đưa tay lên cào cửa đặc trong lúc chờ. Chừa khoảng hai giây sau khi dừng để thấy hai nhịp cào. Cửa phải trong tầm tay, mở về phía bên kia. Đám đông vẫn dùng Z17 khi chờ.
+
+[Z19](h3-zombie-v3.md#z19--tiếng-cào-thu-hút-đám-đông) tự phối tiếng móng kéo trên cửa. Nếu muốn tiếng cào kéo thêm zombie đến, chỉ rõ nhóm nào nghe được. Khi dàn cảnh, đặt `motion.scratchRadius` theo mét trên vai cào cửa. Nhóm nghe được sẽ tìm đến cửa, kể cả khi chúng không nghe thấy tiếng động ban đầu.
+
+[Z20](h3-zombie-v3.md#z20--vai-riêng-nghe-tiếng-cào) cho zombie vai riêng đang rảnh nghe cùng tiếng cào và chạy tới bên khung cửa. Nêu rõ con nào nghe âm ban đầu và con nào chỉ nghe tiếng cào. Con chỉ nghe tiếng cào sẽ dừng lại nghe bên cửa kể cả khi cửa mở. Đặt `motion.hearScratches: false` nếu một vai vẫn cần nghe các âm khác nhưng phải bỏ qua tiếng cào.
 
 S5 nhận `crowd` trên nhịp Đợt 8. Dùng đúng tên nhóm nền trong `% CAST`, kể cả phần chỉ số lượng. Đặt `count` từ 2 đến 120 cho nhóm chưa ghi số. Số đã ghi trong kịch bản được ưu tiên, không thay thế vai có tên. Thiếu nhóm, sai số người hoặc nhóm đang dùng vai tiền cảnh riêng cần kiểm tra lại. Cảnh không dùng `crowd` giữ cách dựng cũ.
 

@@ -11,11 +11,11 @@ import * as THREE from "../vendor/three.module.js";
 import { buildItem } from "../../atlas/kit/item-three.js";
 import { builtModels } from "./city.js";
 import { createScreenSurface } from "./screens3d.js";
-import { fitShieldCuff, shieldLoops } from "./item-finishes.js";
+import { itemPalette, fitCoachNumber, fitShieldCuff, shieldLoops } from "./item-finishes.js";
 import { shieldAttachment } from "./prop-catalog.js";
 import { fitHeldShield, placeShield, shieldDepth } from "./prop-shield.js";
 import { fitCrateHands } from "./prop-crate.js";
-import { FIST } from "./item-hands.js";
+import { FIST, itemGrip, closeItemHand, poseItemHands } from "./item-hands.js";
 import { solveArmIK } from "./rig.js";
 
 const HERO_LAYER = 7;
@@ -56,7 +56,9 @@ export function makeItem(kit, id, { params = {}, pose = {}, lod = 0, toonGrad = 
   if (!mod) throw new Error(`item "${id}" is not built (no channel/atlas/kit/models/${id}.mjs)`);
   const mats = new Map();
   const toon = (hex) => { if (!mats.has(hex)) mats.set(hex, toonGrad ? new THREE.MeshToonMaterial({ color: hex, gradientMap: toonGrad }) : new THREE.MeshStandardMaterial({ color: hex, roughness: 0.6 })); return mats.get(hex); };
-  const it = buildItem(THREE, { mod, meta: mod.meta, palette: kit.palette, LIB: kit.LIB, toon, params, lod, pose });
+  const palette = itemPalette(kit.palette,id,params);
+  const it = buildItem(THREE, { mod, meta: mod.meta, palette, LIB: kit.LIB, toon, params, lod, pose });
+  if (id === "bus") fitCoachNumber(it.g,params);
   it.g.name = `item:${id}`;
   const anchors = Object.fromEntries((it.r.anchors || []).map((a) => [a.name, a]));
   const restPose = Object.fromEntries((it.r.joints || []).map((j) => [j.name, pose[j.name] ?? j.rest ?? 0]));
@@ -185,13 +187,14 @@ export function holdItem(fig, item, opts = {}) {
   const Pm = new THREE.Vector3(...(a.palm || [1, 0, 0])); Pm.addScaledVector(A, -Pm.dot(A)).normalize();
   const C = new THREE.Vector3().crossVectors(A, Pm);
   const Mi = new THREE.Matrix4().makeBasis(A, Pm, C);
-  const Mh = handBasisMatrix(hand, roll);
+  const fit = itemGrip(fig,hand,item,opts);
+  const Mh = handBasisMatrix(hand, roll + (fit?.roll ?? 0));
   const R = new THREE.Matrix4().multiplyMatrices(Mh, Mi.clone().transpose());
   // the hand node carries the figure's scale: undo it so the item keeps its real size in metres
   handNode.updateWorldMatrix(true, false);
   const ws = new THREE.Vector3(); handNode.getWorldScale(ws);
   const holder = new THREE.Group(); holder.name = `hold:${hand}:${name}`;
-  holder.position.set(...FIST[hand]);
+  holder.position.set(...(fit?.pos ?? FIST[hand]));
   holder.scale.setScalar(1 / (ws.x || 1));
   const inner = item.group;
   if (doHang || aim) {   // grip point in the fist; the item upright (hang) or pointing ahead (aim), turned with the body (updateHeld)
@@ -209,7 +212,8 @@ export function holdItem(fig, item, opts = {}) {
   holder.userData.opts = opts;
   (fig.heldItems ||= []).push(holder);
   if (doHang || aim) solveHang(holder);
-  if (fig.setHands && shape) {
+  if (fit) closeItemHand(fig,hand,fit);
+  else if (fig.setHands && shape) {
     try {
       if (fig.setHandSide) fig.setHandSide(hand, shape);
       else fig.setHands({ [hand]: shape });
@@ -254,8 +258,10 @@ function solveHang(holder) {
 /** Re-solve the hanging items of a figure after its pose changed (call once per frame, after applyPoseState). */
 export function updateHeld(fig, t = null) {
   for (const h of fig.heldItems || []) {
-    const { item } = h.userData;
+    const { item, hand, opts } = h.userData;
     if (h.visible && item.meta?.id === "riot_shield") fitHeldShield(fig, h);
+    const fit = h.visible && itemGrip(fig,hand,item,opts);
+    if (fit) closeItemHand(fig,hand,fit);
     if (t != null && h.userData.opts?.joints && h.userData.item) evalItemJoints(h.userData.item, h.userData.opts.joints, t);
     if (h.userData.hang) solveHang(h);
   }
@@ -516,6 +522,11 @@ export function resolveBodyMount(fig, item, mount = "holster", { forceBack = fal
   const id = String(item?.meta?.id || "");
   const isLong = /carbine|shotgun|rifle|bow|axe|bat|pole|sword|pry|hammer|riot_shield/i.test(id);
   let m = mount || (isLong ? "back" : "holster");
+  if (m === "wrist_l" || m === "wrist_r") {
+    const left = m === "wrist_l";
+    return { mount:m, bone:left ? "handL" : "handR", pos:[0,0.03,0],
+      dir:[0,1,0], up:[left ? 0.7 : -0.7,0,0.7], rot:[0,0,0] };
+  }
   if (m === "belt") m = "holster";
   const mm = fig?.mountMeta || {};
   const clothBack = mm.coat ? 0.022 : mm.jacket ? 0.014 : 0;
@@ -682,10 +693,11 @@ function resolveStateWorldPose(entry, st, figures, prefabsById) {
     || (st.stance === "carry" && item.anchor("grip_carry") ? "grip_carry" : null)
     || (hand === "L" ? (item.anchor("grip_l") ? "grip_l" : "grip_r") : "grip_r");
   const a = item.anchor(gripName) || { pos: [0, 0, 0], axis: [0, 0, 1], palm: [1, 0, 0] };
-  const doHang = st.hang == null ? (item.meta?.hang === true || /bag|bucket|lantern|jerrycan|case/i.test(item.meta?.id || "")) : !!st.hang;
+  const doHang = st.hang == null ? (item.meta?.hang === true || /bag|bucket|lantern|jerrycan|case|^megaphone$/i.test(item.meta?.id || "")) : !!st.hang;
   const doAim = !!st.aim;
 
-  const fistWorldPos = new THREE.Vector3(...FIST[hand]).applyMatrix4(handNode.matrixWorld);
+  const fit = itemGrip(fig,hand,item,st);
+  const fistWorldPos = new THREE.Vector3(...(fit?.pos ?? FIST[hand])).applyMatrix4(handNode.matrixWorld);
   let itemWorldQuat;
   if (lift || doHang || doAim) {
     (lift ? fig.upperChest : fig.root).getWorldQuaternion(_qTmp);
@@ -697,7 +709,7 @@ function resolveStateWorldPose(entry, st, figures, prefabsById) {
     const Pm = new THREE.Vector3(...(a.palm || [1, 0, 0])); Pm.addScaledVector(A, -Pm.dot(A)).normalize();
     const C = new THREE.Vector3().crossVectors(A, Pm);
     const Mi = new THREE.Matrix4().makeBasis(A, Pm, C);
-    const Mh = handBasisMatrix(hand, st.roll || 0);
+    const Mh = handBasisMatrix(hand, (st.roll || 0) + (fit?.roll ?? 0));
     const R = new THREE.Matrix4().multiplyMatrices(Mh, Mi.clone().transpose());
     const qLocal = new THREE.Quaternion().setFromRotationMatrix(R);
     itemWorldQuat = handNode.getWorldQuaternion(new THREE.Quaternion()).multiply(qLocal);
@@ -835,8 +847,10 @@ export function createSceneItems({ sceneSpec, figures, prefabsById, heroActorId 
           if (prevPose.hand && prevPose.hand === curPose.hand && prevPose.actor === curPose.actor) {
             // Interpolate the local contact before rotating it. Linear world
             // translation cuts through the hand when a long prop turns.
-            const joint = figures.get(curPose.actor)["hand" + curPose.hand];
-            const pivot = new THREE.Vector3(...FIST[curPose.hand]).applyMatrix4(joint.matrixWorld);
+            const fig = figures.get(curPose.actor), hand = curPose.hand;
+            const joint = fig["hand" + hand];
+            const grip = itemGrip(fig,hand,item,cur);
+            const pivot = new THREE.Vector3(...(grip?.pos ?? FIST[hand])).applyMatrix4(joint.matrixWorld);
             const local = pose => pivot.clone().sub(pose.pos).applyQuaternion(pose.quat.clone().invert());
             const offset = local(prevPose).lerp(local(curPose), blendK).applyQuaternion(wrapper.quaternion);
             wrapper.position.copy(pivot).sub(offset);
@@ -857,6 +871,7 @@ export function createSceneItems({ sceneSpec, figures, prefabsById, heroActorId 
 
   function applyTwoHandAndHands(t, occupiedHands, ikSuppressed) {
     for (const entry of entries) {
+      const fitted = poseItemHands(entry,figures,occupiedHands,t);
       const act = entry.active;
       if (!act || act.mode !== "hand" || !act.actor || !entry.wrapper.visible) continue;
       const fig = figures.get(act.actor);
@@ -867,7 +882,7 @@ export function createSceneItems({ sceneSpec, figures, prefabsById, heroActorId 
 
       // Main hand shape (if holding cleanly or near settled)
       const mainShape = st.shape ?? (entry.spec.id === "keys" ? "pinch" : entry.spec.id === "crate" ? "flat" : "grip");
-      if (mainShape && act.blendK >= 0.45 && fig.setHandSide) {
+      if (!fitted && mainShape && act.blendK >= 0.45 && fig.setHandSide) {
         try { fig.setHandSide(hand, mainShape); } catch { /* ignore */ }
       }
 

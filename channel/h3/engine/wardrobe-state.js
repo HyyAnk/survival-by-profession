@@ -1,4 +1,5 @@
-const removable = new Set(["glasses","helmet","hardhat","cap","peakedCap","beanie","backpack","lanyard","tie","scarf","towel","stole","apron"]);
+import { HEADWEAR, REMOVABLE } from "./wardrobe-accessories.js";
+import { OUTFITS } from "./wardrobe.js";
 
 function validateDamage(n) {
   if (!Number.isInteger(n) || n < 0 || n > 4) throw new RangeError("clothingDamage must be 0..4");
@@ -18,7 +19,14 @@ export function sceneClothes(look, events, scene) {
       continue;
     }
     if (event.damage!=null) keys.clothingDamage=event.damage;
-    for (const name of event.lose??[]) keys[name]=null;
+    for (const name of event.lose??[]) {
+      // Re-expanding a uniform in the renderer must not restore a displaced default hat.
+      if (keys[name] && HEADWEAR.includes(name) && keys.outfit) {
+        const original = HEADWEAR.find(key => OUTFITS[keys.outfit]?.[key]);
+        if (original) keys[original] = null;
+      }
+      keys[name]=null;
+    }
   }
   if (pending.length) keys.wardrobeEvents=pending;
   return keys;
@@ -27,7 +35,7 @@ export function sceneClothes(look, events, scene) {
 function validateEvent(event) {
   if (!Number.isFinite(event.at??0) || (event.at??0)<0) throw new RangeError("Invalid wardrobe time");
   if (event.damage!=null) validateDamage(event.damage);
-  if (event.lose!=null && (!Array.isArray(event.lose) || !event.lose.every(name=>removable.has(name)))) {
+  if (event.lose!=null && (!Array.isArray(event.lose) || !event.lose.every(name=>REMOVABLE.includes(name)))) {
     throw new RangeError("Unknown wardrobe accessory");
   }
 }

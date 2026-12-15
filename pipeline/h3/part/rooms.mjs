@@ -1,4 +1,5 @@
 import { getClip } from "../../../channel/h3/engine/clips/index.js";
+import { carryHats } from "../compile/hat-continuity.mjs";
 
 function doorExit(p, duration) {
   const a = p.openAnim;
@@ -46,9 +47,10 @@ function releasedItems(scene) {
 
 // A room can be revisited after an ellipsis. A venue with explicit history owns its own restoration.
 export function carryRooms(stages) {
-  const rooms = new Map(), carried = new Set();
+  const rooms = new Map(), carried = new Set(), hats = new Map();
   return stages.map(({scene,world,room,id}) => {
     const key = room ?? id;
+    carryHats(hats,key,scene);
     const prior = scene.venueContinuity ? null : rooms.get(key);
     const doors = new Map();
     for (const p of world.prefabs ?? []) {
@@ -73,6 +75,7 @@ export function carryRooms(stages) {
     }
     rooms.set(key,{ id,doors,props });
     return { id,room:key,previous:prior?.id ?? null,doors:Object.fromEntries(doors),
+      ...(scene.hatMotions?.length ? {hats:scene.hatMotions.map(c => c.id)} : {}),
       props:structuredClone(Object.fromEntries(props)),venue:scene.venueContinuity ?? null };
   });
 }

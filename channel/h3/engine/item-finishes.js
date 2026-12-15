@@ -1,5 +1,37 @@
 import * as THREE from "../vendor/three.module.js";
 
+// Use a private palette for this instance. Shared materials and Atlas stay unchanged.
+export function itemPalette(palette,id,params) {
+  if (id !== "paperwork" || params.variant !== "marker" || params.finish !== "black-white-cap") return palette;
+  const {plastic_black,plastic_white} = palette.slots;
+  return {...palette,slots:{...palette.slots,plastic_white:plastic_black,plastic_black:plastic_white}};
+}
+
+// A removable placard follows the coach, including turns and changes of vehicle state.
+// The glass slopes from (1.70,6.14) to (3.02,5.54) in the coach's Y/Z section.
+export function fitCoachNumber(group,params) {
+  const n = params.routeNumber;
+  if (params.variant !== "coach" || !Number.isInteger(n) || n < 0 || n > 9 ||
+      ["burnt","overturned","wrecked"].includes(params.state)) return;
+  const sign = new THREE.Group();
+  sign.name = "coach-number-" + n;
+  sign.position.set(0.79,1.99,5.95);
+  sign.rotation.x = -Math.atan2(0.60,1.32);
+  const board = new THREE.MeshBasicMaterial({color:0x14202b});
+  const ink = new THREE.MeshBasicMaterial({color:0xffda75});
+  function panel(x,y,z,w,h,mat) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,0.006),mat);
+    mesh.position.set(x,y,z);
+    sign.add(mesh);
+  }
+  panel(0,0,0,0.30,0.38,board);
+  const segments = ["abcdef","bc","abdeg","abcdg","bcfg","acdfg","acdefg","abc","abcdefg","abcdfg"][n];
+  for (const [key,x,y] of [["a",0,2],["b",1,1],["c",1,-1],["d",0,-2],["e",-1,-1],["f",-1,1],["g",0,0]]) {
+    if (segments.includes(key)) panel(x*0.078,y*0.072,0.007,x?0.035:0.14,x?0.12:0.035,ink);
+  }
+  group.add(sign);
+}
+
 // The kit's rigid cuff is narrower than a Rig D sleeve. Replace only its
 // two rear loops on this instance with flexible webbing around arm_l.
 // The two halves close behind the sleeve after the arm reaches the pad.

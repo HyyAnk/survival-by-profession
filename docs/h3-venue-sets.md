@@ -14,6 +14,50 @@ subagent with a fresh context.
 - How the system builds a place today (shell → program → canon plan → scene, dressing per room, police pilot):
   `docs/h3-hero-sets.md` ("Building plans", "Place-type kit: police station").
 
+## Đợt 17 · Scripted film sets
+
+Use the [production design brief](h3-venue-script-fit.md) to identify what the audience needs to see.
+The first construction pilot covers H3-E047. Three Atlas units have episode layouts and two new
+exteriors have local proposals. They remain in review. No platform pass or Atlas approval is implied.
+
+| Unit | Places | Review focus |
+|---|---|---|
+| `v_aquatics` | Gate, dispatch, pool, team room, towel room, service hall, gallery, shed | Eight lanes, shared sight lines, paired exits and 50 m glazing |
+| `v_olympic_stadium` | Team Road, Olympic Stadium | Abandoned vehicles, empty bays, board and tunnel |
+| `v_bus_megadepot` | Kingswell Boulevard, Southport Depot | Six active bays and the driver room |
+| `southport_bridge` | Southport Bridge | Broken roadway, lower crossing, freight cut |
+| `west_landing` | West Landing | Far stairhead, benches, coach turn and covered market |
+
+Run from the repository root. Choose an empty review directory for each new comparison.
+
+```powershell
+node pipeline/h3/venue/film-preview.mjs H3-E047 --unit v_aquatics
+node pipeline/h3/venue/film-preview.mjs H3-E047 --unit southport_bridge --scene 50
+node pipeline/h3/compile-scene.mjs H3-E047 --film-sets --sets-local --stages-only --out episodes/H3-E047_riot_police_officer_zombie/reviews/set-check
+node --test pipeline/h3/venue/film-sets.test.mjs
+```
+
+The first command renders the first visit to each place with working lights at noon. Use
+`--place "east gallery"` or `--scene 27` for one visit. Inspect `review.json` and the numbered sheets in
+`episodes/_venue_<id>/film/<episode>/<selection>/`. A successful capture only confirms the preview built.
+The compiler uses the film clock, vehicle paths, actors and camera. Check each resulting stage and
+the design report. Use `--scenes 3,27,42` with `--stages-only` for a targeted run.
+
+The opt-in map in [film-sets.mjs](../pipeline/h3/venue/film-sets.mjs) pins the ingested source digest,
+declares per-site bindings, local proposals and any changes of origin for existing coach paths.
+Review the layout, stage cues and assumptions before updating that digest for another cut.
+Only the targeted preview may load a work in progress. Normal compilation keeps the approved registry.
+Local proposals are visible through `venue-board.mjs --unit <id>` and need an Atlas entry before approval.
+
+Each unit exports `filmSet({place, day, scene, layout, coaches})` alongside its W10 contract.
+Return a layout, a synchronous `build(set)` step and at least two static `views` with eye, target and fov.
+Preserve script marks, omit any static stand-in for a staged vehicle and use actual geometry for each
+counted feature. An authored dressing assembly can identify one feature with `setFeature`. A composite
+can cover several named fixtures through the reviewed assembly map. Water always requires a water prefab.
+The compiler records module hashes, removes automatic attachments whose supporting walls were replaced
+and rejects missing authored supports. Test the reusable Atlas shell separately with `venue-check.mjs`.
+The owner decides promotion after review of the required states and movement rehearsal.
+
 ## 1. Units
 
 | kind | what it is | how it reaches a story |

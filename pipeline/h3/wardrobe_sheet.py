@@ -15,7 +15,7 @@ import sys
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 STAGE = os.path.join(REPO, "episodes", "_h3_wardrobe")
 WORLD = os.path.join(REPO, "episodes", "_h3_rig3_armpit", "world.json")  # the plain studio hall
-CAST_KEYS = {"hair", "hairColor", "cap", "helmet", "visor", "goggles", "hardhat", "glasses", "scarf", "collar", "pack", "beanie", "bobble", "peakedCap", "beard", "beardColor", "lanyard", "badge", "towel", "stole", "apron", "dress", "suit", "hat", "hatKind", "hijab", "veil", "shirt", "sleeves", "hoodie", "coat", "jacket", "robe", "trousers", "overalls", "vest", "tie", "backpack", "shield", "pistol", "shoes", "zombie", "hands"}
+CAST_KEYS = {"hair", "hairColor", "cap", "helmet", "visor", "goggles", "hardhat", "glasses", "scarf", "collar", "pack", "beanie", "bobble", "peakedCap", "chefHat", "beard", "beardColor", "lanyard", "badge", "towel", "stole", "apron", "dress", "suit", "hat", "hatKind", "hijab", "veil", "shirt", "sleeves", "hoodie", "coat", "jacket", "robe", "trousers", "overalls", "vest", "tie", "backpack", "shield", "pistol", "shoes", "zombie", "hands"}
 PER_ROW = 5
 SPACING, CAM_Z, FOV = 0.85, 4.3, 36
 FIT = {"exact": ("đúng", (120, 215, 130)), "close": ("gần đúng", (235, 190, 90)), "stand_in": ("tạm thay", (240, 120, 105))}

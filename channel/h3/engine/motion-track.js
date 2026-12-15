@@ -7,6 +7,10 @@ import { actionLayers, gripWeight } from "./motion-actions.js";
 import { bindDescent, descentMotion } from "./motion-descent.js";
 import { sharedRestraint } from "./restraint-state.js";
 import { planTurns, turnStep } from "./turn-steps.js";
+import { actAttention, departureAt, departureFoot, planDepartures } from "./zombie-departure.js";
+import { searchAt } from "./zombie-search.js";
+import { checkScratchOptions, scratchContacts, scratchDoor } from "./zombie-scratch.js";
+import { stageSoundApproaches } from "./zombie-approach.js";
 import { contactAllowance, nearbySolids } from "./contact-shells.js";
 import { clearHands } from "./contact-hands.js";
 import { footRotation, soleHeight } from "./foot-contact.js";
@@ -552,6 +556,7 @@ function compileTrackCore(spec, opts) {
   for (const s of segs) s.phaseRef = s.phase != null ? tableAt(phase, s.t0) : null;
   for (const l of layers) for (const s of l.segs) s.phaseRef = s.phase != null ? tableAt(phase, s.t0) : null;
 
+  if (track.zombie) track.departures = planDepartures(track, HZ);
   const descentY = bindDescent(track, HZ);
   // --- planted-foot intervals: where the blended contact tags say "flat on the ground", the foot is pinned to
   // the spot it has at the start of the interval
@@ -779,6 +784,7 @@ function procedural(track, t, P) {
     const b = 0.04 * Math.sin(t * 3.4 + seed * 2.1) * alive;
     P.q.headRot.multiply(new Q4().setFromEuler(new THREE.Euler(b, a * 0.6, a, "XYZ")));
     P.q.upChestRot.multiply(rx(0.012 * Math.sin(t * 2.9 + seed)));
+    actAttention(P, track, t);
   } else {
     const br = Math.sin(t * 1.95 + seed);
     P.q.upChestRot.multiply(rx(-0.012 * br * alive));
@@ -1554,7 +1560,8 @@ function evalTrackNow(track, t, opt) {
           goal.pos.y = Math.max(goal.pos.y, D.ankleH + lift * (1-gk));
       }
     }
-    const pivot = !terr && !gk && P._rideFloor == null && turnStep(track.turns, foot, t);
+    const pivot = !terr && !gk && P._rideFloor == null &&
+      (track.zombie ? departureFoot(track, foot, t) : turnStep(track.turns, foot, t));
     if (pivot) {
       const step = toFigure(root, D, new V3(pivot.x, 0, pivot.z)), w = pivot.w;
       goal.pos.x = lerp(goal.pos.x, step.x, w);
@@ -1710,6 +1717,8 @@ function evalTrackNow(track, t, opt) {
   // 3b) reach: a hand or a foot on a point of the world / of another body
   const reaching = {};
   let reachHands = null;
+  if (track.searches && !opt.noReach)
+    F = scratchDoor(track,t,root,P,F,reaching,toFigure,toWorld);
   if (track.reach.length && !opt.noReach) {
     // a hand on the actor's OWN body (the second hand on a bat) comes last and follows the body as it is by then
     const own = (rc) => !!(rc.target && rc.target.actor && rc.target.actor === track.id);
@@ -1964,6 +1973,9 @@ function evalTrackNow(track, t, opt) {
   const lead = activeAt(track.segs, t).reduce((m, a) => (a.e > m.e ? a : m));
   const sharedDead = track.zombie && sharedRestraint(lead.seg.clip.name);
   let expr = lead.seg.expr ?? (sharedDead ? "dead_snarl" : clipTag(lead.seg.clip.expr, segU(track, lead.seg, t)));
+  const departure = departureAt(track, t);
+  if (departure && !lead.seg.expr) expr = t < departure.end ? "dead_alert" : "dead_chase";
+  else if (!lead.seg.expr && searchAt(track.searches,t)?.weight > .1) expr = "dead_alert";
   let hands = lead.seg.hands ?? (sharedDead ? "claw" : clipTag(lead.seg.clip.hands, segU(track, lead.seg, t)));
   // a prop a clip holds (`prop: "phone:L"` …): shown while the clip leads its layer (motion-props.js)
   let prop = lead.seg.prop ?? clipTag(lead.seg.clip.prop, segU(track, lead.seg, t)); // (a segment's own `prop` wins: a can still in the hand)
@@ -4048,6 +4060,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     for (let j = 0; j < a.N; j += 6) if (Math.abs(a.rx[j] - b.rx[j]) > 1e-4 || Math.abs(a.rz[j] - b.rz[j]) > 1e-4) return false;
     return true;
   };
+  const zombieOptions = new Map();
   for (let pass = 0; pass < passes; pass++) {
     const out = relative ? new Map() : tracks;
     const nowMoved = new Set();
@@ -4062,7 +4075,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
       const cfg = cast.get(id) || {};
       const base = motions[id];
       const motion = extra[id] ? { ...base, reach: [...(base.reach || []), ...extra[id].reach], hits: [...(base.hits || []), ...extra[id].hits], bite: [...(base.bite || []), ...extra[id].bite], struts: [...(base.struts || []), ...extra[id].struts] } : base;
-      out.set(id, compileTrack(motion, {
+      const options = {
         id, actorJoints: jointsFor(id), vehicles: vehSpecs,
         others: rideX.others(id, apartOn(id) ? ids.filter((o) => o !== id && apartOn(o)) : null),
         around: rideX.around(id, pilesOn ? ids.filter((o) => o !== id) : null), rank: rank.get(id), downOf: pilesOn ? downOf : null,
@@ -4076,7 +4089,9 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
         seed: spec.motion.seed ?? n * 1.7,
         actorPos, actorPoint, world,
         surfaceAt: typeof surfaceAtFor === "function" ? surfaceAtFor(id) : null,
-      }));
+      };
+      if (cfg.zombie) zombieOptions.set(id, options);
+      out.set(id, compileTrack(motion, options));
       if (!sameRoot(out.get(id), tracks.get(id))) nowMoved.add(id);
     }
     tracks = out;
@@ -4092,13 +4107,23 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     tr.locks = { L: [], R: [] };
     if (tr.lockFeet) compileLocks(tr);
   }, downSpans, vehSpecs);
-  for (const tr of tracks.values()) {
+  let stageListeners;
+  if (zombieOptions.size) {
+    const reserved = new Set([...killed.keys(), ...Object.keys(extra), ...Object.keys(freezeOf)]);
+    stageListeners = stageSoundApproaches({ scene:sceneSpec, world, fx:XF.fx, tracks, cast, position:actorPos, rootAt, reserved,
+      rebuild:(id,spec) => compileTrack(spec,zombieOptions.get(id)) });
+    jointCache.clear();
+    lieCache.clear();
+  }
+  function finishTrack(tr) {
     tr.killedAt = killed.get(tr.id) ?? Infinity;
+    tr.presence = sceneSpec.actors[tr.id];
     tr.inactive = sceneSpec.actors[tr.id].exprTracks?.filter(k => k.expr === "dead_closed");
     tr.allowance = (id,t) => contactAllowance(tr,tracks.get(id),t);
     tr.memoOn = true;
     for (const s of tr.segs) if (s.warn) console.warn(s.warn);
   }
+  for (const tr of tracks.values()) finishTrack(tr);
   // who burns (explosions / `burn` contacts): read by fx-scene.js — flames on the body, charring, smoulder
   for (const [id, x] of Object.entries(extra)) if (x.burns.length && tracks.get(id)) tracks.get(id).burns = x.burns;
   for (const [id, x] of Object.entries(extra)) if (x.flats.length && tracks.get(id)) tracks.get(id).flats = x.flats; // (squash.js)
@@ -4119,12 +4144,31 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     }
     tracks.get(id).freeze = fz; // (freeze.js)
   }
-  for (const [id,tr] of tracks) tr.presence = sceneSpec.actors[id];
-  const frame = contactFrame(tracks,(tr,t)=>{
+  const bindFrame = () => contactFrame(tracks,(tr,t)=>{
     const result=evaluatedPose(tr,t);
     return {result,joints:worldJoints(tr,result)};
   });
+  const frame = bindFrame();
   for (const tr of tracks.values()) if (tr.spec.solidContacts) tr.contactFrame=frame;
+  for (const tr of tracks.values()) {
+    checkScratchOptions(tr.spec);
+    if (tr.searches?.some(c => c.scratch)) tr.scratches = scratchContacts(tr,evalTrack);
+  }
+  let restaged = false;
+  stageListeners?.(tr => {
+    finishTrack(tr);
+    tracks.set(tr.id,tr);
+    restaged = true;
+  });
+  if (restaged) {
+    jointCache.clear();
+    lieCache.clear();
+    const updated = bindFrame();
+    for (const tr of tracks.values()) {
+      delete tr._memo;
+      if (tr.spec.solidContacts) tr.contactFrame = updated;
+    }
+  }
   tracks.fight = fightLog; // (system pass: the expanded blows, for pipeline/h3/fight-check.mjs)
   return tracks;
 }

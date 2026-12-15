@@ -34,6 +34,8 @@ Các đường dẫn lệnh tính từ gốc của từng mục. Dùng `git rev-
 
 ## Venue Fit
 
+**Lập kế hoạch phim trường H3** · `production.design` sử dụng [Đợt 16](../docs/h3-venue-script-fit.md). S5 trả kế hoạch trong `venues.design`. Khi nhập tập và khi biên dịch, V tự tạo báo cáo riêng cho từng bước. Chỉ xem các yêu cầu đã đo là có bằng chứng. Công đoạn xây công trình thuộc Venue Sets.
+
 **Gốc V, chỉ đánh giá.** Đọc [quy trình chọn bối cảnh](../docs/h3-venue-script-fit.md) và [đầu vào](../docs/h3-venue-requirements.md). Nếu mới có văn xuôi, nêu điều cần đo và dữ liệu còn thiếu. Không cần nhập tập để góp ý.
 
 1. Với JSON đã có, dùng `node pipeline/h3/venue-fit.mjs compare <episode.json> <plan.json>` để [đối chiếu mặt bằng](../docs/h3-venue-compare.md). Đọc lý do ở từng địa điểm, `ready` và `selected`. Mã 0 chỉ xác nhận đã tạo báo cáo.
@@ -42,6 +44,8 @@ Các đường dẫn lệnh tính từ gốc của từng mục. Dùng `git rev-
 Hai lệnh trả báo cáo ra stdout. Không gọi `bind`, nhận xây công trình hay ghi vào Atlas khi chỉ kiểm tra.
 
 ## Demo
+
+[Thử bốn mũ nghề nghiệp WP5](../docs/h3-demo.md#wp5--bốn-mũ-nghề-nghiệp) chạy riêng tại V với giọng đọc cục bộ. Không cần mã tập hay bản khóa của S.
 
 [Thử nhịp kể H3-E047 ngày 30](../docs/h3-demo.md#ngày-30-h3-e047) đọc riêng tệp pilot tại S và tạo bản thu thử tại V. Không đổi trạng thái duyệt hay nguồn sản xuất.
 

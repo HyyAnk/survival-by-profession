@@ -8,7 +8,11 @@ import { characterBuild, fitBuild } from "./character-build.js";
 import { fittedShoe } from "./shoe-skin.js";
 import { SHOE } from "./foot-contact.js";
 import { cuffRotation, shoulderGirdle } from "./arm-joints.js";
+import { humanHands } from "./human-hand.js";
+import { fingerSkin } from "./finger-pose.js";
 import { clothingTrack } from "./wardrobe-state.js";
+import { HEADWEAR } from "./wardrobe-accessories.js";
+import { chefHatGeometry } from "./chef-hat.js";
 import { tailor } from "./wardrobe-trim.js";
 import { outfitLook } from "./wardrobe.js";
 import { drawZombieMouth, mouthIndex } from "./zombie-mouth.js";
@@ -486,6 +490,12 @@ function addHeadwear(skull, cfg, R, toon, hangOn, cinematic) {
       skull.add(crown, brim);
     }
     // (no return: the hair shows below a hat)
+  }
+  if (cfg.chefHat) {
+    const crown = new THREE.Mesh(cached(GEO, `chefHat_${R}`, () => chefHatGeometry(R)), toon(cfg.chefHat));
+    crown.castShadow = true;
+    skull.add(crown);
+    return;
   }
   if (cfg.beanie) {
     // beanie: pulled down over the ears and the nape; `bobble: "#hex"` = a bobble on top
@@ -1059,7 +1069,7 @@ function makeFist(V, mat, dirX) {
   return g;
 }
 
-function makeClawFingered(mat, dirX) {
+export function makeClawFingered(mat, dirX) {
   const g = new THREE.Group();
   const palm = new THREE.Mesh(cached(GEO, "z_palm_d", () => new THREE.SphereGeometry(0.042, 12, 8)), mat);
   palm.scale.set(1, 1.15, 0.6);
@@ -1154,6 +1164,30 @@ function addHood(upperChest, V, mat) {
 // ---------------------------------------------------------------------------
 // createFigure3 — same contract as rig.js createFigure
 // ---------------------------------------------------------------------------
+function dressHead(skull, cfg, R, toon, hangOn, cinematic) {
+  if (!cfg.cap) return addHeadwear(skull, cfg, R, toon, hangOn, cinematic);
+  const mat = toon(cfg.cap);
+  const model = rigAssetMeshes("cap", () => mat);
+  if (model) skull.add(model);
+  else addCap(skull, R, mat);
+}
+
+// Reuse the worn model and bind scale, including when the wearer has left the set.
+export function createLooseHat(look, cinematic) {
+  const hat = new THREE.Group();
+  const V = RIG3_VARIANTS.d;
+  // Tumbling exposes the lining. Keep the worn material and its shader intact.
+  const material = cinematic ? cinematicMaterial : classicMaterial;
+  dressHead(hat, look, V.headR, hex => material(hex,{side:THREE.DoubleSide}), null, cinematic);
+  hat.scale.setScalar(figureScale(look.height ?? 1, V));
+  return hat;
+}
+
+function figureScale(height, V) {
+  const restHeight = Y_HEAD + V.headR * (V.hull || 1) - 2 * LEG * (1 - V.legK);
+  return height * 1.834 / restHeight;
+}
+
 export function createFigure3(cfg, shared) {
   cfg = outfitLook(cfg);
   const vk = "d";   // the only variant (A / B / C and rig v2 removed 2026-12-10)
@@ -1554,7 +1588,9 @@ export function createFigure3(cfg, shared) {
       return new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false });
     });
     const tie = new THREE.Mesh(tieGeo, toon(cfg.tie));
-    tie.position.set(0, 1.39 - Y_CHEST, cfg.outfit ? (cfg.suit ? 0.111 : 0.102) : V.sdf ? 0.072 + (cfg.suit ? 0.006 : 0) : 0.06 * V.bulkZ + 0.008);
+    // A shirt described in look has the same chest surface as a uniform shirt.
+    const fitted = cfg.outfit || (cinematic && cfg.shirt && !cfg.suit);
+    tie.position.set(0, 1.39 - Y_CHEST, fitted ? (cfg.suit ? 0.111 : 0.102) : V.sdf ? 0.072 + (cfg.suit ? 0.006 : 0) : 0.06 * V.bulkZ + 0.008);
     tie.rotation.x = V.sdf ? -0.2 : -0.14;
     tie.castShadow = true;
     upperChest.add(clothes.watch("tie",tie));
@@ -1652,20 +1688,14 @@ export function createFigure3(cfg, shared) {
     jaw.castShadow = true;
     skull.add(jaw);
   }
-  let hairCap;
-  const hat = ["cap","peakedCap","beanie","hardhat","helmet"].find(k=>cfg[k]);
+  const hat = HEADWEAR.find(k => cfg[k]);
   const headStart = skull.children.length;
-  if (cfg.cap) {
-    const capMat = toon(cfg.cap);
-    const cap = V.sdf ? rigAssetMeshes("cap", () => capMat) : null;
-    if (cap) skull.add(cap);
-    else addCap(skull, R, capMat);
-  }
-  else hairCap = addHeadwear(skull, cfg, R, toon, hangOn, cinematic);
+  const hairCap = dressHead(skull, cfg, R, toon, hangOn, cinematic);
   if (hat && clothes.loses(hat)) {
     for (const m of skull.children.slice(headStart)) clothes.watch(hat,m);
     const start = skull.children.length;
-    if (cfg.hair) addHeadwear(skull,{...cfg,[hat]:null},R,toon,hangOn,cinematic);
+    // Legacy hand-authored casts may omit hair. An explicit null means bald.
+    if (cfg.hair !== null) addHeadwear(skull,{...cfg,hair:cfg.hair ?? "crop",[hat]:null},R,toon,hangOn,cinematic);
     for (const m of skull.children.slice(start)) clothes.watch(hat,m,true);
   }
 
@@ -1683,17 +1713,20 @@ export function createFigure3(cfg, shared) {
   // per side: the base hand ("fist" for the living, "claw" for the dead) + whichever other shapes are loaded
   const HAND_BASE = isZombie ? "claw" : "fist";
   const handShapes = { L: null, R: null };
+  const groupedHands = shared.groupedHands && !isZombie && V.sdf;
   const hand = (side) => {
     // a part with baked crease shading (the gaps between the fingers) gets the same material with vertex colours on
     const mat = (part, hasColor) => (hasColor ? handMat() : skinMat);
-    const g = V.sdf ? rigAssetMeshes(HAND_BASE, mat) : null;
-    if (!g) return makeHand(V, skinMat, side, isZombie);
-    if (side === "R") g.scale.x = -1;
+    const g = !groupedHands && V.sdf ? rigAssetMeshes(HAND_BASE, mat) : null;
+    if (!g && !groupedHands) return makeHand(V, skinMat, side, isZombie);
+    if (g && side === "R") g.scale.x = -1;
     // the other hand shapes hang on the same joint; setHands() shows one of them
-    const shapes = { [HAND_BASE]: g };
+    const shapes = groupedHands ? humanHands(side, skinMat) : { [HAND_BASE]: g };
     const all = new THREE.Group();
-    all.add(g);
+    shapes[HAND_BASE].visible = true;
+    all.add(...Object.values(shapes));
     for (const [shape, asset] of Object.entries(isZombie ? CLAW_SHAPE_ASSETS : HAND_SHAPE_ASSETS)) {
+      if (shapes[shape]) continue;
       const m = rigAssetMeshes(asset, mat);
       if (!m) continue;
       if (side === "R") m.scale.x = -1;
@@ -1747,7 +1780,6 @@ export function createFigure3(cfg, shared) {
   let exprNow = cfg.expr || (isZombie ? "dead_snarl" : "calm");
   let talkNow = 0;   // mouth opening 0–3 while speaking (setTalk, speech.js)
   const build = cinematic && (!isZombie || cfg.turned) && (shared.actorId || cfg.build) ? characterBuild(cfg, shared.actorId) : null;
-  const restHeight = Y_HEAD + R * (V.hull || 1) + stance.position.y;
   const relaxed = build && fitBuild(build, stance, upperChest, [
     { shoulderJoint: shoulderL, elbow: elbowL, thigh: hipL, knee: kneeL, ankle: ankleL },
     { shoulderJoint: shoulderR, elbow: elbowR, thigh: hipR, knee: kneeR, ankle: ankleR },
@@ -1760,29 +1792,39 @@ export function createFigure3(cfg, shared) {
   const shownHands = { L: HAND_BASE, R: HAND_BASE };
   // `settle` (motion core): { L, R } = size of the shown shape (1 = full). A hand shape is a model of its own, so a
   // change of shape cannot be blended — the new shape comes in slightly small and settles over a few frames instead.
+  const showHand = (side, want, settle) => {
+    const shapes = handShapes[side];
+    if (!shapes) return;
+    let asked = (typeof want === "string" ? want : want[side]) || HAND_BASE;
+    if (isZombie && (asked === "spread" || asked === "flat")) asked = "reach";
+    if (side === "L" && shieldGroup && shieldGroup.visible) asked = HAND_BASE;
+    if (side === "R" && pistolGroup && pistolGroup.visible && pistolGroup.parent === handR) asked = "trigger";
+    const show = Object.hasOwn(shapes, asked) ? asked : HAND_BASE;
+    if (groupedHands && show === "link") fingerSkin(shapes.link, side);
+    if (shownHands[side] !== show) shapes[shownHands[side]].visible = false;
+    shownHands[side] = show;
+    const node = shapes[show];
+    node.visible = true;
+    if (groupedHands)
+      for (const mesh of node.children) if (mesh.morphTargetInfluences?.length) mesh.morphTargetInfluences[0] = 0;
+    if (settle || node.userData.settled) {
+      const k = (settle && settle[side]) || 1;
+      node.scale.set(side === "R" ? -k : k, k, k);
+      node.userData.settled = k !== 1;
+    }
+  };
   const setHands = (want, settle = null) => {
     handsWant = want;
     const w = want ?? cfg.hands ?? (isZombie ? null : relaxed) ?? (isZombie && exprNow === "dead_closed" ? "limp" : HAND_BASE);
-    for (const side of ["L", "R"]) {
-      const shapes = handShapes[side];
-      if (!shapes) continue;
-      let asked = (typeof w === "string" ? w : w[side]) || HAND_BASE;
-      if (side === "L" && shieldGroup && shieldGroup.visible) asked = HAND_BASE;
-      if (side === "R" && pistolGroup && pistolGroup.visible && pistolGroup.parent === handR) asked = "trigger";
-      const show = shapes[asked] ? asked : HAND_BASE;
-      shownHands[side] = show;
-      for (const [shape, m] of Object.entries(shapes)) m.visible = shape === show;
-      if (settle || shapes[show].userData.settled) {
-        const k = (settle && settle[side]) || 1;
-        shapes[show].scale.set(side === "R" ? -k : k, k, k);
-        shapes[show].userData.settled = k !== 1;
-      }
-    }
+    showHand("L", w, settle);
+    showHand("R", w, settle);
   };
   const getHands = () => ({ ...shownHands });
   const setHandSide = (side, shape, settle = null) => {
-    const next = { ...shownHands, [side]: shape };
-    setHands(next, settle);
+    const other = side === "L" ? "R" : "L";
+    const previous = typeof handsWant === "string" ? handsWant : handsWant?.[other];
+    handsWant = { [other]: previous ?? shownHands[other], [side]: shape };
+    showHand(side, handsWant, settle);
   };
   // the pistol sits in the trigger hand: grip through the three closed fingers, trigger guard at the index
   const pistolGrip = pistolGroup && handShapes.R && handShapes.R.trigger ? [0.012, -0.071, 0.06] : null;
@@ -1795,8 +1837,7 @@ export function createFigure3(cfg, shared) {
     handR.rotation.set(r ? r[0] : 0, r ? r[1] : 0, r ? r[2] : 0);
   };
 
-  const REF_TOP = 1.834; // rig v2: head centre 1.64 + outlined radius
-  root.scale.setScalar((height * REF_TOP) / restHeight);
+  root.scale.setScalar(figureScale(height, V));
   const shoeZ = (V.shoe || [0, 0, 0.108])[2];
   Object.assign(shadowFig, {
     root, pelvis, upperChest, head, shoulderL, elbowL, handL, shoulderR, elbowR, handR,
@@ -1828,6 +1869,8 @@ export function createFigure3(cfg, shared) {
     },
     setHands,
     getHands,
+    get requestedHands() { return handsWant; },
+    handShape: (side, shape) => handShapes[side]?.[shape],
     setHandSide,
     setWrists,
     pistolGrip,
@@ -1838,7 +1881,8 @@ export function createFigure3(cfg, shared) {
       layer = controls;
       if (expr !== exprNow) {
         exprNow = expr;
-        setHands(handsWant);
+        // Only the dead select a different default hand from the expression.
+        if (!groupedHands) setHands(handsWant);
       }
       if (!pending) this.finishPortrait("full");
     },

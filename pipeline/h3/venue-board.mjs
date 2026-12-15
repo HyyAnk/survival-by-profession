@@ -19,6 +19,7 @@ const VENUES = JSON.parse(fs.readFileSync(path.join(ROOT, "channel/atlas/venues.
 const CLAIM_DIR = path.join(ROOT, "pipeline/h3/compile/venues");
 
 import { createCatalog, validateUnit, dependencies, CLAIM_STATES } from "./venue/catalog.mjs";
+import { localProposal } from "./venue/film-sets.mjs";
 const args = process.argv.slice(2);
 const arg = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 
@@ -67,14 +68,27 @@ for (const u of SETS.units) {
 const covered = new Set(SETS.units.flatMap((u) => u.venues || []));
 for (const v of VENUES.venues) if (!covered.has(v[0])) problems.push(`tracker venue ${v[0]} ${v[1]} has no unit`);
 const claimedFiles = fs.existsSync(CLAIM_DIR) ? fs.readdirSync(CLAIM_DIR).filter((f) => f.endsWith(".mjs") && !f.startsWith("_")) : [];
-for (const f of claimedFiles) if (!ids.has(f.replace(/\.mjs$/, ""))) problems.push(`venues/${f} is not a unit of venue_sets.json`);
+for (const f of claimedFiles) {
+  const id = f.slice(0, -4);
+  if (ids.has(id)) continue;
+  if (!localProposal(id)) problems.push(`venues/${f} is not a unit of venue_sets.json`);
+  else if (!["wip", "review", "changes"].includes(claimOf(id).status))
+    problems.push(id + " needs an Atlas entry before approval");
+}
 
 if (problems.length) {
   console.error("PROBLEMS:\n  " + problems.join("\n  "));
   process.exit(1);
 }
 if (args.includes("--unit")) {
-  const u = SETS.units.find((x) => x.id === arg("--unit"));
+  const id = arg("--unit");
+  const u = SETS.units.find((x) => x.id === id);
+  const proposal = localProposal(id);
+  if (!u && proposal) {
+    const claim = claimOf(id);
+    console.log(`${id} — ${proposal.place} [${proposal.episode} local proposal, ${claim?.status ?? "unclaimed"}]`);
+    process.exit(0);
+  }
   if (!u) { console.error(`no unit ${arg("--unit")}`); process.exit(1); }
   const st = statusOf(u);
   console.log(`${u.id} — ${u.name}  [wave ${u.wave}, ${u.kind}, ${st.s}${st.who ? " " + st.who : ""}]`);

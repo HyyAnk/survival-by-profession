@@ -7,6 +7,7 @@
  */
 import * as THREE from "../vendor/three.module.js";
 import { drawShowPanel } from "./show-draw.js";
+import { drawStopwatch } from "./stopwatch.js";
 
 /**
  * Create a live deterministic CanvasTexture + Material for a 3D screen mesh.
@@ -43,6 +44,8 @@ export function createScreenSurface(spec = {}, { w = 512, h = 320, frameChrome =
       ctx.font = '700 22px "IBM Plex Mono", Consolas, monospace';
       ctx.textAlign = "center";
       ctx.fillText("NO SIGNAL", w * 0.5, h * 0.52);
+    } else if (spec.mode === "stopwatch") {
+      drawStopwatch(ctx, w, h, spec, q);
     } else {
       drawShowPanel(ctx, w, h, spec, q, { frameChrome });
     }

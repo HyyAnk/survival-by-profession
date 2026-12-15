@@ -1,4 +1,5 @@
-import { outfitLook, TOPS } from "./wardrobe.js";
+import { outfitLook, TOPS, withGarmentCut } from "./wardrobe.js";
+import { extraHair } from "./wardrobe-context.js";
 import { crowdIdentity, variantIndex } from "./crowd-identity.js";
 import { STREET_CUTS, ZOMBIE_STYLES } from "./zombie-looks.js";
 import { mouthIndex } from "./zombie-mouth.js";
@@ -51,25 +52,28 @@ export function memberLook(member, markers=false) {
   for (const c of id) hash=Math.imul(hash ^ c.charCodeAt(0),16777619);
   const index=((hash>>>8)+5*slot)%ZOMBIE_STYLES.length;
   const [hair,,hairColor]=ZOMBIE_STYLES[index];
-  return {
-    ...base, hair, hairColor, zMouth:(mouthIndex(null,id)+3*slot)%8, zTone:index%4, zCrack:index%6, zTear:index%6,
+  return withGarmentCut({
+    ...base, ...(member.living ? extraHair(id, slot) : { hair, hairColor }),
+    zMouth:(mouthIndex(null,id)+3*slot)%8, zTone:index%4, zCrack:index%6, zTear:index%6,
     clothingDamage:member.clothingDamage??0,
     [top]:markers?"#5e676d":member.shirt,
     ...(base.trousers && {trousers:markers?"#2d3548":member.trousers}),
     ...(!markers && {height:member.height}),
-  };
+  }, member.wardrobeCut);
 }
 
 export function crowdWardrobe(members, base, cinematic) {
   const variants={living:[...base.living],dead:[...base.dead]};
   const slots=new Map();
   const identities=members.map(member=>{
-    if (!cinematic || !member.outfit || member.actorLook) return crowdIdentity(member,base);
+    if (member.actorLook || (!member.wardrobeCut && (!cinematic || !member.outfit))) return crowdIdentity(member,base);
     const kind=member.living?"living":"dead";
-    const key=[kind,member.outfit,styleSlot(member),member.clothingDamage??0].join("/");
+    const original = member.outfit ? null : crowdIdentity(member, base);
+    const shape = original?.key ?? [kind,member.outfit,styleSlot(member),member.clothingDamage??0].join("/");
+    const key = member.wardrobeCut ? shape + "/" + member.wardrobeCut : shape;
     if(!slots.has(key)) {
       slots.set(key,variants[kind].length);
-      variants[kind].push(memberLook(member,true));
+      variants[kind].push(original ? withGarmentCut(original.look, member.wardrobeCut) : memberLook(member,true));
     }
     const vi=slots.get(key);
     return {key,vi,look:variants[kind][vi]};

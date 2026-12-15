@@ -1,6 +1,7 @@
 import * as THREE from "../vendor/three.module.js";
 import { pocketPoint } from "./loot-pockets.js";
 import { solveArmIK } from "./rig.js";
+import { FIST, itemGrip } from "./item-hands.js";
 
 const smooth = u => u*u*(3-2*u);
 
@@ -29,7 +30,8 @@ export function fitLootContacts(events, t, ctx, poseAt, anchor) {
     const hand = left ? fig.handL : fig.handR;
     const pole = fig.upperChest.localToWorld(new THREE.Vector3(left ? .7 : -.7,-.7,-.38));
     const weight = 1-smooth(Math.abs(dt)/(dt < 0 ? .34 : .24));
-    const fist = new THREE.Vector3(left ? -.012 : .012,-.071,0);
+    const grip = itemGrip(fig,side,ctx.itemsById.get(ev.item)?.item,ev);
+    const fist = new THREE.Vector3(...(grip?.pos ?? FIST[side]));
     const wrist = hand.getWorldPosition(new THREE.Vector3());
     const offset = hand.localToWorld(fist).sub(wrist);
     const wanted = wrist.lerp(pos.sub(offset),weight);

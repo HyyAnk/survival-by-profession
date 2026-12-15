@@ -126,6 +126,8 @@ export function pilotCoverage({ ep, timeline, voice, compilation, chunks, stages
   const qa = compilation?.filmQA;
   if (!qa || qa.unchecked || qa.checked !== bars.length || qa.blocked) missing.push("scene-qa");
   if (qa?.review || qa?.gaps) review.push("scene-review");
+  const design = compilation?.productionDesign;
+  if (design && (design.status !== "candidate" || design.checked !== bars.length)) review.push("production-design");
   const dialogue = spoken.filter((l) => l.dialogue);
   const fights = missing.includes("recorded-timeline") ? null : fightTiming(stages, recorded, dialogue);
   if (!fights && !missing.includes("recorded-timeline")) missing.push("fight-clock");
@@ -155,6 +157,7 @@ export function pilotCoverage({ ep, timeline, voice, compilation, chunks, stages
       flagged: ids(flagged),
     },
     qa,
+    ...(design ? { productionDesign: design } : {}),
     notes,
   };
 }

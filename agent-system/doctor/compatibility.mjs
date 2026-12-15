@@ -22,10 +22,11 @@ export function compareBridge(rows,catalog,brief) {
       continue;
     }
     if ((entry.compiler?.symbol ?? null)!==marker) issues.push(id+" · điểm nối compiler khác khai báo");
-    const measured = catalog.proof?.verified?.[id]===true && !!entry.compiler && !!catalog.proof?.source;
+    const evidence = id==="wardrobe" ? catalog.proof?.wardrobe : catalog.proof;
+    const measured = evidence?.verified?.[id]===true && !!entry.compiler && !!evidence?.source;
     const level = measured ? "demo" : entry.compiler ? "compiler" : "engine";
     levels[level]++;
-    if (entry.build!==(measured ? catalog.proof.source : null) || card.level!==level)
+    if (entry.build!==(measured ? evidence.source : null) || card.level!==level)
       issues.push(id+" · mức bằng chứng không khớp");
     if (card.label!==label || card.idea!==idea || card.limit!==limit ||
         !isDeepStrictEqual(entry.writing,{label,idea,limit})) issues.push(id+" · hướng dẫn kể chuyện bị lệch");

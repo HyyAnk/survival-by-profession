@@ -37,6 +37,13 @@ import { checkActionClock, directReaction, directionPlan, namedHero, performance
 import { spatialDirector } from "./compile/spatial.mjs";
 import { clearCrowdLane, crowdAngle, frameCrowdDoors } from "./compile/crowd-blocking.mjs";
 import { auditFilm, finishFilmQA, filmSummary, qualityLines } from "./compile/film-qa.mjs";
+import { planWardrobe } from "./compile/wardrobe-mix.mjs";
+import { planHatMotion, hatLines } from "./compile/hat-motion.mjs";
+import { carryHats, hatRoom, hatSourceScenes } from "./compile/hat-continuity.mjs";
+import { accessoryPlan, accessoryHistory, auditAccessories } from "./compile/wardrobe-qa.mjs";
+import { planWardrobeProgression, progressionLines, retainedWardrobeChanged, wardrobeAt } from "./compile/wardrobe-progression.mjs";
+import { planColours } from "./compile/wardrobe-colour.mjs";
+import { simulateCrowds } from "./compile/crowd-audit.mjs";
 import { directedGroup, directCrowds } from "./compile/crowd-direction.mjs";
 import { directPerformance } from "./compile/performance.mjs";
 import { performanceMemory, restoreHands } from "./compile/performance-state.mjs";
@@ -49,6 +56,11 @@ import { buildSet } from "./compile/set.mjs";
 import { dressStage } from "./compile/dressing.mjs";
 import { loadOrMakePlan, planLayout, shellFrom } from "./compile/building-plan.mjs";
 import { venues } from "./venue/registry.mjs";
+import { installFilmSet, loadFilmSets, reviewOutput } from "./venue/film-sets.mjs";
+import { prepareProps } from "./film-props/e047.mjs";
+import { rehearseScene } from "./film-props/rehearsal/direction.mjs";
+import { directFilmActing } from "./compile/film-acting/direction.mjs";
+import { stageHandModel } from "./compile/film-acting/contract.mjs";
 import { resolveCityAnchor } from "./compile/city-anchor.mjs";
 import { resolveAtlasSite, classifyPlace } from "./compile/templates.mjs";
 import { compileShowForScene } from "./compile/show.mjs";
@@ -101,6 +113,11 @@ if (!tl) { console.error("STOP: no timeline.json — run the voice first (node p
 if (tl.estimated && !args["estimated-ok"]) { console.error("STOP: timeline.json is estimated — voice first (owner 2026-12-03); --estimated-ok only for a deliberate test"); process.exit(2); }
 const voice = readJson(path.join(epDir, "voice", "voice.json"), { lines: {} });
 const OUT = path.resolve(args.out || path.join(epDir, "h3"));
+if (args["finger-contact"] && !args["film-acting"]) throw new Error("--finger-contact requires --film-acting");
+if (args["film-acting"] && !args.rehearse) throw new Error("--film-acting requires --rehearse");
+if (args.rehearse && !args["film-props"]) throw new Error("--rehearse requires --film-props and a local film set review");
+if (args["film-props"] && !args["film-sets"]) throw new Error("--film-props requires --film-sets --sets-local and a review output");
+if (args["film-sets"]) reviewOutput(epDir, OUT, args["sets-local"]);
 const front = ep.front || {};
 checkActionClock(ep.lines, tl.entries);
 const T = new Map(tl.entries.map((e) => [e.id, e]));
@@ -194,9 +211,14 @@ const storyScenes = scenes.filter((s) => !s.bar?.recap);
 const worldId = front.world?.id || "W01";
 const episodeSeed = (hash32(String(ep.episode_id || front.story_id || "H3")) % 99991) + 1;
 const chosen = storyScenes.filter((s) => (!wantParts || wantParts.has(s.part)) && (!wantScenes || wantScenes.has(s.n)) && (s.lines.length || s.cards.length));
+const filmSets = args["film-sets"] ? await loadFilmSets(ep, {
+  places: args["stages-only"] ? chosen.map(s => placeOfBar(front, s.bar.text)?.place) : undefined,
+}) : null;
 if (!chosen.length && !recapScene) { console.error("STOP: no scene with voiced lines in the selection"); process.exit(2); }
 
 const report = { episode: ep.episode_id, compiled_at: new Date().toISOString(), align: ALIGN, stages: [], gaps: [], totals: {} };
+const filmProps = args["film-props"] ? await prepareProps(ep, props) : null;
+if (filmProps) report.filmProps = filmProps.inventory;
 if (ep.bridge) report.bridge = {sha256: ep.bridge.sha256, start: ep.bridge.start, requests: ep.bridge.requests};
 const gapSeen = new Set();
 const gap = (stage, g) => {
@@ -204,7 +226,7 @@ const gap = (stage, g) => {
   (stage.gaps ||= []).push(g);
   if (!gapSeen.has(key)) { gapSeen.add(key); report.gaps.push({ ...g, first: stage.id }); }
 };
-for (const p of props) if (!p.id) report.gaps.push({ kind: "item", what: `prop "${p.name}" has no items.json model${p.wanted ? ` (asked for "${p.wanted}")` : ""}${p.look ? ` — ${p.look}` : ""}`, first: "frontmatter" });
+for (const p of props) if (!p.id && !filmProps?.inventory[p.prop]) report.gaps.push({ kind: "item", what: `prop "${p.name}" has no items.json model${p.wanted ? ` (asked for "${p.wanted}")` : ""}${p.look ? ` — ${p.look}` : ""}`, first: "frontmatter" });
 
 // ---------- people ----------
 const roleOf = (c) => c?.role || "";
@@ -297,7 +319,7 @@ function peopleOf(scene, stage, crowdsOut = null) {
       gap(stage, { kind: "other", what: `% CAST "${it.who}" is no character in the frontmatter — drawn as an extra` });
     }
   }
-  if (!people.some((p) => p.id === "you")) people.unshift({ id: "you", char: roster.get("you"), protagonist: true, look: front.protagonist?.look || "", state: "" });
+  if (!people.some((p) => p.id === "you")) people.unshift({ id: "you", char: roster.get("you"), protagonist: true, female: femaleOf(roster.get("you")), look: front.protagonist?.look || "", state: "" });
   return people;
 }
 
@@ -343,14 +365,30 @@ async function compileStage(scene, memory, selection) {
   if (brief) stage.brief = brief;
   const dir = path.join(OUT, "stages", id);
   const old = readJson(path.join(dir, "scene.json"), null);
+  const roomOverride = front.continuityChanges?.[scene.n]?.room;
+  const roomLabel = roomOverride ?? placeName;
+  const isolated = scene.bar.memory || scene.bar.cold || scene.bar.exhibit || scene.bar.prologue || scene.bar.recap;
+  function resumeHats() {
+    if (isolated || !hatSources.has(scene.n)) return;
+    const world = old && readJson(path.join(dir,"world.json"),null);
+    if (!world || !old.hatMotions?.length || retainedWardrobeChanged(wardrobePlan,scene,old)) {
+      missingHatRooms.set(roomLabel,id);
+      return;
+    }
+    carryHats(hatRooms,hatRoom(world,placeName,roomOverride),{hatMotions:old.hatMotions.filter(h => !h.resting)});
+  }
   if (selection === "replay") {
+    resumeHats();
     memory.resume(old);
     return null;
   }
   // hand work is never overwritten: "hand": true, or a todo someone finished (done_by) — delete the stage folder to recompile it
   // a scene left out of --scenes keeps what it has (the part's episode file still lists it)
   const keep = (why) => {
+    resumeHats();
     memory.resume(old);
+    if (retainedWardrobeChanged(wardrobePlan, scene, old))
+      gap(stage, {kind:"film-qa", priority:"production", scene:scene.n, what:`[WARDROBE_RETAINED] Wardrobe plan changed for retained ${id}. Review the cast before using this take.`});
     const todo = [].concat(old.todo || []);
     Object.assign(stage, { kept: why, duration: old.duration, todo, fight_s: r3(todo.filter((t) => t.kind === "fight").reduce((s, t) => s + (t.t1 - t.t0), 0)), people: Object.keys(old.actors || {}).length, shots: old.camera?.shots?.length ?? 0, speech: (old.speech || []).length });
     console.log(`  ${id}: kept (${why})`);
@@ -378,7 +416,9 @@ async function compileStage(scene, memory, selection) {
     gap(stage, { kind: "layout", what: "Aerial sequence needs motion.parachute with authored height, open and land times" });
   const atlasPre = resolveAtlasSite({ site: entry?.site || null, homeCity: front.home_city || null, place: placeName, look: entry?.look || "", bar: scene.bar.text });
   const clsPre = classifyPlace(placeName, entry?.look || "", scene.bar.text, atlasPre, (layout?.zones || []).some((z) => !z.outdoor));
-  const cityAnchor = await resolveCityAnchor({
+  const filmSet = filmSets?.({ place: placeName, scene: scene.n, day, layout: structuredClone(layout), coaches: blocking?.coaches });
+  if (filmSet) layout = filmSet.layout;
+  const cityAnchor = filmSet ? null : await resolveCityAnchor({
     atlasSite: atlasPre,
     category: blocking?.pavement ? "street" : layout?.category || clsPre.category,
     outdoor: layout?.outdoor ?? clsPre.outdoor,
@@ -402,8 +442,9 @@ async function compileStage(scene, memory, selection) {
       for (const n of got.plan.notes || []) gap(stage, { kind: "layout", what: `building plan: ${n}` });
     } else if (got) gap(stage, { kind: "layout", what: `building plan: "${placeName}" names no room of the ${clsPre.category} plan (stand-in layout used)` });
   }
-  const vehDet = blocking?.coaches
-    ? { coaches: blocking.coaches, vehicles: blocking.coaches, estDist: 0 }
+  const coaches = filmSet?.coaches ?? blocking?.coaches;
+  const vehDet = coaches
+    ? { coaches, vehicles: coaches, estDist: 0 }
     : detectSceneVehicles({ scene, front, entry, placeName, hour, cityAnchor, layout });
   if (vehDet.nonRoadNotice) gap(stage, { kind: "layout", what: vehDet.nonRoadNotice, at: stage.id });
   const set = buildSet(layout, {
@@ -423,8 +464,13 @@ async function compileStage(scene, memory, selection) {
     cityAnchor,
     roadSpan: vehDet.roadSpan,
   });
-  if (blocking?.clearRoadside) clearRoadside(set.world);
-  fitCoachGround(set.world, blocking?.coaches);
+  if (filmSet) {
+    installFilmSet(set, filmSet);
+    stage.filmSet = filmSet.info;
+  } else {
+    if (blocking?.clearRoadside) clearRoadside(set.world);
+    fitCoachGround(set.world, blocking?.coaches);
+  }
   for (const g of set.gaps) gap(stage, g);
   if (args["no-film"]) set.world.look = { ...set.world.look, mode: "ink" };
   if (set.world?.city && vehDet.vehicles.length && vehDet.estDist > 45) {
@@ -1756,10 +1802,11 @@ async function compileStage(scene, memory, selection) {
   // --- cast.json ---
   const actorsCast = {};
   const missedLook = [];
+  const progression = wardrobeAt(wardrobePlan, scene, people);
   for (const p of people) {
     const zone = set.zones.get(set.marks.get(p.mark)?.zone) || (p.pos && zoneOfPt(p.pos));
     p.outfit = wardrobeForPerson(p, wardrobeCategory, wardrobeRoom(zone));
-    const { keys: c, missed } = castIdentity(p, castLiving, scene.n);
+    const { keys: c, missed } = castIdentity(p, castLiving, scene.n, front.profession?.name, progression);
     if (missed.length) missedLook.push(`${p.id}: ${missed.join(", ")}`);
     // the fighting level (fight v2a): the hero's from the frontmatter `combat` (its `arc` by the scene's day), a fighting
     // character's from its own entry — the engine reads it for tempo, the blow pool, kill spacing and the set-ups / misses
@@ -1797,7 +1844,7 @@ async function compileStage(scene, memory, selection) {
       ...(p.showAt != null ? { showAt: r3(p.showAt) } : {}),
       ...(p.hideAt != null ? { hideAt: r3(p.hideAt) } : {}),
       motion: {
-        start: { pos: p.pos, yaw: p.yaw },
+        start: { pos: p.pos, yaw: p.yaw, ...(filmSet && set.marks.get(p.mark)?.y ? { y: set.marks.get(p.mark).y } : {}) },
         contactBalance: true,
         solidContacts: true,
         segs,
@@ -1846,6 +1893,7 @@ async function compileStage(scene, memory, selection) {
   const allFx = [...fightFx, ...(vehCompiled.fx || [])];
   const scenePlay = {
     ...(brief ? { storyBrief: brief } : {}),
+    ...stageHandModel({rehearse:args.rehearse, fingerContact:args["finger-contact"]}),
     title: `${placeName} · ${scene.bar.text}`,
     compiled: { by: "pipeline/h3/compile-scene.mjs", episode: ep.episode_id, scene: scene.n, from: stage.start, lines: L.map((l) => l.id) },
     duration: D,
@@ -1894,9 +1942,19 @@ async function compileStage(scene, memory, selection) {
     }
   }
 
+  if (filmProps) {
+    scenePlay.items ??= propOut.items;
+    stage.filmProps = filmProps.direct(scenePlay, L, posAt);
+  }
   const visit = venueVisit(entry?.venueEnvironment, { episode:ep.episode_id, stage:id, site:entry?.site, world:worldId,
     venue, day, hour, out:OUT, episodeDir });
   const cleanWorld = set.world;
+  // Preserve an explicit stage override (including false) only for the same episode and scene.
+  if (actors.you && actorsCast.you && cleanWorld.hero === undefined) {
+    const sameStage = old?.compiled?.episode === ep.episode_id && old?.compiled?.scene === scene.n;
+    const saved = sameStage ? readJson(path.join(dir, "world.json"), {}).hero : undefined;
+    cleanWorld.hero = saved === undefined ? { actor: "you" } : saved;
+  }
   if (visit) set.world = visit.sample(cleanWorld);
   if (entry?.venueActions) {
     if (layout?.plan) checkPortals(set.world, layout, cityAnchor);
@@ -1908,6 +1966,7 @@ async function compileStage(scene, memory, selection) {
     kind: "crowd", priority: "production", scene: scene.n, line: r.line, what: r.line + " · " + r.group + " · " + r.reason,
   });
   const behavior = directCrowds(scenePlay, set.world, L, crowdSpecs, crowdIssue);
+  if (progression) stage.wardrobeProgression = scenePlay.compiled.wardrobeProgression = progression;
   if (behavior.length) stage.crowdBehavior = scenePlay.compiled.crowdBehavior = behavior;
   stageDoorReactions(scenePlay, set.world, livingIds, posAt);
   stageArrivals(scenePlay, livingIds);
@@ -1916,12 +1975,39 @@ async function compileStage(scene, memory, selection) {
   // the camera gate on the compiled cameras: a wall it names (camera inside it / a subject behind it) is taken out of that
   // shot (cut.hide — the invisible cutaway); up to 3 rounds, what is left is reported
   const castFile = { rig: "d", actors: actorsCast };
+  // Positioned effects also drive zombie routes. Frame and audit the same scene that plays.
+  ensureDir(path.join(dir, "audio"));
+  addSoundCues(scenePlay, blocking?.sounds, L, dir);
   if (L.some(l => l.direction)) {
     const { directCinematic } = await import("./compile/cinematic.mjs");
     const decisions = directCinematic(scenePlay, castFile, set.world, L);
     if (decisions.length) stage.cinematic = scenePlay.compiled.cinematic = decisions;
   }
-  reframeCuts(scenePlay, blocking?.camera);
+  reframeCuts(scenePlay, filmSet?.camera ?? blocking?.camera);
+  if (args.rehearse) stage.rehearsal = rehearseScene(scenePlay, set.world, L);
+  if (args["film-acting"]) stage.acting = directFilmActing(scenePlay, set.world, L, livingIds, stage.rehearsal, {fingerContact: args["finger-contact"]});
+  if (isolated) scenePlay.compiled.isolatedWardrobe = true;
+  const hatLocation = hatRoom(set.world,placeName,roomOverride);
+  const accessoryReview = [];
+  if (!isolated && missingHatRooms.has(roomLabel)) accessoryReview.push({code:"HAT_SOURCE",
+    what:"[HAT_SOURCE] Recompile "+missingHatRooms.get(roomLabel)+" to verify hat placement on return to "+placeName});
+  carryHats(hatRooms,hatLocation,scenePlay);
+  planHatMotion({
+    number:scene.n, decisions:wardrobePlan, lines:L, scene:scenePlay, cast:castFile, people, posAt,
+    review:(what,line) => accessoryReview.push({code:"HAT_STAGING",what:"[HAT_STAGING] "+what,line}),
+    clear(origin,land,t,actor) {
+      if (zoneOfPt(origin) !== zoneOfPt(land) || insideSolid(land,.25) ||
+          solids.some(box => segIntersectsBox(origin,land,box,.13))) return false;
+      return !people.some(p => p.id !== actor && seenAt(p,t) && dist(posAt(p.id,t) ?? p.pos,land) < .52);
+    },
+  });
+  if (scenePlay.hatMotions?.length) {
+    stage.hatMotions = scenePlay.hatMotions;
+    carryHats(hatRooms,hatLocation,scenePlay);
+  }
+  const expectedAccessories = accessoryPlan({scene:scenePlay,cast:castFile,people,room:hatLocation,
+    changes:front.continuityChanges?.[scene.n]?.actors,trackRooms:hatSources.size > 0});
+  if (expectedAccessories) scenePlay.compiled.accessoryPlan = expectedAccessories;
   for (let round = 0; round < 3; round++) {
     const g = await camGate({ world: set.world, cast: castFile, scene: scenePlay, framingHz: 0 });
     const errs = (g.errors || []).filter((e) => /CAM_IN_WALL|CAM_BLOCKED|CAM_CITY|SPEAKER_CUT|SPEAKER_SMALL|CAM_DOOR_FLOAT/.test(e));
@@ -1989,7 +2075,7 @@ async function compileStage(scene, memory, selection) {
     const g = await camGate({ world: set.world, cast: castFile, scene: scenePlay });
     cameraReport = g;
     // hero set: the place's near detail (canon pool, saved) drawn where this scene's cameras look (docs/h3-hero-sets.md)
-    if (!args["no-dressing"]) {
+    if (!filmSet && !args["no-dressing"]) {
       const views = (g.report || []).flatMap((r) => r.views || []);
       const avoid = [];
       for (const m of set.marks.values()) if (m?.stand) avoid.push([m.stand[0], m.stand[1], 0.6]);
@@ -2030,17 +2116,28 @@ async function compileStage(scene, memory, selection) {
     if (vc.before) stage.vehicle_clear = { found: vc.before, left: vc.after, fixes: vc.fixes };
     for (const g of vc.gaps) gap(stage, g);
   }
-  ensureDir(path.join(dir, "audio"));
-  addSoundCues(scenePlay, blocking?.sounds, L, dir);
   visit?.finish(scenePlay);
   writeJson(path.join(dir, "world.json"), set.world);
-  writeJson(path.join(dir, "cast.json"), { rig: "d", actors: actorsCast });
   const narrationPath = path.join(dir, "audio", "narration.wav");
   const cut = cutAudio(NARR, scene.start, D, narrationPath);
   if (cut && scenePlay.speech?.length) timeDialogue(scenePlay.speech, readDialogueWav(narrationPath));
   const finalScene = { scene: scenePlay, cast: castFile, world: set.world };
   if (stage.dressing || stage.vehicle_clear) cameraReport = await camGate(finalScene);
-  const { gate: g, qa, sim } = await auditFilm({ ...finalScene, lines: L, records: behavior, performances, gate: cameraReport });
+  const { gate: g, qa, sim: auditedSim } = await auditFilm({ ...finalScene, lines: L, records: behavior, performances, gate: cameraReport });
+  const sim = auditedSim ?? (scenePlay.crowds?.length ? simulateCrowds(scenePlay, castFile, set.world) : null);
+  const wardrobe = planWardrobe({ ...finalScene, people, sim });
+  qa.colour = planColours({ ...finalScene, people, sim });
+  const accessories = auditAccessories({...finalScene,sim,source:scene,people,
+    decisions:wardrobePlan,history:hatHistory,review:accessoryReview});
+  if (accessories) qa.accessories = accessories;
+  if (wardrobe) {
+    qa.wardrobe = wardrobe;
+    if (wardrobe.conflicts.length || wardrobe.unchecked) gap(stage, {
+      kind: "film-qa", priority: "production", scene: stage.scene,
+      what: `[CROWD_WARDROBE] ${wardrobe.conflicts.length} single-cut views, ${wardrobe.unchecked} frames without a camera. Check locked looks and camera coverage.`,
+    });
+  }
+  writeJson(path.join(dir, "cast.json"), castFile);
   for (const e of g.errors || []) gap(stage, { kind: "other", what: `camera gate after the compiler's fixes: ${e}` });
   stage.cam_errors = (g.errors || []).length;
   stage.framing = g.framing;
@@ -2101,7 +2198,14 @@ function cutAudio(src, start, dur, out) {
 
 // ---------- run ----------
 const castLiving = livingRoster(storyScenes, rosterMatch, isDeadState);
+const wardrobePlan = planWardrobeProgression(storyScenes, front, {
+  roster, living:castLiving, resolve:rosterMatch, dead:isDeadState, subject:subjectOf,
+});
+if (wardrobePlan.length) report.wardrobeProgression = wardrobePlan;
 const visited = new Set();
+const hatSources = hatSourceScenes(wardrobePlan,roster);
+const hatHistory = accessoryHistory();
+const hatRooms = new Map(), missingHatRooms = new Map();
 console.log(`[S3] ${ep.episode_id}: ${chosen.length} scene(s) → ${OUT}`);
 // hands of the day per character (provisional Đ4 `hands` / loadout words), and % STAGE "<item> right hand" for you
 const results = [];
@@ -2112,7 +2216,8 @@ const results = [];
     if (!s.lines.length && !s.cards.length) continue;
     const selection = chosen.includes(s) ? "compile" : (args["stages-only"] || (wantParts && !wantParts.has(s.part))) ? "replay" : "keep";
     const state = memory.begin(s);
-    if (selection === "replay" && !state.active && !props.some(p => p.id === "riot_shield") && !hasShieldLoadout) continue;
+    if (selection === "replay" && !state.active && !props.some(p => p.id === "riot_shield") && !hasShieldLoadout &&
+        !hatSources.has(s.n)) continue;
     const r = await compileStage(s, state, selection);
     if (r) results.push(r);
   }
@@ -2353,14 +2458,19 @@ if (ep.bridge) {
 }
 report.episodes = episodes;
 report.totals = { stages: stages.length, film_s: r3(film), fight_stub_s: r3(fightS), auto_s: r3(film - fightS), auto_share: r3((film - fightS) / film), shows_compiled: stages.reduce((s, x) => s + (x.show || 0), 0), show_stubs: stages.reduce((s, x) => s + (x.show_stubs || 0), 0), paced: stages.reduce((s, x) => s + (x.paces?.length || 0), 0), gaps: report.gaps.length };
+const { writeDesign } = await import("./venue/fit/design-io.mjs");
+report.productionDesign = writeDesign(ep, OUT, { compilation: report });
 writeJson(path.join(OUT, "compile_report.json"), report);
 writeJson(path.join(OUT, "gaps.json"), report.gaps);
 const md = [
   `# S3 compile report · ${ep.episode_id}`, "",
+  `[Production design](production-design.md) · ${report.productionDesign.status} · ${report.productionDesign.checked}/${report.productionDesign.scenes} sets checked by scene`, "",
   `${stages.length} stage(s), ${film.toFixed(1)} s of film: ${(film - fightS).toFixed(1)} s compiled (calm coverage, dialogue, walks, ${report.totals.shows_compiled} % SHOW graphic(s)), ${fightS.toFixed(1)} s in fight stubs (\`todo: fight\`${draftFights ? ", with a gun / blow draft" : ""}), ${report.totals.show_stubs} unresolved % SHOW stub(s).`, "",
   "| stage | place | s | people | shots | accent | spoken | fight stub | gaps |", "|---|---|---|---|---|---|---|---|---|",
   ...stages.map((s) => `| ${s.id}${s.kept ? ` (kept: ${s.kept})` : ""} | ${s.place} | ${s.duration?.toFixed(1)} | ${s.people} | ${s.shots} | ${s.kept ? "–" : `${((s.accent_share || 0) * 100).toFixed(0)} %`} | ${s.speech} | ${(s.fight_s || 0).toFixed(1)} s | ${s.kept ? "–" : s.gaps.length} |`),
   ...qualityLines(report.filmQA, stages),
+  ...progressionLines(wardrobePlan),
+  ...hatLines(stages),
   ...(stages.some(s => s.spatial?.length) ? ["", "## Spatial direction (stage seconds)", "",
     ...stages.flatMap(s => (s.spatial || []).map(r => [
       "- " + s.id, r.line, r.status, r.actor + " → " + (r.to ?? r.mark),

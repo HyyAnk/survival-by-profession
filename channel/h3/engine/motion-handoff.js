@@ -24,8 +24,8 @@ import { createItemKeys, resolveClipTagTime } from "./item-keys.js";
 import { trackEvents } from "./motion-track.js";
 import { addRestraintState, isWorn, legacyWristTransfer, restraintErrors, restraintTime, wornState } from "./restraint-state.js";
 import { createRestraintFit } from "./restraint-fit.js";
+import { FIST, itemGrip, poseItemHands } from "./item-hands.js";
 
-const FIST = { R: [0.012, -0.071, 0], L: [-0.012, -0.071, 0] };
 const HERO_LAYER = 7;
 
 const _vTmp = new THREE.Vector3();
@@ -438,7 +438,8 @@ function resolveWave7StatePose(entry, st, ctx) {
   const doHang = st.hang == null ? (item.meta?.hang === true || /bag|bucket|lantern|jerrycan|case/i.test(item.meta?.id || "")) : !!st.hang;
   const doAim = !!st.aim;
 
-  const fistWorldPos = new THREE.Vector3(...FIST[hand]).applyMatrix4(handNode.matrixWorld);
+  const fit = itemGrip(fig,hand,item,st);
+  const fistWorldPos = new THREE.Vector3(...(fit?.pos ?? FIST[hand])).applyMatrix4(handNode.matrixWorld);
   let itemWorldQuat;
   if (doHang || doAim) {
     fig.root.getWorldQuaternion(_qTmp);
@@ -450,7 +451,7 @@ function resolveWave7StatePose(entry, st, ctx) {
     const Pm = new THREE.Vector3(...(a.palm || [1, 0, 0])); Pm.addScaledVector(A, -Pm.dot(A)).normalize();
     const C = new THREE.Vector3().crossVectors(A, Pm);
     const Mi = new THREE.Matrix4().makeBasis(A, Pm, C);
-    const Mh = handBasisMatrix(hand, st.roll || 0);
+    const Mh = handBasisMatrix(hand, (st.roll || 0) + (fit?.roll ?? 0));
     const R = new THREE.Matrix4().multiplyMatrices(Mh, Mi.clone().transpose());
     const qLocal = new THREE.Quaternion().setFromRotationMatrix(R);
     itemWorldQuat = handNode.getWorldQuaternion(new THREE.Quaternion()).multiply(qLocal);
@@ -919,6 +920,7 @@ export function createWave7Items({
 
     // 1. Primary hand shapes + auto twoHand on items that specify `twoHand`
     for (const entry of entries) {
+      const fitted = poseItemHands(entry,figures,occupiedHands,t);
       const act = entry.active;
       if (!act || act.mode !== "hand" || !act.actor || !entry.wrapper.visible) continue;
       const fig = figures.get(act.actor);
@@ -928,7 +930,7 @@ export function createWave7Items({
       const supportHand = hand === "L" ? "R" : "L";
 
       const mainShape = st.shape ?? "grip";
-      if (mainShape && fig.setHandSide) {
+      if (!fitted && mainShape && fig.setHandSide) {
         try { fig.setHandSide(hand, mainShape); } catch { /* ignore */ }
       }
 

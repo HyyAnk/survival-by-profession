@@ -132,6 +132,7 @@ test("feasibility, building a venue, and preview carry distinct constraints", ()
   assert(fit.required.some(d => d.id === "h3-venue-rehearsal"));
   assert.match(fit.boundary, /Không bind/);
   assert.deepEqual(ids("Thiết kế bệnh viện"), ["venue.create"]);
+  assert.deepEqual(ids("Lập kế hoạch phim trường E047"), ["production.design"]);
   const [preview] = router.route("Dựng thử Part 1, không đăng lên YouTube").plans;
   assert.equal(preview.id, "production.preview");
   assert.match(preview.input, /voice\/narration.wav/);

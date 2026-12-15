@@ -55,6 +55,20 @@ test("A8.5 gate blocks missing sources, compiler regressions, stale guidance and
   assert.match(compareBridge(rows,catalog,brief).issues[0],/thiếu nguồn/);
 });
 
+test("A8.5 wardrobe evidence is scoped to its own film",()=>{
+  const rows = [["Characters","wardrobe","wardrobe.js","planHatMotion","WP5","Mũ","Tháo mũ","Duyệt góc máy"]];
+  const writing = {label:"Mũ",idea:"Tháo mũ",limit:"Duyệt góc máy"};
+  const proof = {source:"episode",verified:{wardrobe:true},wardrobe:{source:"pilot",verified:{wardrobe:true}}};
+  const entry = {id:"wardrobe",engine:"wardrobe.js",compiler:{symbol:"planHatMotion"},build:"pilot",writing};
+  const catalog = {entries:[entry],proof,compilerRevision:"abc"};
+  const brief = {entries:[{id:"wardrobe",level:"demo",...writing}],proof,source:"live",compilerAvailable:true};
+  assert.deepEqual(compareBridge(rows,catalog,brief).issues,[]);
+  entry.build = "episode";
+  assert.ok(compareBridge(rows,catalog,brief).issues.length);
+  delete proof.wardrobe;
+  assert.ok(compareBridge(rows,catalog,brief).issues.length);
+});
+
 test("A8.5 structured reporter rejects empty, skipped, failed, incomplete and timed-out suites without echoing text",t=>{
   const root = temporary(t), file = path.join(root,"example.test.mjs"), expected = new Map([[file,"fixture"]]);
   const run = code=>{

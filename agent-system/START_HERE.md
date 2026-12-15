@@ -15,6 +15,7 @@ Tra [nhiệm vụ](router/README.md) bằng ID hoặc câu tiếng Việt, ví d
 | Kiểm tra tương thích tổng thể trước bàn giao tính năng | `ops.compatibility` và [Doctor A8.5](doctor/README.md) |
 | Thử lại cách nhận việc, bàn giao Outline và dựng mẫu H3 | [Kiểm thử thực tế A7](audit/A7.md) |
 | Kiểm tra từ sảnh có nhìn thấy người ở tầng trên hay không | [Venue Fit](SYSTEM_MAP.md#venue-fit) |
+| Lập kế hoạch phim trường và kiểm tra model trước khi quay | [Đợt 16](domains/venue-fit.md) · `production.design` |
 | Dựng thử một cảnh hoặc một Part từ bản thu | [Demo](SYSTEM_MAP.md#demo) |
 | Nhập bản khóa, làm giọng, dựng tập hoặc vá bản render | [H3 Production](SYSTEM_MAP.md#h3-production) |
 | Sửa compiler, chuyển động, camera, âm thanh hoặc hình ảnh | [H3 Engine](SYSTEM_MAP.md#h3-engine) |

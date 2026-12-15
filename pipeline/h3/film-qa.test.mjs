@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { auditFilm, filmSummary, finishFilmQA, qualityLines } from "./compile/film-qa.mjs";
 import { filmView } from "./compile/film-view.mjs";
+import { planWardrobe, wardrobeErrors } from "./compile/wardrobe-mix.mjs";
+import { garmentCut } from "../../channel/h3/engine/wardrobe.js";
+import { rigAssetsFor } from "../../channel/h3/engine/assets.js";
 
 function sample() {
   const actor = (z) => ({ motion: { start: { pos: [0, z], yaw: 0 }, segs: [{ t0: 0, clip: "idle_alert" }] } });
@@ -112,4 +115,70 @@ test("kept and missing stages never inflate the checked count", () => {
   assert.equal(filmSummary([], 0).status, "partial");
   assert.equal(filmSummary([stages[0]], 1, [{ kind: "item" }]).status, "review");
   assert.equal(filmSummary([{ filmQA: { status: "blocked", repairs: [] } }], 1).status, "blocked");
+});
+
+function costumeScene() {
+  const x = sample();
+  x.scene.camera.shots = [{ t0: 0, t1: 3, pos0: [0, 1.5, 6], look0: [0, 1.2, 0],
+    pos1: [0, 1.5, 6], look1: [0, 1.2, 0] }];
+  x.scene.actors.a.motion.start.pos = [-1, 0];
+  x.scene.actors.b.motion.start.pos = [1, 0];
+  x.cast.actors.a = { shirt: "#336699", hair: "bob", trim: "duty" };
+  x.cast.actors.b = { shirt: "#61554b", hair: "crop", trim: "duty" };
+  x.people = [{ id: "a", groupNoun: "guards" }, { id: "b", groupNoun: "guards" }];
+  return x;
+}
+
+test("wardrobe sees even one shared frame, ignores dye and preserves the uniform across cuts", () => {
+  const x = costumeScene();
+  x.scene.actors.a.hideAt = 1;
+  x.scene.actors.b.showAt = 29 / 30;
+  const qa = planWardrobe(x);
+  assert.equal(qa.frames, 1);
+  assert.equal(qa.changed, 1);
+  assert.deepEqual(qa.conflicts, []);
+  const { a, b } = x.cast.actors;
+  assert.notEqual(garmentCut(a), garmentCut(b));
+  assert.deepEqual([a.trim, a.shirt, b.trim, b.shirt], ["duty", "#336699", "duty", "#61554b"]);
+  x.scene.compiled = { filmQA: { wardrobe: qa } };
+  assert.deepEqual(wardrobeErrors(x.scene, x.cast, x.world), []);
+  a.sleeves = b.sleeves = "short";
+  assert.match(wardrobeErrors(x.scene, x.cast, x.world)[0], /CROWD_WARDROBE.*0\.967s/);
+});
+
+test("non-overlapping, hidden and named actors never supply a second cut", () => {
+  const x = costumeScene();
+  x.scene.actors.a.hideAt = x.scene.actors.b.showAt = 1;
+  assert.equal(planWardrobe(x).frames, 0);
+  x.scene.actors.b.showAt = 0;
+  x.scene.actors.b.motion.start.pos[0] = 80;
+  assert.equal(planWardrobe(x).frames, 0);
+  x.scene.actors.b.motion.start.pos[0] = 1;
+  x.scene.actors.you = structuredClone(x.scene.actors.b);
+  x.scene.actors.you.motion.start.pos = [0, 0];
+  x.cast.actors.you = { hoodie: "#b79820" };
+  x.people.push({ id: "you", protagonist: true });
+  assert.equal(planWardrobe(x).changed, 1);
+  assert.deepEqual(x.cast.actors.you, { hoodie: "#b79820" });
+});
+
+test("simultaneous crowd uniforms reach the renderer, asset plan and fresh packaging check", () => {
+  const x = costumeScene();
+  x.world.look = { mode: "film" };
+  x.people = [];
+  x.scene.actors = {};
+  x.scene.speech = [];
+  x.cast.actors = {};
+  const group = { id: "crew", kind: "living", outfit: "duty", speed: 0,
+    members: [{ pos: [-1, 0] }, { pos: [1, 0], t0: 1 }] };
+  x.scene.crowds = [group];
+  const qa = planWardrobe(x);
+  assert.equal(qa.changed, 1);
+  assert.deepEqual(Object.values(group.wardrobeCuts), ["shirtlong"]);
+  assert.ok(rigAssetsFor([], x.scene).includes("shirtlong"));
+  assert.deepEqual(wardrobeErrors(x.scene, x.cast, x.world), []);
+  delete group.wardrobeCuts;
+  for (const member of group.members) member.outfit = "duty";
+  assert.equal(planWardrobe(x).conflicts.length, 1);
+  assert.match(wardrobeErrors(x.scene, x.cast, x.world)[0], /CROWD_WARDROBE/);
 });

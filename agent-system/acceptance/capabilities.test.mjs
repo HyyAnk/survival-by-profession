@@ -28,6 +28,10 @@ test("A8.4 writer brief uses live evidence, Vietnamese and selective agent guida
   assert.equal(brief("mẤt ĐIỆN").entries[0].id,"disaster");
   assert.equal(brief("may quay").entries[0].id,"shots");
   assert.equal(brief("bOi").entries[0].id,"swim");
+  const hands = brief("bàn tay").entries.find(e=>e.id==="hands");
+  assert.equal(hands.level,"compiler");
+  assert.match(hands.limit,/ngón trỏ.*ngón cái/);
+  assert.equal(brief("đan ngón").entries[0].id,"hands");
   const acting = brief("diễn xuất xuyên cảnh").entries[0];
   assert.equal(acting.id,"performance");
   assert.equal(acting.level,"compiler");
@@ -111,7 +115,13 @@ test("A8.4 missing, partial, stale and mismatched demos cannot certify operation
   write("demo.json",demo);
   assert(!demoEvidence(root).verified);
   const report = {episode:id,stages:[{id:stage,scene:1,start:0,end:2,shots:3,cam_errors:0,speech:2}]};
+  write("compile_report.json",report);
+  assert.deepEqual(demoEvidence(root).verified,{shots:true,dialogue:true,visemes:false});
+  write("compile_report.json",{...report,episode:"H3-E001"});
+  assert(!demoEvidence(root).verified);
   write("source/compile_report.json",report);
+  assert(!demoEvidence(root).verified,"Never choose between competing compilation reports");
+  fs.unlinkSync(path.join(folder,"compile_report.json"));
   assert.deepEqual(demoEvidence(root).verified,{shots:true,dialogue:true,visemes:false});
   write("source/compile_report.json",{...report,episode:"H3-E001"});
   assert(!demoEvidence(root).verified);
@@ -127,7 +137,7 @@ test("A8.4 source-linked gaps survive demos and old packets, reject changed data
   stale.scenes[0].features[0].line="s2_002";
   await assert.rejects(analyze(locked,{source,notes:stale,mode:"locked"}),/Invalid scene feature/);
   const before = structuredClone(packet.data);
-  before.registry.entries = before.registry.entries.filter(e=>e.id!=="swim");
+  before.registry.entries = before.registry.entries.filter(e=>!["swim","hands"].includes(e.id));
   before.registry.entries.push({id:"retired",engine:"old.js"});
   before.registry.entries.find(e=>e.id==="sky").compiler={symbol:"wasHere"};
   delete before.registry.compilerRevision;
@@ -140,6 +150,7 @@ test("A8.4 source-linked gaps survive demos and old packets, reject changed data
   assert.equal(result.changes.compilerChanged,null);
   assert.equal(result.changes.incompleteBaseline,true);
   assert(result.changes.entries.some(e=>e.id==="swim" && e.reasons.includes("added")));
+  assert(result.changes.entries.some(e=>e.id==="hands" && e.reasons.includes("added")));
   assert(result.changes.entries.some(e=>e.id==="retired" && e.reasons.includes("removed")));
   assert(result.changes.entries.some(e=>e.id==="sky" && e.to==="engine"));
   assert.deepEqual(result.requests.filter(r=>r.origin==="compiler").map(r=>r.scene),[1,2]);

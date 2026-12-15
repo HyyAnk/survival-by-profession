@@ -102,6 +102,11 @@ export async function auditFilm({ scene, cast, world, lines, records, performanc
 
 // Use existing stage findings as the source of truth. Kept stages are not fresh evidence.
 export function finishFilmQA(stage, qa, gate, gap) {
+  if (qa.accessories) {
+    const {errors,review} = qa.accessories;
+    for (const issue of [...errors.map(what => ({what})),...review])
+      gap(stage,{kind:"film-qa",priority:"production",scene:stage.scene,...issue});
+  }
   for (const c of qa.checks.filter((r) => !r.ok)) {
     const reason =
       c.code === "LISTENERS"
@@ -119,7 +124,7 @@ export function finishFilmQA(stage, qa, gate, gap) {
     /^\[(SPEAKER_|CAM_(FRAME|BLOCKED|FAR_LOW|LEAP|RHYTHM|SCALE|EDGE|VISIBILITY|REPEAT|AXIS))/.test(w),
   );
   qa.unfinished = stage.todo.filter((t) => !t.done_by).length;
-  qa.status = gate.errors.length
+  qa.status = gate.errors.length || qa.wardrobe?.conflicts.length || qa.accessories?.errors.length
     ? "blocked"
     : stage.gaps.length || qa.warnings.length || qa.unfinished
       ? "review"
@@ -165,6 +170,17 @@ export function qualityLines(summary, stages) {
     rows.push(
       `- ${s.id} · ${q.status} · visibility checks ${q.checks.length} · gaps ${s.gaps.length} · unfinished ${q.unfinished}`,
     );
+    if (q.colour) rows.push(`  - Wardrobe colour · hero ${q.colour.hero} · ${q.colour.changed} actors and ${q.colour.members} crowd members toned`);
+    if (q.accessories) {
+      const {actors,hats,status,errors,review} = q.accessories;
+      rows.push(`  - Occupational accessories · ${status} · actors ${actors} · loose hats ${hats}`);
+      for (const message of [...errors,...review.map(r => r.what)]) rows.push("    - "+message);
+    }
+    if (q.wardrobe) {
+      const { frames, views, changed, conflicts, unchecked } = q.wardrobe;
+      rows.push(`  - Crowd wardrobe · ${frames} frames · ${views} groups in view · ${changed} changed · ${conflicts.length} conflicts · ${unchecked} unchecked`);
+      for (const c of conflicts) rows.push(`  - [CROWD_WARDROBE] shot ${c.shot} · ${c.t}s · one garment cut`);
+    }
     for (const r of q.repairs) {
       rows.push(`  - shot ${r.shot} · ${r.t}s · ${r.key} ${r.before} → ${r.after}`);
       for (const c of r.resolved)

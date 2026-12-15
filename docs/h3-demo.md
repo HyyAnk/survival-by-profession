@@ -15,6 +15,20 @@ Mặc định lệnh xuất một phim 16:9. Cờ `--build-only` dừng sau khi 
 3. Kiểm tra cảnh, đóng gói engine và chạy HyperFrames. So sánh SHA-256 của cây tệp engine đã đóng gói với nguồn hiện tại. Nếu khác, lệnh dừng trước khi xuất phim.
 4. Xem `demo.json` trong thư mục mới để biết đường dẫn cảnh, mã kiểm tra engine, thời lượng, số góc máy, chế độ ánh sáng, số câu có khẩu hình và bản đồ theo lời. Phim nằm trong `<stage>/renders/demo.mp4`. Đọc `compile_report.md` để xem các điểm cần duyệt trong bản biên dịch tự động.
 
+## WP5 · Bốn mũ nghề nghiệp
+
+Chạy tại V bằng `node pipeline/h3/pilot/wardrobe-demo.mjs`. Cờ `--build-only` dừng sau khi kiểm tra bản đóng gói. Cần bộ giọng Kokoro cục bộ trong `~/.cache/hyperframes/tts` cùng các công cụ dựng H3. Mỗi lần chạy tạo `episodes/_h3_demo_wardrobe-*`. Mã H3-E999 chỉ nằm trong dữ liệu thử. Không lấy đầu vào từ tập đã khóa hay ghi lên Drive.
+
+Lệnh đo chín câu đọc, biên dịch cùng lúc ba cảnh, chạy nối hai Part rồi dàn góc máy trên bản sao. S3 quyết định thời gian, tay, chỗ đáp và trang phục. Xem `renders/demo.mp4` ở ba đoạn sau.
+
+| Cảnh | Điều cần thấy |
+|---|---|
+| Bếp, Part 1 | Cảnh sát tháo mũ, kính còn nguyên. Đầu bếp nhấc mũ trắng. Mũ phi công tự rơi |
+| Đường phố, Part 1 | Ba người đã bỏ mũ vẫn để đầu trần. Không có mũ dưới chân. Sam giữ mũ cứu hỏa khi còn khói |
+| Trở lại bếp, Part 2 | Ba mũ nằm đúng chỗ cũ. Sam chỉ tháo mũ sau lời kể xác nhận không khí đã trong. Kết cảnh có bốn mũ trên sàn |
+
+Đối chiếu `source/compile_report.md` của bản tự động với `video/assets/places/*/scene.json` sau khi dàn máy. Bảy mốc trong `demo.json` kiểm tra khung hình khi mũ rời đầu và khi tay buông mũ. Chúng không đo độ chính xác của từng ngón tay. Xem riêng `video/wardrobe-review.json` về màu áo và `renders/demo.mp4.qa.json` về chất lượng tệp. Bản thử dùng phòng mẫu và giọng tổng hợp, chỉ minh họa các hành động này.
+
 ## Dựng cả Part
 
 Xem [Đợt 7 và quy tắc kế thừa](h3-e902-phase7.md). Khi chọn một Part, phim nằm trong thư mục mới `episodes/_h3_demo_p<n>-*/renders`. Cảnh 2–4 của E902 cũng đi qua bước nối Part khi xuất riêng để giữ trạng thái từ các cảnh trước.

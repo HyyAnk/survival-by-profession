@@ -36,9 +36,11 @@ import { spawnSync } from "node:child_process";
 import { ROOT, HF_RENDER, ensureDir, readJson, loadConfig } from "../lib/common.mjs";
 import { createGiStager } from "./gi/stage.mjs";
 import { validateH3Episode } from "./validate.mjs";
+import { accessoryHistory } from "./compile/wardrobe-qa.mjs";
 import { stageEngine, stageModels, stageAtlas, buildSkyFor, buildFoleyFor, buildAmbienceFor, copyRecursive } from "./build.mjs";
 import { planEpisodeMusicCues, buildBgmStem } from "./audio-score.mjs";
 import { buildH3Overlays, applyRecapAudioFilter } from "./overlays.mjs";
+import { reviewWardrobe } from "./wardrobe-review/index.mjs";
 
 const MAX_PLACES = 12;
 const FPS = 30; // the composition's data-fps
@@ -400,9 +402,15 @@ export async function buildH3MultiEpisode(epDirInput, { skipCheck = false, giCac
 
   // every place must pass its own gate first (the same check as a single-stage build)
   const errors = [];
+  const checkAccessories = accessoryHistory();
   for (const p of ep.places) {
     const val = await validateH3Episode(p.dir);
     if (!val.ok) errors.push(...val.errors.map((e) => `[${p.id}] ${e}`));
+    else if (!p.window && !["memory","recap"].includes(p.look)) {
+      const actors = val.cast.actors;
+      const cast = new Map(Array.isArray(actors) ? actors.map(a => [a.id,a]) : Object.entries(actors));
+      errors.push(...checkAccessories(val.scene,cast).map(e => `[${p.id}] ${e}`));
+    }
   }
   if (errors.length) throw new Error(`Validation failed:\n${errors.join("\n")}`);
 
@@ -558,6 +566,7 @@ export async function buildH3MultiEpisode(epDirInput, { skipCheck = false, giCac
   for (const p of ep.places) console.log(`[H3 EPISODE] ${fx3(p.start).padStart(9)}–${fx3(p.start + p.duration).padEnd(9)} ${p.id}  (${path.relative(ROOT, p.dir)})`);
   if (ov.windows.length) console.log(`[H3 EPISODE] Overlays: ${ov.windows.length} clip(s), ${ov.sfxCount} mastered SFX cue(s)`);
 
+  reviewWardrobe(videoDir, { skipCheck, places: ep.places, windows: ov.windows });
   if (!skipCheck) {
     console.log(`[H3 EPISODE] Running ${HF_RENDER} check...`);
     // Long H3 cuts mount all WebGL scenes before the first seek. Allow a slow
